@@ -1,4 +1,4 @@
-"""MQTT subscriber that caches Mystique power_w + Sabretooth status/DHT."""
+"""MQTT subscriber that caches Mystique power_w + Sabretooth status/DHT + Sentinel hello."""
 from __future__ import annotations
 
 import asyncio
@@ -13,13 +13,30 @@ POWER_TOPIC = "qe/asteroid-m/mystique/power_w"
 STATUS_TOPIC = "qe/asteroid-m/sabretooth/status"
 DHT_TEMP_TOPIC = "qe/asteroid-m/sabretooth/dht/temperature"
 DHT_HUM_TOPIC = "qe/asteroid-m/sabretooth/dht/humidity"
+SENTINEL_DOOR_TOPIC = "qe/asteroid-m/sabretooth/sentinel/door"
+SENTINEL_MANUAL_TOPIC = "qe/asteroid-m/sabretooth/sentinel/manual"
+SENTINEL_AUTO_TOPIC = "qe/asteroid-m/sabretooth/sentinel/auto"
+SENTINEL_CMD_230V_TOPIC = "qe/asteroid-m/sabretooth/sentinel/cmd-230v"
 
-TOPICS = (POWER_TOPIC, STATUS_TOPIC, DHT_TEMP_TOPIC, DHT_HUM_TOPIC)
+TOPICS = (
+    POWER_TOPIC,
+    STATUS_TOPIC,
+    DHT_TEMP_TOPIC,
+    DHT_HUM_TOPIC,
+    SENTINEL_DOOR_TOPIC,
+    SENTINEL_MANUAL_TOPIC,
+    SENTINEL_AUTO_TOPIC,
+    SENTINEL_CMD_230V_TOPIC,
+)
 
 _last_power_w: float | None = None
 _last_status: str | None = None
 _last_temperature_c: float | None = None
 _last_humidity_pct: float | None = None
+_last_sentinel_door: str | None = None
+_last_sentinel_manual: str | None = None
+_last_sentinel_auto: str | None = None
+_last_sentinel_cmd_230v: str | None = None
 _lock = asyncio.Lock()
 
 
@@ -33,6 +50,22 @@ def get_last_sabretooth_status() -> str | None:
 
 def get_last_dht() -> tuple[float | None, float | None]:
     return _last_temperature_c, _last_humidity_pct
+
+
+def get_last_sentinel_door() -> str | None:
+    return _last_sentinel_door
+
+
+def get_last_sentinel_manual() -> str | None:
+    return _last_sentinel_manual
+
+
+def get_last_sentinel_auto() -> str | None:
+    return _last_sentinel_auto
+
+
+def get_last_sentinel_cmd_230v() -> str | None:
+    return _last_sentinel_cmd_230v
 
 
 async def _set_power(value: float) -> None:
@@ -57,6 +90,30 @@ async def _set_humidity(value: float) -> None:
     global _last_humidity_pct
     async with _lock:
         _last_humidity_pct = value
+
+
+async def _set_sentinel_door(value: str) -> None:
+    global _last_sentinel_door
+    async with _lock:
+        _last_sentinel_door = value
+
+
+async def _set_sentinel_manual(value: str) -> None:
+    global _last_sentinel_manual
+    async with _lock:
+        _last_sentinel_manual = value
+
+
+async def _set_sentinel_auto(value: str) -> None:
+    global _last_sentinel_auto
+    async with _lock:
+        _last_sentinel_auto = value
+
+
+async def _set_sentinel_cmd_230v(value: str) -> None:
+    global _last_sentinel_cmd_230v
+    async with _lock:
+        _last_sentinel_cmd_230v = value
 
 
 async def mqtt_worker(stop: asyncio.Event) -> None:
@@ -112,6 +169,30 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             continue
                         await _set_humidity(value)
                         log.debug("cached dht humidity_pct=%s", value)
+                    elif topic == SENTINEL_DOOR_TOPIC:
+                        if raw not in ("OPEN", "CLOSED"):
+                            log.warning("ignore bad sentinel door payload: %r", raw)
+                            continue
+                        await _set_sentinel_door(raw)
+                        log.debug("cached sentinel door=%s", raw)
+                    elif topic == SENTINEL_MANUAL_TOPIC:
+                        if raw not in ("ON", "OFF"):
+                            log.warning("ignore bad sentinel manual payload: %r", raw)
+                            continue
+                        await _set_sentinel_manual(raw)
+                        log.debug("cached sentinel manual=%s", raw)
+                    elif topic == SENTINEL_AUTO_TOPIC:
+                        if raw not in ("ON", "OFF"):
+                            log.warning("ignore bad sentinel auto payload: %r", raw)
+                            continue
+                        await _set_sentinel_auto(raw)
+                        log.debug("cached sentinel auto=%s", raw)
+                    elif topic == SENTINEL_CMD_230V_TOPIC:
+                        if raw not in ("ON", "OFF"):
+                            log.warning("ignore bad sentinel cmd-230v payload: %r", raw)
+                            continue
+                        await _set_sentinel_cmd_230v(raw)
+                        log.debug("cached sentinel cmd_230v=%s", raw)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 — reconnect loop

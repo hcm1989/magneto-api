@@ -12,6 +12,10 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 | `GET` | `/telemetry/mystique/power` | Bearer | MQTT `qe/asteroid-m/mystique/power_w` → `{"power_w": N}` |
 | `GET` | `/telemetry/sabretooth/status` | Bearer | MQTT `qe/asteroid-m/sabretooth/status` (@`3141b0b`) → `{"status":"online"\|"offline"}` |
 | `GET` | `/telemetry/sabretooth/dht` | Bearer | MQTT DHT temp/humidity (@`a9bf6e1`) → `{"temperature_c": N, "humidity_pct": N}` |
+| `GET` | `/telemetry/sabretooth/sentinel/door` | Bearer | MQTT `.../sentinel/door` → `{"door":"OPEN"\|"CLOSED"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/manual` | Bearer | MQTT `.../sentinel/manual` → `{"manual":"ON"\|"OFF"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/auto` | Bearer | MQTT `.../sentinel/auto` → `{"auto":"ON"\|"OFF"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/cmd-230v` | Bearer | MQTT `.../sentinel/cmd-230v` → `{"cmd_230v":"ON"\|"OFF"}` (JSON key underscore) |
 
 - Bind: **192.168.68.109:8000**
 - Auth: static `MAGNETO_API_TOKEN` (env on Pi; never commit)
@@ -20,7 +24,7 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 
 If a telemetry cache is empty: `503`.
 
-v0.16 adds Sabretooth status + DHT only (no Sentinel dump, no relays). Freeze context: `asteroid-m@44702c4`.
+v0.19 adds four Sentinel hello leaves only (door / manual / auto / cmd-230v). Keeps v0.16 status + DHT. Freeze context: `asteroid-m@44702c4` (+ architecture `ceabf2b`).
 
 ## Deploy (Helder only — bots do not apply)
 
@@ -42,14 +46,26 @@ curl -sS -H "Authorization: Bearer $TOKEN" \
   http://192.168.68.109:8000/telemetry/sabretooth/status
 curl -sS -H "Authorization: Bearer $TOKEN" \
   http://192.168.68.109:8000/telemetry/sabretooth/dht
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  http://192.168.68.109:8000/telemetry/sabretooth/sentinel/door
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  http://192.168.68.109:8000/telemetry/sabretooth/sentinel/manual
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  http://192.168.68.109:8000/telemetry/sabretooth/sentinel/auto
+curl -sS -H "Authorization: Bearer $TOKEN" \
+  http://192.168.68.109:8000/telemetry/sabretooth/sentinel/cmd-230v
 mosquitto_sub -h 192.168.68.109 -t 'qe/asteroid-m/sabretooth/status' -C 1 -W 5
 mosquitto_sub -h 192.168.68.109 -t 'qe/asteroid-m/sabretooth/dht/temperature' -C 1 -W 5
 mosquitto_sub -h 192.168.68.109 -t 'qe/asteroid-m/sabretooth/dht/humidity' -C 1 -W 5
+mosquitto_sub -h 192.168.68.109 -t 'qe/asteroid-m/sabretooth/sentinel/door' -C 1 -W 5
+mosquitto_sub -h 192.168.68.109 -t 'qe/asteroid-m/sabretooth/sentinel/manual' -C 1 -W 5
+mosquitto_sub -h 192.168.68.109 -t 'qe/asteroid-m/sabretooth/sentinel/auto' -C 1 -W 5
+mosquitto_sub -h 192.168.68.109 -t 'qe/asteroid-m/sabretooth/sentinel/cmd-230v' -C 1 -W 5
 # spot-check Mystique still OK:
 curl -sS -H "Authorization: Bearer $TOKEN" \
   http://192.168.68.109:8000/telemetry/mystique/power
 ```
 
-## Out of scope (v0.16)
+## Out of scope (v0.19)
 
-Sentinel dump, relays, HA YAML, Next/Tauri UI features, firmware, Apocalypse, new MQTT leaves, kubectl, bot apply.
+Other Sentinel leaves (d1–d9, kb, k1–k9, id1), HA YAML, firmware, Next/Tauri UI, desktop, Apocalypse, new MQTT topics, `/set`, kubectl, bot apply on Pi.
