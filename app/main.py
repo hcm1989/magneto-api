@@ -1,9 +1,11 @@
-"""Magneto FastAPI gateway — Mystique power + Sabretooth status/DHT.
+"""Magneto FastAPI gateway — Mystique power + Sabretooth status/DHT + Sentinel hello.
 
 Architecture: asteroid-m@ceabf2b (clients → FastAPI → HA/MQTT).
 v0.11: GET /health; GET /telemetry/mystique/power from retained MQTT power_w.
 v0.16: GET /telemetry/sabretooth/status; GET /telemetry/sabretooth/dht
        (cites 3141b0b status, a9bf6e1 DHT; freeze context 44702c4).
+v0.19: GET /telemetry/sabretooth/sentinel/{door,manual,auto,cmd-230v}
+       (existing MQTT leaves @ asteroid-m@44702c4; keep v0.16).
 """
 from __future__ import annotations
 
@@ -18,6 +20,10 @@ from app.mqtt_cache import (
     get_last_dht,
     get_last_power_w,
     get_last_sabretooth_status,
+    get_last_sentinel_auto,
+    get_last_sentinel_cmd_230v,
+    get_last_sentinel_door,
+    get_last_sentinel_manual,
     mqtt_worker,
 )
 
@@ -45,7 +51,7 @@ async def lifespan(_app: FastAPI):
     log.info("magneto-api stopped")
 
 
-app = FastAPI(title="magneto-api", version="0.16.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.19.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -84,3 +90,47 @@ async def sabretooth_dht(_: None = Depends(require_bearer_token)) -> dict[str, f
             detail="no dht yet",
         )
     return {"temperature_c": temperature_c, "humidity_pct": humidity_pct}
+
+
+@app.get("/telemetry/sabretooth/sentinel/door")
+async def sentinel_door(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_door()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel door yet",
+        )
+    return {"door": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/manual")
+async def sentinel_manual(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_manual()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel manual yet",
+        )
+    return {"manual": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/auto")
+async def sentinel_auto(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_auto()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel auto yet",
+        )
+    return {"auto": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/cmd-230v")
+async def sentinel_cmd_230v(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_cmd_230v()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel cmd-230v yet",
+        )
+    return {"cmd_230v": value}
