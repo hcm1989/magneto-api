@@ -20,6 +20,10 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 | `GET` | `/telemetry/sabretooth/sentinel/manual` | Bearer | MQTT `.../sentinel/manual` → `{"manual":"ON"\|"OFF"}` |
 | `GET` | `/telemetry/sabretooth/sentinel/auto` | Bearer | MQTT `.../sentinel/auto` → `{"auto":"ON"\|"OFF"}` |
 | `GET` | `/telemetry/sabretooth/sentinel/cmd-230v` | Bearer | MQTT `.../sentinel/cmd-230v` → `{"cmd_230v":"ON"\|"OFF"}` (JSON key underscore) |
+| `GET` | `/telemetry/sabretooth/sentinel/d1` | Bearer | MQTT `.../sentinel/d1` (@`asteroid-m@44702c4`) → `{"d1":"ON"\|"OFF"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/d2` | Bearer | MQTT `.../sentinel/d2` (@`asteroid-m@44702c4`) → `{"d2":"ON"\|"OFF"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/d3` | Bearer | MQTT `.../sentinel/d3` (@`asteroid-m@44702c4`) → `{"d3":"ON"\|"OFF"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/d4` | Bearer | MQTT `.../sentinel/d4` (@`asteroid-m@44702c4`) → `{"d4":"ON"\|"OFF"}` |
 | `GET` | `/telemetry/apocalypse/status` | Bearer | MQTT `qe/apocalypse/status` (@`asteroid-m@6eed42b`) → `{"status":"online"\|"offline"}` |
 
 - Bind: **192.168.68.109:8000**
@@ -45,6 +49,20 @@ v0.26 adds four read-only Mystique routes, one per frozen leaf (Mystique v0.7 fr
 - `energy_kwh = round(energy_wh / 1000, 3)` (matches HA v0.8); raw `energy_wh` also returned.
 - Parse rule (same as `power_w`): payload stripped, `float()`; non-numeric → warning `ignore non-numeric <leaf> payload: %r`, dropped, last good value kept. No NaN/inf guard (same as `power_w`).
 - `401` for missing/wrong bearer (unchanged `require_bearer_token`). Subscribed at QoS 1 in the existing loop; no new topics, no writes.
+
+v0.29 adds four read-only Sentinel input routes, `d1`–`d4`, on top of the v0.19 four (door / manual / auto / cmd-230v). They use existing frozen leaves only (`asteroid-m@44702c4`: `qe/asteroid-m/sabretooth/sentinel/d1` … `d9`, pub only, `ON`\|`OFF`, retain yes, QoS 1; published by Sabretooth v0.13 Sentinel, live16 build). There are no new topics and no Teca freeze. Architecture `ceabf2b`.
+
+| Route | 200 | Empty cache → `503` |
+| --- | --- | --- |
+| `/telemetry/sabretooth/sentinel/d1` | `{"d1":"ON"}` | `{"detail":"no sentinel d1 yet"}` |
+| `/telemetry/sabretooth/sentinel/d2` | `{"d2":"OFF"}` | `{"detail":"no sentinel d2 yet"}` |
+| `/telemetry/sabretooth/sentinel/d3` | `{"d3":"ON"}` | `{"detail":"no sentinel d3 yet"}` |
+| `/telemetry/sabretooth/sentinel/d4` | `{"d4":"OFF"}` | `{"detail":"no sentinel d4 yet"}` |
+
+- Parse rule (same as manual / auto / cmd-230v): the payload is decoded as UTF-8 (errors replaced), then stripped. It must be exactly `ON` or `OFF` (case-sensitive). Anything else logs the warning `ignore bad sentinel dN payload: %r` and is dropped; the last good value is kept.
+- `503` means **missing only** (nothing cached since the process started). There is no staleness TTL or age check. If the broker or Sabretooth goes down, the last cached value keeps being served; use `/telemetry/sabretooth/status` (LWT) for liveness.
+- `401` for a missing or wrong bearer (unchanged `require_bearer_token`). Subscribed at QoS 1 in the existing loop; no writes, no `/set`.
+- d1–d4 sit on PCF8575 P00–P03 (bench-proven, not affected by the 2026-09-21 silk remap nit; freeze unchanged).
 
 ## Deploy (Helder only — bots do not apply)
 
@@ -134,6 +152,36 @@ for p in mystique/power sabretooth/status sabretooth/dht sabretooth/sentinel/doo
 
 - Each route value equals its MQTT leaf (readings refresh ~10 s, so allow one update between commands).
 - `energy_wh` equals the MQTT payload; `energy_kwh` equals `energy_wh / 1000` rounded to 3 decimals.
+
+### v0.29 ready-when (Sentinel d1–d4)
+
+Helder deploys and proves on the Pi (bots do not restart or install anything there):
+
+```bash
+B=http://192.168.68.109:8000; H="Authorization: Bearer $MAGNETO_API_TOKEN"
+for n in d1 d2 d3 d4; do
+  curl -sS -H "$H" $B/telemetry/sabretooth/sentinel/$n; echo
+  mosquitto_sub -h 192.168.68.109 -p 1883 -t "qe/asteroid-m/sabretooth/sentinel/$n" -C 1 -v
+done
+# If the broker requires auth, add: -u "$MQTT_USER" -P "$MQTT_PASSWORD"  (values from /etc/magneto-api.env; never commit)
+# Optional: flip one of D1–D4 on the panel and re-run both (Sentinel polls ~1 s).
+curl -sS -i $B/telemetry/sabretooth/sentinel/d1                                # 401 without token
+curl -sS -i -H "Authorization: Bearer wrong" $B/telemetry/sabretooth/sentinel/d1   # 401 wrong token
+curl -sS $B/openapi.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])'   # 0.29.0
+# Regression — existing routes unchanged:
+curl -sS $B/health; echo                                                       # {"status":"ok"}
+for p in sabretooth/sentinel/door sabretooth/sentinel/manual sabretooth/sentinel/auto sabretooth/sentinel/cmd-230v \
+         sabretooth/status sabretooth/dht mystique/power mystique/voltage mystique/current mystique/frequency \
+         mystique/energy apocalypse/status; do
+  curl -sS -H "$H" $B/telemetry/$p; echo; done
+```
+
+- Each `dN` route value equals the MQTT payload for `qe/asteroid-m/sabretooth/sentinel/dN`.
+- `/health` stays `{"status":"ok"}` (no version field); the version is read from `/openapi.json`.
+
+## Out of scope (v0.29)
+
+Other Sentinel leaves (d5–d9, kb, k1–k9, id1), staleness TTL, `/health` version field, web / desktop, HA, firmware, contract changes, new MQTT topics, writes / `/set`, tests folder, bot restart / install on Pi.
 
 ## Out of scope (v0.26)
 
