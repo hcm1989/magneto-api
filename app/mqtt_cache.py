@@ -1,4 +1,4 @@
-"""MQTT subscriber that caches Mystique power_w + Sabretooth status/DHT + Sentinel hello + Apocalypse status."""
+"""MQTT subscriber that caches Mystique power_w/V/A/Hz/Wh + Sabretooth status/DHT + Sentinel hello + Apocalypse status."""
 from __future__ import annotations
 
 import asyncio
@@ -10,6 +10,10 @@ import aiomqtt
 log = logging.getLogger("magneto_api.mqtt")
 
 POWER_TOPIC = "qe/asteroid-m/mystique/power_w"
+VOLTAGE_TOPIC = "qe/asteroid-m/mystique/voltage_v"
+CURRENT_TOPIC = "qe/asteroid-m/mystique/current_a"
+FREQUENCY_TOPIC = "qe/asteroid-m/mystique/frequency_hz"
+ENERGY_TOPIC = "qe/asteroid-m/mystique/energy_wh"
 STATUS_TOPIC = "qe/asteroid-m/sabretooth/status"
 DHT_TEMP_TOPIC = "qe/asteroid-m/sabretooth/dht/temperature"
 DHT_HUM_TOPIC = "qe/asteroid-m/sabretooth/dht/humidity"
@@ -29,6 +33,10 @@ TOPICS = (
     SENTINEL_AUTO_TOPIC,
     SENTINEL_CMD_230V_TOPIC,
     APOCALYPSE_STATUS_TOPIC,
+    VOLTAGE_TOPIC,
+    CURRENT_TOPIC,
+    FREQUENCY_TOPIC,
+    ENERGY_TOPIC,
 )
 
 _last_power_w: float | None = None
@@ -40,6 +48,10 @@ _last_sentinel_manual: str | None = None
 _last_sentinel_auto: str | None = None
 _last_sentinel_cmd_230v: str | None = None
 _last_apocalypse_status: str | None = None
+_last_voltage_v: float | None = None
+_last_current_a: float | None = None
+_last_frequency_hz: float | None = None
+_last_energy_wh: float | None = None
 _lock = asyncio.Lock()
 
 
@@ -73,6 +85,22 @@ def get_last_sentinel_cmd_230v() -> str | None:
 
 def get_last_apocalypse_status() -> str | None:
     return _last_apocalypse_status
+
+
+def get_last_voltage_v() -> float | None:
+    return _last_voltage_v
+
+
+def get_last_current_a() -> float | None:
+    return _last_current_a
+
+
+def get_last_frequency_hz() -> float | None:
+    return _last_frequency_hz
+
+
+def get_last_energy_wh() -> float | None:
+    return _last_energy_wh
 
 
 async def _set_power(value: float) -> None:
@@ -127,6 +155,30 @@ async def _set_apocalypse_status(value: str) -> None:
     global _last_apocalypse_status
     async with _lock:
         _last_apocalypse_status = value
+
+
+async def _set_voltage(value: float) -> None:
+    global _last_voltage_v
+    async with _lock:
+        _last_voltage_v = value
+
+
+async def _set_current(value: float) -> None:
+    global _last_current_a
+    async with _lock:
+        _last_current_a = value
+
+
+async def _set_frequency(value: float) -> None:
+    global _last_frequency_hz
+    async with _lock:
+        _last_frequency_hz = value
+
+
+async def _set_energy(value: float) -> None:
+    global _last_energy_wh
+    async with _lock:
+        _last_energy_wh = value
 
 
 async def mqtt_worker(stop: asyncio.Event) -> None:
@@ -212,6 +264,38 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             continue
                         await _set_apocalypse_status(raw)
                         log.debug("cached apocalypse status=%s", raw)
+                    elif topic == VOLTAGE_TOPIC:
+                        try:
+                            value = float(raw)
+                        except ValueError:
+                            log.warning("ignore non-numeric voltage_v payload: %r", raw)
+                            continue
+                        await _set_voltage(value)
+                        log.debug("cached voltage_v=%s", value)
+                    elif topic == CURRENT_TOPIC:
+                        try:
+                            value = float(raw)
+                        except ValueError:
+                            log.warning("ignore non-numeric current_a payload: %r", raw)
+                            continue
+                        await _set_current(value)
+                        log.debug("cached current_a=%s", value)
+                    elif topic == FREQUENCY_TOPIC:
+                        try:
+                            value = float(raw)
+                        except ValueError:
+                            log.warning("ignore non-numeric frequency_hz payload: %r", raw)
+                            continue
+                        await _set_frequency(value)
+                        log.debug("cached frequency_hz=%s", value)
+                    elif topic == ENERGY_TOPIC:
+                        try:
+                            value = float(raw)
+                        except ValueError:
+                            log.warning("ignore non-numeric energy_wh payload: %r", raw)
+                            continue
+                        await _set_energy(value)
+                        log.debug("cached energy_wh=%s", value)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 — reconnect loop

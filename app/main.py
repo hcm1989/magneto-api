@@ -1,4 +1,4 @@
-"""Magneto FastAPI gateway — Mystique power + Sabretooth status/DHT + Sentinel hello + Apocalypse status.
+"""Magneto FastAPI gateway — Mystique power/V/A/Hz/kWh + Sabretooth status/DHT + Sentinel hello + Apocalypse status.
 
 Architecture: asteroid-m@ceabf2b (clients → FastAPI → HA/MQTT).
 v0.11: GET /health; GET /telemetry/mystique/power from retained MQTT power_w.
@@ -8,6 +8,9 @@ v0.19: GET /telemetry/sabretooth/sentinel/{door,manual,auto,cmd-230v}
        (existing MQTT leaves @ asteroid-m@44702c4; keep v0.16).
 v0.23: GET /telemetry/apocalypse/status from qe/apocalypse/status
        (frozen @ asteroid-m@6eed42b; published by apocalypse@35bb688; keep v0.16/v0.19).
+v0.26: GET /telemetry/mystique/{voltage,current,frequency,energy} from retained
+       voltage_v / current_a / frequency_hz / energy_wh (Mystique v0.7 freeze
+       asteroid-m@08b1675; energy_wh scale amend d54092c). energy_kwh = round(Wh/1000, 3).
 """
 from __future__ import annotations
 
@@ -20,13 +23,17 @@ from fastapi import Depends, FastAPI, HTTPException, status
 from app.auth import require_bearer_token
 from app.mqtt_cache import (
     get_last_apocalypse_status,
+    get_last_current_a,
     get_last_dht,
+    get_last_energy_wh,
+    get_last_frequency_hz,
     get_last_power_w,
     get_last_sabretooth_status,
     get_last_sentinel_auto,
     get_last_sentinel_cmd_230v,
     get_last_sentinel_door,
     get_last_sentinel_manual,
+    get_last_voltage_v,
     mqtt_worker,
 )
 
@@ -54,7 +61,7 @@ async def lifespan(_app: FastAPI):
     log.info("magneto-api stopped")
 
 
-app = FastAPI(title="magneto-api", version="0.23.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.26.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -71,6 +78,50 @@ async def mystique_power(_: None = Depends(require_bearer_token)) -> dict[str, f
             detail="no power_w yet",
         )
     return {"power_w": value}
+
+
+@app.get("/telemetry/mystique/voltage")
+async def mystique_voltage(_: None = Depends(require_bearer_token)) -> dict[str, float]:
+    value = get_last_voltage_v()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no voltage_v yet",
+        )
+    return {"voltage_v": value}
+
+
+@app.get("/telemetry/mystique/current")
+async def mystique_current(_: None = Depends(require_bearer_token)) -> dict[str, float]:
+    value = get_last_current_a()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no current_a yet",
+        )
+    return {"current_a": value}
+
+
+@app.get("/telemetry/mystique/frequency")
+async def mystique_frequency(_: None = Depends(require_bearer_token)) -> dict[str, float]:
+    value = get_last_frequency_hz()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no frequency_hz yet",
+        )
+    return {"frequency_hz": value}
+
+
+@app.get("/telemetry/mystique/energy")
+async def mystique_energy(_: None = Depends(require_bearer_token)) -> dict[str, float]:
+    value = get_last_energy_wh()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy_wh yet",
+        )
+    return {"energy_kwh": round(value / 1000, 3), "energy_wh": value}
 
 
 @app.get("/telemetry/sabretooth/status")
