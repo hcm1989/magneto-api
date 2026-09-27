@@ -1,4 +1,4 @@
-"""Magneto FastAPI gateway — Mystique power + Sabretooth status/DHT + Sentinel hello.
+"""Magneto FastAPI gateway — Mystique power + Sabretooth status/DHT + Sentinel hello + Apocalypse status.
 
 Architecture: asteroid-m@ceabf2b (clients → FastAPI → HA/MQTT).
 v0.11: GET /health; GET /telemetry/mystique/power from retained MQTT power_w.
@@ -6,6 +6,8 @@ v0.16: GET /telemetry/sabretooth/status; GET /telemetry/sabretooth/dht
        (cites 3141b0b status, a9bf6e1 DHT; freeze context 44702c4).
 v0.19: GET /telemetry/sabretooth/sentinel/{door,manual,auto,cmd-230v}
        (existing MQTT leaves @ asteroid-m@44702c4; keep v0.16).
+v0.23: GET /telemetry/apocalypse/status from qe/apocalypse/status
+       (frozen @ asteroid-m@6eed42b; published by apocalypse@35bb688; keep v0.16/v0.19).
 """
 from __future__ import annotations
 
@@ -17,6 +19,7 @@ from fastapi import Depends, FastAPI, HTTPException, status
 
 from app.auth import require_bearer_token
 from app.mqtt_cache import (
+    get_last_apocalypse_status,
     get_last_dht,
     get_last_power_w,
     get_last_sabretooth_status,
@@ -51,7 +54,7 @@ async def lifespan(_app: FastAPI):
     log.info("magneto-api stopped")
 
 
-app = FastAPI(title="magneto-api", version="0.19.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.23.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -134,3 +137,14 @@ async def sentinel_cmd_230v(_: None = Depends(require_bearer_token)) -> dict[str
             detail="no sentinel cmd-230v yet",
         )
     return {"cmd_230v": value}
+
+
+@app.get("/telemetry/apocalypse/status")
+async def apocalypse_status(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_apocalypse_status()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no apocalypse status yet",
+        )
+    return {"status": value}

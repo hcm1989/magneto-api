@@ -1,4 +1,4 @@
-"""MQTT subscriber that caches Mystique power_w + Sabretooth status/DHT + Sentinel hello."""
+"""MQTT subscriber that caches Mystique power_w + Sabretooth status/DHT + Sentinel hello + Apocalypse status."""
 from __future__ import annotations
 
 import asyncio
@@ -17,6 +17,7 @@ SENTINEL_DOOR_TOPIC = "qe/asteroid-m/sabretooth/sentinel/door"
 SENTINEL_MANUAL_TOPIC = "qe/asteroid-m/sabretooth/sentinel/manual"
 SENTINEL_AUTO_TOPIC = "qe/asteroid-m/sabretooth/sentinel/auto"
 SENTINEL_CMD_230V_TOPIC = "qe/asteroid-m/sabretooth/sentinel/cmd-230v"
+APOCALYPSE_STATUS_TOPIC = "qe/apocalypse/status"
 
 TOPICS = (
     POWER_TOPIC,
@@ -27,6 +28,7 @@ TOPICS = (
     SENTINEL_MANUAL_TOPIC,
     SENTINEL_AUTO_TOPIC,
     SENTINEL_CMD_230V_TOPIC,
+    APOCALYPSE_STATUS_TOPIC,
 )
 
 _last_power_w: float | None = None
@@ -37,6 +39,7 @@ _last_sentinel_door: str | None = None
 _last_sentinel_manual: str | None = None
 _last_sentinel_auto: str | None = None
 _last_sentinel_cmd_230v: str | None = None
+_last_apocalypse_status: str | None = None
 _lock = asyncio.Lock()
 
 
@@ -66,6 +69,10 @@ def get_last_sentinel_auto() -> str | None:
 
 def get_last_sentinel_cmd_230v() -> str | None:
     return _last_sentinel_cmd_230v
+
+
+def get_last_apocalypse_status() -> str | None:
+    return _last_apocalypse_status
 
 
 async def _set_power(value: float) -> None:
@@ -114,6 +121,12 @@ async def _set_sentinel_cmd_230v(value: str) -> None:
     global _last_sentinel_cmd_230v
     async with _lock:
         _last_sentinel_cmd_230v = value
+
+
+async def _set_apocalypse_status(value: str) -> None:
+    global _last_apocalypse_status
+    async with _lock:
+        _last_apocalypse_status = value
 
 
 async def mqtt_worker(stop: asyncio.Event) -> None:
@@ -193,6 +206,12 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             continue
                         await _set_sentinel_cmd_230v(raw)
                         log.debug("cached sentinel cmd_230v=%s", raw)
+                    elif topic == APOCALYPSE_STATUS_TOPIC:
+                        if raw not in ("online", "offline"):
+                            log.warning("ignore bad apocalypse status payload: %r", raw)
+                            continue
+                        await _set_apocalypse_status(raw)
+                        log.debug("cached apocalypse status=%s", raw)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 — reconnect loop
