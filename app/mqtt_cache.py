@@ -1,4 +1,4 @@
-"""MQTT subscriber that caches Mystique power_w/V/A/Hz/Wh + Sabretooth status/DHT + Sentinel hello + d1–d7/kb + Apocalypse status."""
+"""MQTT subscriber that caches Mystique power_w/V/A/Hz/Wh + Sabretooth status/DHT + Sentinel hello + d1–d9/kb + Apocalypse status."""
 from __future__ import annotations
 
 import asyncio
@@ -33,6 +33,10 @@ SENTINEL_D5_TOPIC = "qe/asteroid-m/sabretooth/sentinel/d5"
 SENTINEL_D6_TOPIC = "qe/asteroid-m/sabretooth/sentinel/d6"
 SENTINEL_D7_TOPIC = "qe/asteroid-m/sabretooth/sentinel/d7"
 SENTINEL_KB_TOPIC = "qe/asteroid-m/sabretooth/sentinel/kb"
+# v0.35: Sentinel d8/d9 (frozen @ asteroid-m@44702c4; ON|OFF, retain, QoS 1;
+#        PCF8575 chip A P17 = A15 = d8, P16 = A14 = d9 after sabretooth#11 ac73420)
+SENTINEL_D8_TOPIC = "qe/asteroid-m/sabretooth/sentinel/d8"
+SENTINEL_D9_TOPIC = "qe/asteroid-m/sabretooth/sentinel/d9"
 
 TOPICS = (
     POWER_TOPIC,
@@ -56,6 +60,8 @@ TOPICS = (
     SENTINEL_D6_TOPIC,
     SENTINEL_D7_TOPIC,
     SENTINEL_KB_TOPIC,
+    SENTINEL_D8_TOPIC,
+    SENTINEL_D9_TOPIC,
 )
 
 _last_power_w: float | None = None
@@ -79,6 +85,8 @@ _last_sentinel_d5: str | None = None
 _last_sentinel_d6: str | None = None
 _last_sentinel_d7: str | None = None
 _last_sentinel_kb: str | None = None
+_last_sentinel_d8: str | None = None
+_last_sentinel_d9: str | None = None
 _lock = asyncio.Lock()
 
 
@@ -160,6 +168,14 @@ def get_last_sentinel_d7() -> str | None:
 
 def get_last_sentinel_kb() -> str | None:
     return _last_sentinel_kb
+
+
+def get_last_sentinel_d8() -> str | None:
+    return _last_sentinel_d8
+
+
+def get_last_sentinel_d9() -> str | None:
+    return _last_sentinel_d9
 
 
 async def _set_power(value: float) -> None:
@@ -286,6 +302,18 @@ async def _set_sentinel_kb(value: str) -> None:
     global _last_sentinel_kb
     async with _lock:
         _last_sentinel_kb = value
+
+
+async def _set_sentinel_d8(value: str) -> None:
+    global _last_sentinel_d8
+    async with _lock:
+        _last_sentinel_d8 = value
+
+
+async def _set_sentinel_d9(value: str) -> None:
+    global _last_sentinel_d9
+    async with _lock:
+        _last_sentinel_d9 = value
 
 
 async def mqtt_worker(stop: asyncio.Event) -> None:
@@ -445,6 +473,18 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             continue
                         await _set_sentinel_d7(raw)
                         log.debug("cached sentinel d7=%s", raw)
+                    elif topic == SENTINEL_D8_TOPIC:
+                        if raw not in ("ON", "OFF"):
+                            log.warning("ignore bad sentinel d8 payload: %r", raw)
+                            continue
+                        await _set_sentinel_d8(raw)
+                        log.debug("cached sentinel d8=%s", raw)
+                    elif topic == SENTINEL_D9_TOPIC:
+                        if raw not in ("ON", "OFF"):
+                            log.warning("ignore bad sentinel d9 payload: %r", raw)
+                            continue
+                        await _set_sentinel_d9(raw)
+                        log.debug("cached sentinel d9=%s", raw)
                     elif topic == SENTINEL_KB_TOPIC:
                         if raw not in ("ON", "OFF"):
                             log.warning("ignore bad sentinel kb payload: %r", raw)
