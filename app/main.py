@@ -1,4 +1,4 @@
-"""Magneto FastAPI gateway — Mystique power/V/A/Hz/kWh + Sabretooth status/DHT + Sentinel hello/d1–d9/kb + Apocalypse status.
+"""Magneto FastAPI gateway — Mystique power/V/A/Hz/kWh + Sabretooth status/DHT + Sentinel hello/d1–d9/kb/k1–k4 + Apocalypse status.
 
 Architecture: asteroid-m@ceabf2b (clients → FastAPI → HA/MQTT).
 v0.11: GET /health; GET /telemetry/mystique/power from retained MQTT power_w.
@@ -18,6 +18,9 @@ v0.32: GET /telemetry/sabretooth/sentinel/{d5,d6,d7,kb} — same pattern as v0.2
 v0.35: GET /telemetry/sabretooth/sentinel/{d8,d9} — same pattern as v0.32 d5–d7
        (frozen @ asteroid-m@44702c4; PCF8575 chip A P17 = A15 = d8, P16 = A14 = d9;
        remap sabretooth#11 ac73420, door invert #12 9d4cfe3; producer sabretooth@56c4e62).
+v0.38: GET /telemetry/sabretooth/sentinel/{k1,k2,k3,k4} — same pattern as kb / d5–d9
+       (frozen @ asteroid-m@44702c4; PCF8575 chip A P15 = A13 = k1, P14 = A12 = k2,
+       P13 = A11 = k3, P12 = A10 = k4, remapped by sabretooth#11 ac73420).
 """
 from __future__ import annotations
 
@@ -49,6 +52,10 @@ from app.mqtt_cache import (
     get_last_sentinel_d9,
     get_last_sentinel_door,
     get_last_sentinel_kb,
+    get_last_sentinel_k1,
+    get_last_sentinel_k2,
+    get_last_sentinel_k3,
+    get_last_sentinel_k4,
     get_last_sentinel_manual,
     get_last_voltage_v,
     mqtt_worker,
@@ -78,7 +85,7 @@ async def lifespan(_app: FastAPI):
     log.info("magneto-api stopped")
 
 
-app = FastAPI(title="magneto-api", version="0.35.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.38.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -315,6 +322,50 @@ async def sentinel_kb(_: None = Depends(require_bearer_token)) -> dict[str, str]
             detail="no sentinel kb yet",
         )
     return {"kb": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/k1")
+async def sentinel_k1(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_k1()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel k1 yet",
+        )
+    return {"k1": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/k2")
+async def sentinel_k2(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_k2()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel k2 yet",
+        )
+    return {"k2": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/k3")
+async def sentinel_k3(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_k3()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel k3 yet",
+        )
+    return {"k3": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/k4")
+async def sentinel_k4(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_k4()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel k4 yet",
+        )
+    return {"k4": value}
 
 
 @app.get("/telemetry/apocalypse/status")

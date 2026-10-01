@@ -1,4 +1,4 @@
-"""MQTT subscriber that caches Mystique power_w/V/A/Hz/Wh + Sabretooth status/DHT + Sentinel hello + d1–d9/kb + Apocalypse status."""
+"""MQTT subscriber that caches Mystique power_w/V/A/Hz/Wh + Sabretooth status/DHT + Sentinel hello + d1–d9/kb/k1–k4 + Apocalypse status."""
 from __future__ import annotations
 
 import asyncio
@@ -37,6 +37,12 @@ SENTINEL_KB_TOPIC = "qe/asteroid-m/sabretooth/sentinel/kb"
 #        PCF8575 chip A P17 = A15 = d8, P16 = A14 = d9 after sabretooth#11 ac73420)
 SENTINEL_D8_TOPIC = "qe/asteroid-m/sabretooth/sentinel/d8"
 SENTINEL_D9_TOPIC = "qe/asteroid-m/sabretooth/sentinel/d9"
+# v0.38: Sentinel k1–k4 (frozen @ asteroid-m@44702c4; ON|OFF, retain, QoS 1;
+#        PCF8575 chip A P15/P14/P13/P12 = A13/A12/A11/A10 after sabretooth#11 ac73420)
+SENTINEL_K1_TOPIC = "qe/asteroid-m/sabretooth/sentinel/k1"
+SENTINEL_K2_TOPIC = "qe/asteroid-m/sabretooth/sentinel/k2"
+SENTINEL_K3_TOPIC = "qe/asteroid-m/sabretooth/sentinel/k3"
+SENTINEL_K4_TOPIC = "qe/asteroid-m/sabretooth/sentinel/k4"
 
 TOPICS = (
     POWER_TOPIC,
@@ -62,6 +68,10 @@ TOPICS = (
     SENTINEL_KB_TOPIC,
     SENTINEL_D8_TOPIC,
     SENTINEL_D9_TOPIC,
+    SENTINEL_K1_TOPIC,
+    SENTINEL_K2_TOPIC,
+    SENTINEL_K3_TOPIC,
+    SENTINEL_K4_TOPIC,
 )
 
 _last_power_w: float | None = None
@@ -87,6 +97,10 @@ _last_sentinel_d7: str | None = None
 _last_sentinel_kb: str | None = None
 _last_sentinel_d8: str | None = None
 _last_sentinel_d9: str | None = None
+_last_sentinel_k1: str | None = None
+_last_sentinel_k2: str | None = None
+_last_sentinel_k3: str | None = None
+_last_sentinel_k4: str | None = None
 _lock = asyncio.Lock()
 
 
@@ -168,6 +182,22 @@ def get_last_sentinel_d7() -> str | None:
 
 def get_last_sentinel_kb() -> str | None:
     return _last_sentinel_kb
+
+
+def get_last_sentinel_k1() -> str | None:
+    return _last_sentinel_k1
+
+
+def get_last_sentinel_k2() -> str | None:
+    return _last_sentinel_k2
+
+
+def get_last_sentinel_k3() -> str | None:
+    return _last_sentinel_k3
+
+
+def get_last_sentinel_k4() -> str | None:
+    return _last_sentinel_k4
 
 
 def get_last_sentinel_d8() -> str | None:
@@ -302,6 +332,30 @@ async def _set_sentinel_kb(value: str) -> None:
     global _last_sentinel_kb
     async with _lock:
         _last_sentinel_kb = value
+
+
+async def _set_sentinel_k1(value: str) -> None:
+    global _last_sentinel_k1
+    async with _lock:
+        _last_sentinel_k1 = value
+
+
+async def _set_sentinel_k2(value: str) -> None:
+    global _last_sentinel_k2
+    async with _lock:
+        _last_sentinel_k2 = value
+
+
+async def _set_sentinel_k3(value: str) -> None:
+    global _last_sentinel_k3
+    async with _lock:
+        _last_sentinel_k3 = value
+
+
+async def _set_sentinel_k4(value: str) -> None:
+    global _last_sentinel_k4
+    async with _lock:
+        _last_sentinel_k4 = value
 
 
 async def _set_sentinel_d8(value: str) -> None:
@@ -491,6 +545,30 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             continue
                         await _set_sentinel_kb(raw)
                         log.debug("cached sentinel kb=%s", raw)
+                    elif topic == SENTINEL_K1_TOPIC:
+                        if raw not in ("ON", "OFF"):
+                            log.warning("ignore bad sentinel k1 payload: %r", raw)
+                            continue
+                        await _set_sentinel_k1(raw)
+                        log.debug("cached sentinel k1=%s", raw)
+                    elif topic == SENTINEL_K2_TOPIC:
+                        if raw not in ("ON", "OFF"):
+                            log.warning("ignore bad sentinel k2 payload: %r", raw)
+                            continue
+                        await _set_sentinel_k2(raw)
+                        log.debug("cached sentinel k2=%s", raw)
+                    elif topic == SENTINEL_K3_TOPIC:
+                        if raw not in ("ON", "OFF"):
+                            log.warning("ignore bad sentinel k3 payload: %r", raw)
+                            continue
+                        await _set_sentinel_k3(raw)
+                        log.debug("cached sentinel k3=%s", raw)
+                    elif topic == SENTINEL_K4_TOPIC:
+                        if raw not in ("ON", "OFF"):
+                            log.warning("ignore bad sentinel k4 payload: %r", raw)
+                            continue
+                        await _set_sentinel_k4(raw)
+                        log.debug("cached sentinel k4=%s", raw)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 — reconnect loop

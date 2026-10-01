@@ -30,6 +30,10 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 | `GET` | `/telemetry/sabretooth/sentinel/d8` | Bearer | MQTT `.../sentinel/d8` (@`asteroid-m@44702c4`) → `{"d8":"ON"\|"OFF"}` |
 | `GET` | `/telemetry/sabretooth/sentinel/d9` | Bearer | MQTT `.../sentinel/d9` (@`asteroid-m@44702c4`) → `{"d9":"ON"\|"OFF"}` |
 | `GET` | `/telemetry/sabretooth/sentinel/kb` | Bearer | MQTT `.../sentinel/kb` (@`asteroid-m@44702c4`) → `{"kb":"ON"\|"OFF"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/k1` | Bearer | MQTT `.../sentinel/k1` (@`asteroid-m@44702c4`) → `{"k1":"ON"\|"OFF"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/k2` | Bearer | MQTT `.../sentinel/k2` (@`asteroid-m@44702c4`) → `{"k2":"ON"\|"OFF"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/k3` | Bearer | MQTT `.../sentinel/k3` (@`asteroid-m@44702c4`) → `{"k3":"ON"\|"OFF"}` |
+| `GET` | `/telemetry/sabretooth/sentinel/k4` | Bearer | MQTT `.../sentinel/k4` (@`asteroid-m@44702c4`) → `{"k4":"ON"\|"OFF"}` |
 | `GET` | `/telemetry/apocalypse/status` | Bearer | MQTT `qe/apocalypse/status` (@`asteroid-m@6eed42b`) → `{"status":"online"\|"offline"}` |
 
 - Bind: **192.168.68.109:8000**
@@ -98,6 +102,22 @@ v0.35 adds the last two read-only Sentinel `dN` routes, `d8` and `d9`, using the
 - `401` for a missing or wrong bearer (unchanged `require_bearer_token`). No writes, no `/set`.
 - d8/d9 bench-proven by Helder 21 Sep 2026 on live16 (sabretooth#11 ac73420, #12 9d4cfe3); served from v0.35
 - The meanings of D8 and D9 are not documented, so the names stay neutral.
+
+v0.38 adds four read-only Sentinel `kN` routes, `k1`, `k2`, `k3` and `k4`, using the kb / d5–d9 pattern exactly. They use existing frozen leaves only: all four fall under the `asteroid-m@44702c4` row `qe/asteroid-m/sabretooth/sentinel/k1` … `k9` (pub only, `ON`\|`OFF`, retain yes, QoS 1). There are no new topics and no firmware change. Producer: `sabretooth@56c4e62` (live16, `ENABLE_SENTINEL=1`); pins per the silk remap `sabretooth#11` `ac73420` (door invert `#12` `9d4cfe3`). Architecture `ceabf2b`. Version `0.38.0` (follows the slice number; the API skipped 0.36 and 0.37). 27 MQTT subscriptions; 27 OpenAPI paths = `/health` + 26 `/telemetry` routes. k5–k9 and id1 are not served.
+
+| Route | 200 | Empty cache → `503` | Pin (PCF8575 chip A `0x20`, remapped by `ac73420`) |
+| --- | --- | --- | --- |
+| `/telemetry/sabretooth/sentinel/k1` | `{"k1":"ON"}` | `{"detail":"no sentinel k1 yet"}` | P15 = A13 (bit 13; was bit 10) |
+| `/telemetry/sabretooth/sentinel/k2` | `{"k2":"OFF"}` | `{"detail":"no sentinel k2 yet"}` | P14 = A12 (bit 12; was bit 11) |
+| `/telemetry/sabretooth/sentinel/k3` | `{"k3":"ON"}` | `{"detail":"no sentinel k3 yet"}` | P13 = A11 (bit 11; was bit 12) |
+| `/telemetry/sabretooth/sentinel/k4` | `{"k4":"OFF"}` | `{"detail":"no sentinel k4 yet"}` | P12 = A10 (bit 10; was bit 13) |
+
+- Parse rule (same as d1–d9 / kb): the payload is decoded as UTF-8 (errors replaced), then stripped. It must be exactly `ON` or `OFF` (case-sensitive). Anything else logs the warning `ignore bad sentinel kN payload: %r` and is dropped; the last good value is kept.
+- The firmware publishes k1–k4 exactly like kb: PCF8575 expander inputs, active-LOW asserted → `ON` (not relay-state feedback; relays publish on `…/relay/{00-15}/state`).
+- `503` means **missing only**. There is no staleness TTL or age check; use `/telemetry/sabretooth/status` (LWT) for liveness.
+- `401` for a missing or wrong bearer (unchanged `require_bearer_token`). No writes, no `/set`.
+- k1–k4 bench-proven by Helder 21 Sep 2026 on live16 (P10–P25 matched silk; sabretooth#11 ac73420, #12 9d4cfe3); served from v0.38
+- The meanings of K1–K4 are not documented, so the names stay neutral.
 
 ## Deploy (Helder only — bots do not apply)
 
@@ -274,17 +294,54 @@ for p in sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sa
 - The openapi line prints `0.35.0 23 22` (version, paths incl. `/health`, telemetry routes).
 - `/health` stays `{"status":"ok"}` (no version field); the version is read from `/openapi.json`.
 
+### v0.38 ready-when (Sentinel k1 / k2 / k3 / k4)
+
+Helder deploys and proves on the Pi (bots do not restart or install anything there):
+
+```bash
+# on Magneto (192.168.68.109)
+cd /opt/magneto-api && git pull
+.venv/bin/pip install -r requirements.txt   # no dependency change; harmless
+sudo systemctl restart magneto-api && systemctl status magneto-api --no-pager
+
+B=http://192.168.68.109:8000; H="Authorization: Bearer $MAGNETO_API_TOKEN"
+for n in k1 k2 k3 k4; do
+  curl -sS -H "$H" $B/telemetry/sabretooth/sentinel/$n; echo
+  mosquitto_sub -h 192.168.68.109 -p 1883 -v -t "qe/asteroid-m/sabretooth/sentinel/$n" -C 1
+done
+# If the broker requires auth, add: -u "$MQTT_USER" -P "$MQTT_PASSWORD"  (values from /etc/magneto-api.env; never commit)
+# One-at-a-time K flip check (remap re-check): assert each K input on the panel in turn
+# (K1 = P15, K2 = P14, K3 = P13, K4 = P12) and re-run the loop within ~1 s — only that leaf flips.
+curl -sS -i $B/telemetry/sabretooth/sentinel/k1                                  # 401 without token
+curl -sS -i -H "Authorization: Bearer wrong" $B/telemetry/sabretooth/sentinel/k4 # 401 wrong token
+curl -sS $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.38.0 27 26
+# Regression:
+curl -sS $B/health; echo                                                          # {"status":"ok"}
+for p in sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sabretooth/sentinel/d4 \
+         sabretooth/sentinel/d5 sabretooth/sentinel/d6 sabretooth/sentinel/d7 sabretooth/sentinel/d8 \
+         sabretooth/sentinel/d9 sabretooth/sentinel/kb mystique/power apocalypse/status; do
+  curl -sS -H "$H" $B/telemetry/$p; echo; done
+```
+
+- Each kN route value equals the MQTT payload for its topic; the one-at-a-time flip changes only that leaf.
+- The openapi line prints `0.38.0 27 26` (version, paths incl. `/health`, telemetry routes).
+- `/health` stays `{"status":"ok"}` (no version field); the version is read from `/openapi.json`.
+
+## Out of scope (v0.38)
+
+Other Sentinel leaves (k5–k9, id1), K-contactors, OpenClaw, web / desktop cards for k1–k4 (later slices), physical meaning of K1–K4, staleness TTL, `/health` version field, `pyproject.toml`, HA, firmware, contract changes, new MQTT topics or renames, writes / `/set`, tests folder, bot restart / install on Pi.
+
 ## Out of scope (v0.35)
 
-Other Sentinel leaves (k1–k9, id1), K-contactors, OpenClaw, web / desktop cards for d8 / d9 (later slices), staleness TTL, `/health` version field, `pyproject.toml`, HA, firmware, contract changes, new MQTT topics or renames, writes / `/set`, tests folder, bot restart / install on Pi.
+Other Sentinel leaves (k5–k9, id1; k1–k4 served from v0.38), K-contactors, OpenClaw, web / desktop cards for d8 / d9 (later slices), staleness TTL, `/health` version field, `pyproject.toml`, HA, firmware, contract changes, new MQTT topics or renames, writes / `/set`, tests folder, bot restart / install on Pi.
 
 ## Out of scope (v0.32)
 
-Other Sentinel leaves (k1–k9, id1; d8/d9 bench-proven by Helder 21 Sep 2026 on live16 (sabretooth#11 ac73420, #12 9d4cfe3); served from v0.35), web / desktop cards for d5–d7 / kb (later slices), staleness TTL, `/health` version field, `pyproject.toml`, HA, firmware, contract changes, new MQTT topics or renames, writes / `/set`, tests folder, bot restart / install on Pi.
+Other Sentinel leaves (k5–k9, id1; k1–k4 served from v0.38; d8/d9 bench-proven by Helder 21 Sep 2026 on live16 (sabretooth#11 ac73420, #12 9d4cfe3); served from v0.35), web / desktop cards for d5–d7 / kb (later slices), staleness TTL, `/health` version field, `pyproject.toml`, HA, firmware, contract changes, new MQTT topics or renames, writes / `/set`, tests folder, bot restart / install on Pi.
 
 ## Out of scope (v0.29)
 
-Other Sentinel leaves (d5–d9, kb, k1–k9, id1), staleness TTL, `/health` version field, web / desktop, HA, firmware, contract changes, new MQTT topics, writes / `/set`, tests folder, bot restart / install on Pi.
+Other Sentinel leaves (d5–d9, kb, k1–k9, id1 — d5–d9 / kb / k1–k4 since served), staleness TTL, `/health` version field, web / desktop, HA, firmware, contract changes, new MQTT topics, writes / `/set`, tests folder, bot restart / install on Pi.
 
 ## Out of scope (v0.26)
 
@@ -296,4 +353,4 @@ Web / desktop (Next/Tauri UI), new MQTT topics (no other `qe/apocalypse/` leaves
 
 ## Out of scope (v0.19)
 
-Other Sentinel leaves (d1–d9, kb, k1–k9, id1), HA YAML, firmware, Next/Tauri UI, desktop, Apocalypse, new MQTT topics, `/set`, kubectl, bot apply on Pi.
+Other Sentinel leaves (d1–d9, kb, k1–k9, id1 — d1–d9 / kb / k1–k4 since served), HA YAML, firmware, Next/Tauri UI, desktop, Apocalypse, new MQTT topics, `/set`, kubectl, bot apply on Pi.
