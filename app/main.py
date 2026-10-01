@@ -1,4 +1,4 @@
-"""Magneto FastAPI gateway — Mystique power/V/A/Hz/kWh + Sabretooth status/DHT + Sentinel hello/d1–d9/kb/k1–k4 + Apocalypse status.
+"""Magneto FastAPI gateway — Mystique power/V/A/Hz/kWh + Sabretooth status/DHT + Sentinel hello/d1–d9/kb/k1–k9/id1 + Apocalypse status.
 
 Architecture: asteroid-m@ceabf2b (clients → FastAPI → HA/MQTT).
 v0.11: GET /health; GET /telemetry/mystique/power from retained MQTT power_w.
@@ -21,6 +21,10 @@ v0.35: GET /telemetry/sabretooth/sentinel/{d8,d9} — same pattern as v0.32 d5�
 v0.38: GET /telemetry/sabretooth/sentinel/{k1,k2,k3,k4} — same pattern as kb / d5–d9
        (frozen @ asteroid-m@44702c4; PCF8575 chip A P15 = A13 = k1, P14 = A12 = k2,
        P13 = A11 = k3, P12 = A10 = k4, remapped by sabretooth#11 ac73420).
+v0.41: GET /telemetry/sabretooth/sentinel/{k5,k6,k7,k8,k9,id1} — same pattern as kb / k1–k4
+       (frozen @ asteroid-m@44702c4 L112 k1…k9 / L113 id1; PCF8575 chip A P11 = A9 = k5,
+       P10 = A8 = k6; chip B 0x21 P18 = B0 = k7, P19 = B1 = k8, P20 = B2 = k9,
+       P25 = B7 = id1; remapped by sabretooth#11 ac73420, silk docs 6556a1e).
 """
 from __future__ import annotations
 
@@ -56,6 +60,12 @@ from app.mqtt_cache import (
     get_last_sentinel_k2,
     get_last_sentinel_k3,
     get_last_sentinel_k4,
+    get_last_sentinel_k5,
+    get_last_sentinel_k6,
+    get_last_sentinel_k7,
+    get_last_sentinel_k8,
+    get_last_sentinel_k9,
+    get_last_sentinel_id1,
     get_last_sentinel_manual,
     get_last_voltage_v,
     mqtt_worker,
@@ -85,7 +95,7 @@ async def lifespan(_app: FastAPI):
     log.info("magneto-api stopped")
 
 
-app = FastAPI(title="magneto-api", version="0.38.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.41.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -366,6 +376,72 @@ async def sentinel_k4(_: None = Depends(require_bearer_token)) -> dict[str, str]
             detail="no sentinel k4 yet",
         )
     return {"k4": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/k5")
+async def sentinel_k5(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_k5()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel k5 yet",
+        )
+    return {"k5": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/k6")
+async def sentinel_k6(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_k6()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel k6 yet",
+        )
+    return {"k6": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/k7")
+async def sentinel_k7(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_k7()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel k7 yet",
+        )
+    return {"k7": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/k8")
+async def sentinel_k8(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_k8()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel k8 yet",
+        )
+    return {"k8": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/k9")
+async def sentinel_k9(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_k9()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel k9 yet",
+        )
+    return {"k9": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/id1")
+async def sentinel_id1(_: None = Depends(require_bearer_token)) -> dict[str, str]:
+    value = get_last_sentinel_id1()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no sentinel id1 yet",
+        )
+    return {"id1": value}
 
 
 @app.get("/telemetry/apocalypse/status")
