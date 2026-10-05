@@ -25,6 +25,10 @@ v0.41: GET /telemetry/sabretooth/sentinel/{k5,k6,k7,k8,k9,id1} — same pattern 
        (frozen @ asteroid-m@44702c4 L112 k1…k9 / L113 id1; PCF8575 chip A P11 = A9 = k5,
        P10 = A8 = k6; chip B 0x21 P18 = B0 = k7, P19 = B1 = k8, P20 = B2 = k9,
        P25 = B7 = id1; remapped by sabretooth#11 ac73420, silk docs 6556a1e).
+v0.50: staleness TTL on the 6 periodic routes only (Mystique power/voltage/current/frequency/energy,
+       Sabretooth DHT; ~10 s cadence per asteroid-m@44702c4 L41/L53/L71). Last live (retain=0) payload
+       older than MAGNETO_STALE_TTL_S (default 30 s; <= 0 disables), or retained-only since (re)connect
+       → 504. Sentinel, status and /health unchanged.
 """
 from __future__ import annotations
 
@@ -36,6 +40,13 @@ from fastapi import Depends, FastAPI, HTTPException, status
 
 from app.auth import require_bearer_token
 from app.mqtt_cache import (
+    CURRENT_TOPIC,
+    DHT_HUM_TOPIC,
+    DHT_TEMP_TOPIC,
+    ENERGY_TOPIC,
+    FREQUENCY_TOPIC,
+    POWER_TOPIC,
+    VOLTAGE_TOPIC,
     get_last_apocalypse_status,
     get_last_current_a,
     get_last_dht,
@@ -68,7 +79,9 @@ from app.mqtt_cache import (
     get_last_sentinel_id1,
     get_last_sentinel_manual,
     get_last_voltage_v,
+    live_age_s,
     mqtt_worker,
+    stale_ttl_s,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -95,7 +108,22 @@ async def lifespan(_app: FastAPI):
     log.info("magneto-api stopped")
 
 
-app = FastAPI(title="magneto-api", version="0.41.0", lifespan=lifespan)
+def _require_fresh(leaf: str, *topics: str) -> None:
+    """v0.50: periodic leaves only — 504 when the last live payload is older than the TTL."""
+    ttl = stale_ttl_s()
+    if ttl <= 0:
+        return
+    age = live_age_s(*topics)
+    if age is None:
+        detail = f"{leaf} stale: retained value, age unknown (ttl {ttl:g} s)"
+    elif age > ttl:
+        detail = f"{leaf} stale: last update {age:.0f} s ago (ttl {ttl:g} s)"
+    else:
+        return
+    raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
+
+
+app = FastAPI(title="magneto-api", version="0.50.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -111,6 +139,7 @@ async def mystique_power(_: None = Depends(require_bearer_token)) -> dict[str, f
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no power_w yet",
         )
+    _require_fresh("power_w", POWER_TOPIC)
     return {"power_w": value}
 
 
@@ -122,6 +151,7 @@ async def mystique_voltage(_: None = Depends(require_bearer_token)) -> dict[str,
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no voltage_v yet",
         )
+    _require_fresh("voltage_v", VOLTAGE_TOPIC)
     return {"voltage_v": value}
 
 
@@ -133,6 +163,7 @@ async def mystique_current(_: None = Depends(require_bearer_token)) -> dict[str,
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no current_a yet",
         )
+    _require_fresh("current_a", CURRENT_TOPIC)
     return {"current_a": value}
 
 
@@ -144,6 +175,7 @@ async def mystique_frequency(_: None = Depends(require_bearer_token)) -> dict[st
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no frequency_hz yet",
         )
+    _require_fresh("frequency_hz", FREQUENCY_TOPIC)
     return {"frequency_hz": value}
 
 
@@ -155,6 +187,7 @@ async def mystique_energy(_: None = Depends(require_bearer_token)) -> dict[str, 
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no energy_wh yet",
         )
+    _require_fresh("energy_wh", ENERGY_TOPIC)
     return {"energy_kwh": round(value / 1000, 3), "energy_wh": value}
 
 
@@ -177,6 +210,7 @@ async def sabretooth_dht(_: None = Depends(require_bearer_token)) -> dict[str, f
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no dht yet",
         )
+    _require_fresh("dht", DHT_TEMP_TOPIC, DHT_HUM_TOPIC)
     return {"temperature_c": temperature_c, "humidity_pct": humidity_pct}
 
 

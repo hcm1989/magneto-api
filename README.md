@@ -49,6 +49,8 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 
 If a telemetry cache is empty: `503`.
 
+v0.50: the six periodic routes (Mystique power / voltage / current / frequency / energy, Sabretooth DHT) return `504` when their last live value is older than `MAGNETO_STALE_TTL_S` (default 30 s) or is retained-only since (re)connect — see the v0.50 section.
+
 v0.19 adds four Sentinel hello leaves only (door / manual / auto / cmd-230v). Keeps v0.16 status + DHT. Freeze context: `asteroid-m@44702c4` (+ architecture `ceabf2b`).
 
 v0.23 adds one read-only leaf: `GET /telemetry/apocalypse/status` from `qe/apocalypse/status` (`online`|`offline`, retain, QoS 1, birth + LWT; frozen `asteroid-m@6eed42b`; published by `apocalypse@35bb688` via the existing Magneto Mosquitto). Same shape and 503 behavior as Sabretooth status (v0.16 pattern `3141b0b`, v0.19 pattern `44702c4`); architecture `ceabf2b`. No staleness logic — the LWT is the truth. Payloads other than `online`/`offline` are logged and ignored. Empty cache → `503` `{"detail":"no apocalypse status yet"}`.
@@ -141,6 +143,30 @@ v0.41 adds six read-only Sentinel routes, `k5`, `k6`, `k7`, `k8`, `k9` and `id1`
 - `503` means **missing only** (no staleness TTL). `401` for a missing or wrong bearer (unchanged `require_bearer_token`). No writes, no `/set`.
 - k5–k9 and id1 bench-proven by Helder 21 Sep 2026 on live16 (P10–P25 matched silk; chip B silk P18–P25 per 6556a1e; sabretooth#11 ac73420, #12 9d4cfe3); served from v0.41. The ID1 (P25) flip is a **required** step of the v0.41 Pi prove, in case the 21 Sep walk did not exercise P25.
 - The meanings of K5–K9 and ID1 are not documented, so the names stay neutral.
+
+v0.50 adds a **staleness TTL** on the six periodic routes only. A leaf whose last good **live** value is older than the TTL is no longer served as live. Architecture `ceabf2b`; no new topics, no contract / firmware / HA / web / desktop change; no new dependencies. Version `0.50.0`.
+
+- **Covered (6):** `/telemetry/mystique/{power,voltage,current,frequency,energy}` and `/telemetry/sabretooth/dht`. Their leaves are published every ~10 s unconditionally: contract `asteroid-m@44702c4` `contracts/mqtt.md` L41 / L53 (Mystique "Cadence ~10s") and L71 (DHT "poll ~10 s"); firmware `mystique@b015ae7` `src/modbus_power.cpp` L9 `kPollMs = 10000`, `sabretooth@56c4e62` `src/box_io.cpp` L16 `kDhtPollMs = 10000`. DHT uses the **older** of temperature / humidity.
+- **Exempt (26) + `/health`, unchanged:** the 24 Sentinel routes publish on change only plus a snapshot on (re)connect (`sabretooth@56c4e62` `src/sentinel.cpp` L102–L105, L184–L204, L245), so an old value can be legitimately current. Sabretooth status and Apocalypse status are birth + LWT leaves: `offline` is authoritative and `online` stays true until the LWT fires.
+- **TTL:** env `MAGNETO_STALE_TTL_S` in seconds, default `30` (3× the 10 s cadence). `0` or less disables staleness (v0.41 behaviour); an invalid or non-finite value falls back to `30`. One shared TTL.
+- **Clock:** `time.monotonic()` (the Pi has no RTC; immune to NTP jumps). A topic is stamped only on a **live** delivery (`message.retain` false) of a **valid** payload; bad payloads are still ignored and do not stamp.
+- **Retained messages:** MQTT 3.1.1 retained messages carry no timestamp. The API connects with aiomqtt defaults (MQTT 3.1.1, clean session), so after every API restart or reconnect the broker redelivers each retained value with the retain flag set. Those deliveries update the value but **never** the timestamp, so the age is unknown until the publisher's next live message (≤ ~10 s if it is alive). During a broker / link outage the cache is still kept, and covered values age out.
+- **Response:** auth first (`401` / `500` unchanged); empty cache still `503` `no <leaf> yet`; stale → **`504`**.
+
+| State (covered route) | Response |
+| --- | --- |
+| nothing received since start | `503` `{"detail":"no power_w yet"}` (unchanged) |
+| retained value only since (re)start / reconnect | `504` `{"detail":"power_w stale: retained value, age unknown (ttl 30 s)"}` |
+| last live update ≤ TTL | `200` (unchanged body) |
+| last live update > TTL (publisher off, meter / sensor read fails, broker or link down) | `504` `{"detail":"power_w stale: last update 47 s ago (ttl 30 s)"}` |
+| `MAGNETO_STALE_TTL_S=0` | v0.41 behaviour |
+
+Leaf names in the detail: `power_w`, `voltage_v`, `current_a`, `frequency_hz`, `energy_wh`, `dht`. The age is rounded to whole seconds.
+
+Unchanged clients render the 504 as a red error (they do not read the body): web v0.48 @ `2661d3d` → `power HTTP 504`, `mystique voltage HTTP 504`, `mystique current HTTP 504`, `mystique frequency HTTP 504`, `mystique energy HTTP 504`, `dht HTTP 504`; desktop v0.49 @ `711aa4d` → `power HTTP 504 Gateway Timeout`, `mystique voltage HTTP 504`, `mystique current HTTP 504`, `mystique frequency HTTP 504`, `mystique energy HTTP 504`, `dht HTTP 504 Gateway Timeout`.
+
+- Expected: right after every API restart / reconnect the six covered cards are `504` "age unknown" for up to one publish cycle (~10 s). Single failed Countis registers (`skip current_a` / `skip energy_wh`) or DHT11 read failures now surface as stale after 30 s.
+- Limits: relies on the broker setting the retain flag only for new-subscription deliveries (MQTT 3.1.1 §3.3.1.3). The TTL measures when the API received the value, not when the meter / sensor read it. No MQTT 5 message expiry (publishers are MQTT 3.1.1).
 
 ## Deploy (Helder only — bots do not apply)
 
@@ -317,6 +343,49 @@ for p in sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sa
 - The openapi line prints `0.35.0 23 22` (version, paths incl. `/health`, telemetry routes).
 - `/health` stays `{"status":"ok"}` (no version field); the version is read from `/openapi.json`.
 
+### v0.50 ready-when (staleness TTL)
+
+Helder deploys and proves on the Pi (bots do not restart or install anything there):
+
+```bash
+# on Magneto (192.168.68.109)
+cd /opt/magneto-api && git pull
+.venv/bin/pip install -r requirements.txt   # no dependency change; harmless
+sudo systemctl restart magneto-api && systemctl status magneto-api --no-pager
+
+B=http://192.168.68.109:8000; H="Authorization: Bearer $MAGNETO_API_TOKEN"
+# 1. Right after the restart: covered routes may be 504 "retained value, age unknown" for ≤ ~10 s, then 200
+for i in $(seq 1 10); do curl -sS -w ' %{http_code}\n' -H "$H" $B/telemetry/mystique/power; sleep 2; done
+# 2. All 33: the 6 covered → 200; the 26 exempt + /health unchanged
+curl -sS $B/health; echo                                                           # {"status":"ok"}
+for p in mystique/power mystique/voltage mystique/current mystique/frequency mystique/energy sabretooth/dht \
+         sabretooth/status apocalypse/status \
+         sabretooth/sentinel/door sabretooth/sentinel/manual sabretooth/sentinel/auto sabretooth/sentinel/cmd-230v \
+         sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sabretooth/sentinel/d4 sabretooth/sentinel/d5 \
+         sabretooth/sentinel/d6 sabretooth/sentinel/d7 sabretooth/sentinel/d8 sabretooth/sentinel/d9 sabretooth/sentinel/kb \
+         sabretooth/sentinel/k1 sabretooth/sentinel/k2 sabretooth/sentinel/k3 sabretooth/sentinel/k4 sabretooth/sentinel/k5 \
+         sabretooth/sentinel/k6 sabretooth/sentinel/k7 sabretooth/sentinel/k8 sabretooth/sentinel/k9 sabretooth/sentinel/id1; do
+  curl -sS -w ' %{http_code}\n' -H "$H" $B/telemetry/$p; done
+curl -sS -o /dev/null -w '%{http_code}\n' $B/telemetry/mystique/power             # 401 without token
+curl -sS $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.50.0 33 32
+# 3. Retain flag on the Pi's Mosquitto (read-only): first line "1 <value>" (retained), next live line "0 <value>"
+mosquitto_sub -h 192.168.68.109 -p 1883 -t qe/asteroid-m/mystique/power_w -F '%r %p' -C 2
+# If the broker requires auth, add: -u "$MQTT_USER" -P "$MQTT_PASSWORD"  (values from /etc/magneto-api.env; never commit)
+# 4. Observe stale without touching firmware / hardware: TTL shorter than the 10 s cadence, then remove it
+echo 'MAGNETO_STALE_TTL_S=5' | sudo tee -a /etc/magneto-api.env && sudo systemctl restart magneto-api
+for i in $(seq 1 10); do curl -sS -w ' %{http_code}\n' -H "$H" $B/telemetry/mystique/power; sleep 2; done
+#    → roughly half the lines are 504 {"detail":"power_w stale: last update 6 s ago (ttl 5 s)"}
+#    optional: reload the web page / press Refresh on desktop in this window → red "power HTTP 504" / "power HTTP 504 Gateway Timeout"
+sudo sed -i '/^MAGNETO_STALE_TTL_S=5$/d' /etc/magneto-api.env && sudo systemctl restart magneto-api   # back to default 30
+journalctl -u magneto-api -n 50 --no-pager                                         # no tracebacks
+```
+
+- Step 1: at most ~10 s of `504` "age unknown", then `200` on every covered route.
+- Step 2: 6 covered `200`; Sentinel × 24, both status routes and `/health` exactly as before; `401` without token; openapi prints `0.50.0 33 32`.
+- Step 3: if `mosquitto_sub -F %r` is not supported by the Pi's Mosquitto, skip it; steps 1 and 4 still show the behaviour.
+- **Optional, only if Helder chooses:** power off Mystique ≥ 40 s → the 5 Mystique routes go `504` "last update N s ago (ttl 30 s)" and recover ≤ ~10 s after power-on; or power off Sabretooth → DHT `504` after 30 s, status `offline` after ~45 s (LWT), Sentinel keeps the last value (exempt).
+- Do **not** stop Mosquitto to test this (it also takes down HA).
+
 ### v0.41 ready-when (Sentinel k5 / k6 / k7 / k8 / k9 / id1)
 
 Helder deploys and proves on the Pi (bots do not restart or install anything there):
@@ -396,6 +465,10 @@ for p in sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sa
 - Each kN route value equals the MQTT payload for its topic; the one-at-a-time flip changes only that leaf.
 - The openapi line prints `0.38.0 27 26` (version, paths incl. `/health`, telemetry routes).
 - `/health` stays `{"status":"ok"}` (no version field); the version is read from `/openapi.json`.
+
+## Out of scope (v0.50)
+
+Web / desktop changes (e.g. a dedicated "stale" text), contract / MQTT / firmware / HA changes, new MQTT topics or heartbeats, MQTT 5 message expiry, TTL or derived staleness for Sentinel and status leaves, flagging routes while the API's own MQTT link is down, subscribing to `qe/asteroid-m/mystique/status`, `/health` changes, per-group TTL env vars, tests folder, `pyproject.toml`, NaN/inf guard, bot restart / install on Pi.
 
 ## Out of scope (v0.41)
 
