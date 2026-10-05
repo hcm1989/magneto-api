@@ -3,7 +3,9 @@ from __future__ import annotations
 
 import asyncio
 import logging
+import math
 import os
+import time
 
 import aiomqtt
 
@@ -123,6 +125,35 @@ _last_sentinel_k8: str | None = None
 _last_sentinel_k9: str | None = None
 _last_sentinel_id1: str | None = None
 _lock = asyncio.Lock()
+# v0.50: monotonic time of the last *live* (retain=0) valid payload per topic.
+# Retained-on-subscribe deliveries (retain=1) carry no timestamp, so they never stamp:
+# after an API (re)start or reconnect the age stays unknown until the next live publish.
+_clock = time.monotonic
+_live_at: dict[str, float] = {}
+DEFAULT_STALE_TTL_S = 30.0
+
+
+def stale_ttl_s() -> float:
+    """MAGNETO_STALE_TTL_S in seconds (default 30); <= 0 disables; invalid or non-finite -> 30."""
+    raw = os.environ.get("MAGNETO_STALE_TTL_S", "").strip()
+    if not raw:
+        return DEFAULT_STALE_TTL_S
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_STALE_TTL_S
+    if not math.isfinite(value):
+        return DEFAULT_STALE_TTL_S
+    return value
+
+
+def live_age_s(*topics: str) -> float | None:
+    """Oldest age (s) across topics since their last live payload; None if any was never seen live."""
+    now = _clock()
+    ages = [now - _live_at[t] for t in topics if t in _live_at]
+    if len(ages) != len(topics):
+        return None
+    return max(ages)
 
 
 def get_last_power_w() -> float | None:
@@ -686,6 +717,9 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             continue
                         await _set_sentinel_id1(raw)
                         log.debug("cached sentinel id1=%s", raw)
+                    # v0.50: only valid payloads reach here (bad ones `continue` above).
+                    if not message.retain:
+                        _live_at[topic] = _clock()
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 — reconnect loop
