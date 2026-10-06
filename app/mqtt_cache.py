@@ -1,4 +1,7 @@
-"""MQTT subscriber that caches Mystique power_w/V/A/Hz/Wh + Sabretooth status/DHT + Sentinel hello + d1–d9/kb/k1–k9/id1 + Apocalypse status."""
+"""MQTT subscriber that caches Mystique power_w/V/A/Hz/Wh + Sabretooth status/DHT + Sentinel hello + d1–d9/kb/k1–k9/id1 + Apocalypse status.
+
+v0.54: also tracks the API's own MQTT link state (monotonic), see link_down_for_s().
+"""
 from __future__ import annotations
 
 import asyncio
@@ -154,6 +157,46 @@ def live_age_s(*topics: str) -> float | None:
     if len(ages) != len(topics):
         return None
     return max(ages)
+
+
+# v0.54: the API's own MQTT link. None = up (CONNACK + all SUBACKs done). Otherwise the monotonic
+# time the worker's session ended (or the process started, before the first connect). Failed
+# reconnects keep the first-failure time; only a full connect + subscribe clears it.
+DEFAULT_LINK_GRACE_S = 15.0
+_link_down_since: float | None = _clock()
+
+
+def link_grace_s() -> float:
+    """MAGNETO_LINK_GRACE_S in seconds (default 15); <= 0 disables; invalid or non-finite -> 15."""
+    raw = os.environ.get("MAGNETO_LINK_GRACE_S", "").strip()
+    if not raw:
+        return DEFAULT_LINK_GRACE_S
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_LINK_GRACE_S
+    if not math.isfinite(value):
+        return DEFAULT_LINK_GRACE_S
+    return value
+
+
+def link_down_for_s() -> float | None:
+    """Seconds the MQTT link has been down; None while up."""
+    since = _link_down_since
+    if since is None:
+        return None
+    return max(0.0, _clock() - since)
+
+
+def _mark_link_up() -> None:
+    global _link_down_since
+    _link_down_since = None
+
+
+def _mark_link_down() -> None:
+    global _link_down_since
+    if _link_down_since is None:
+        _link_down_since = _clock()
 
 
 def get_last_power_w() -> float | None:
@@ -500,6 +543,8 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
             ) as client:
                 for topic in TOPICS:
                     await client.subscribe(topic, qos=1)
+                _mark_link_up()  # v0.54: CONNACK + every SUBACK done
+                log.info("MQTT link up (%d topics subscribed)", len(TOPICS))
                 async for message in client.messages:
                     if stop.is_set():
                         break
@@ -720,9 +765,11 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                     # v0.50: only valid payloads reach here (bad ones `continue` above).
                     if not message.retain:
                         _live_at[topic] = _clock()
+            _mark_link_down()  # v0.54: session ended without an error (stop requested)
         except asyncio.CancelledError:
             raise
         except Exception as exc:  # noqa: BLE001 — reconnect loop
+            _mark_link_down()  # v0.54: keeps the first-failure time across retries
             log.warning("MQTT error: %s; retry in 3s", exc)
             try:
                 await asyncio.wait_for(stop.wait(), timeout=3.0)

@@ -29,6 +29,10 @@ v0.50: staleness TTL on the 6 periodic routes only (Mystique power/voltage/curre
        Sabretooth DHT; ~10 s cadence per asteroid-m@44702c4 L41/L53/L71). Last live (retain=0) payload
        older than MAGNETO_STALE_TTL_S (default 30 s; <= 0 disables), or retained-only since (re)connect
        → 504. Sentinel, status and /health unchanged.
+v0.54: MQTT link-down marking on all 32 telemetry routes. Once the API's own MQTT session has been
+       down longer than MAGNETO_LINK_GRACE_S (default 15 s; <= 0 disables = exact v0.50), cached values
+       → 504 "<leaf> stale: mqtt link down N s (grace G s)". Order: 401 → 503 (empty) → link → v0.50 TTL.
+       /health stays 200 "ok" and adds mqtt / mqtt_down_for_s (plain {"status":"ok"} when grace <= 0).
 """
 from __future__ import annotations
 
@@ -79,6 +83,8 @@ from app.mqtt_cache import (
     get_last_sentinel_id1,
     get_last_sentinel_manual,
     get_last_voltage_v,
+    link_down_for_s,
+    link_grace_s,
     live_age_s,
     mqtt_worker,
     stale_ttl_s,
@@ -123,12 +129,33 @@ def _require_fresh(leaf: str, *topics: str) -> None:
     raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.50.0", lifespan=lifespan)
+def _require_link(leaf: str) -> None:
+    """v0.54: every telemetry leaf — 504 once the MQTT link has been down longer than the grace."""
+    grace = link_grace_s()
+    if grace <= 0:
+        return
+    down = link_down_for_s()
+    if down is None or down <= grace:
+        return
+    raise HTTPException(
+        status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+        detail=f"{leaf} stale: mqtt link down {down:.0f} s (grace {grace:g} s)",
+    )
+
+
+app = FastAPI(title="magneto-api", version="0.54.0", lifespan=lifespan)
 
 
 @app.get("/health")
-async def health() -> dict[str, str]:
-    return {"status": "ok"}
+async def health() -> dict[str, object]:
+    if link_grace_s() <= 0:
+        return {"status": "ok"}
+    down = link_down_for_s()
+    return {
+        "status": "ok",
+        "mqtt": "up" if down is None else "down",
+        "mqtt_down_for_s": None if down is None else round(down),
+    }
 
 
 @app.get("/telemetry/mystique/power")
@@ -139,6 +166,7 @@ async def mystique_power(_: None = Depends(require_bearer_token)) -> dict[str, f
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no power_w yet",
         )
+    _require_link("power_w")
     _require_fresh("power_w", POWER_TOPIC)
     return {"power_w": value}
 
@@ -151,6 +179,7 @@ async def mystique_voltage(_: None = Depends(require_bearer_token)) -> dict[str,
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no voltage_v yet",
         )
+    _require_link("voltage_v")
     _require_fresh("voltage_v", VOLTAGE_TOPIC)
     return {"voltage_v": value}
 
@@ -163,6 +192,7 @@ async def mystique_current(_: None = Depends(require_bearer_token)) -> dict[str,
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no current_a yet",
         )
+    _require_link("current_a")
     _require_fresh("current_a", CURRENT_TOPIC)
     return {"current_a": value}
 
@@ -175,6 +205,7 @@ async def mystique_frequency(_: None = Depends(require_bearer_token)) -> dict[st
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no frequency_hz yet",
         )
+    _require_link("frequency_hz")
     _require_fresh("frequency_hz", FREQUENCY_TOPIC)
     return {"frequency_hz": value}
 
@@ -187,6 +218,7 @@ async def mystique_energy(_: None = Depends(require_bearer_token)) -> dict[str, 
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no energy_wh yet",
         )
+    _require_link("energy_wh")
     _require_fresh("energy_wh", ENERGY_TOPIC)
     return {"energy_kwh": round(value / 1000, 3), "energy_wh": value}
 
@@ -199,6 +231,7 @@ async def sabretooth_status(_: None = Depends(require_bearer_token)) -> dict[str
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sabretooth status yet",
         )
+    _require_link("sabretooth status")
     return {"status": value}
 
 
@@ -210,6 +243,7 @@ async def sabretooth_dht(_: None = Depends(require_bearer_token)) -> dict[str, f
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no dht yet",
         )
+    _require_link("dht")
     _require_fresh("dht", DHT_TEMP_TOPIC, DHT_HUM_TOPIC)
     return {"temperature_c": temperature_c, "humidity_pct": humidity_pct}
 
@@ -222,6 +256,7 @@ async def sentinel_door(_: None = Depends(require_bearer_token)) -> dict[str, st
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel door yet",
         )
+    _require_link("sentinel door")
     return {"door": value}
 
 
@@ -233,6 +268,7 @@ async def sentinel_manual(_: None = Depends(require_bearer_token)) -> dict[str, 
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel manual yet",
         )
+    _require_link("sentinel manual")
     return {"manual": value}
 
 
@@ -244,6 +280,7 @@ async def sentinel_auto(_: None = Depends(require_bearer_token)) -> dict[str, st
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel auto yet",
         )
+    _require_link("sentinel auto")
     return {"auto": value}
 
 
@@ -255,6 +292,7 @@ async def sentinel_cmd_230v(_: None = Depends(require_bearer_token)) -> dict[str
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel cmd-230v yet",
         )
+    _require_link("sentinel cmd-230v")
     return {"cmd_230v": value}
 
 
@@ -266,6 +304,7 @@ async def sentinel_d1(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel d1 yet",
         )
+    _require_link("sentinel d1")
     return {"d1": value}
 
 
@@ -277,6 +316,7 @@ async def sentinel_d2(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel d2 yet",
         )
+    _require_link("sentinel d2")
     return {"d2": value}
 
 
@@ -288,6 +328,7 @@ async def sentinel_d3(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel d3 yet",
         )
+    _require_link("sentinel d3")
     return {"d3": value}
 
 
@@ -299,6 +340,7 @@ async def sentinel_d4(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel d4 yet",
         )
+    _require_link("sentinel d4")
     return {"d4": value}
 
 
@@ -310,6 +352,7 @@ async def sentinel_d5(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel d5 yet",
         )
+    _require_link("sentinel d5")
     return {"d5": value}
 
 
@@ -321,6 +364,7 @@ async def sentinel_d6(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel d6 yet",
         )
+    _require_link("sentinel d6")
     return {"d6": value}
 
 
@@ -332,6 +376,7 @@ async def sentinel_d7(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel d7 yet",
         )
+    _require_link("sentinel d7")
     return {"d7": value}
 
 
@@ -343,6 +388,7 @@ async def sentinel_d8(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel d8 yet",
         )
+    _require_link("sentinel d8")
     return {"d8": value}
 
 
@@ -354,6 +400,7 @@ async def sentinel_d9(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel d9 yet",
         )
+    _require_link("sentinel d9")
     return {"d9": value}
 
 
@@ -365,6 +412,7 @@ async def sentinel_kb(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel kb yet",
         )
+    _require_link("sentinel kb")
     return {"kb": value}
 
 
@@ -376,6 +424,7 @@ async def sentinel_k1(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel k1 yet",
         )
+    _require_link("sentinel k1")
     return {"k1": value}
 
 
@@ -387,6 +436,7 @@ async def sentinel_k2(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel k2 yet",
         )
+    _require_link("sentinel k2")
     return {"k2": value}
 
 
@@ -398,6 +448,7 @@ async def sentinel_k3(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel k3 yet",
         )
+    _require_link("sentinel k3")
     return {"k3": value}
 
 
@@ -409,6 +460,7 @@ async def sentinel_k4(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel k4 yet",
         )
+    _require_link("sentinel k4")
     return {"k4": value}
 
 
@@ -420,6 +472,7 @@ async def sentinel_k5(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel k5 yet",
         )
+    _require_link("sentinel k5")
     return {"k5": value}
 
 
@@ -431,6 +484,7 @@ async def sentinel_k6(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel k6 yet",
         )
+    _require_link("sentinel k6")
     return {"k6": value}
 
 
@@ -442,6 +496,7 @@ async def sentinel_k7(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel k7 yet",
         )
+    _require_link("sentinel k7")
     return {"k7": value}
 
 
@@ -453,6 +508,7 @@ async def sentinel_k8(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel k8 yet",
         )
+    _require_link("sentinel k8")
     return {"k8": value}
 
 
@@ -464,6 +520,7 @@ async def sentinel_k9(_: None = Depends(require_bearer_token)) -> dict[str, str]
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel k9 yet",
         )
+    _require_link("sentinel k9")
     return {"k9": value}
 
 
@@ -475,6 +532,7 @@ async def sentinel_id1(_: None = Depends(require_bearer_token)) -> dict[str, str
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no sentinel id1 yet",
         )
+    _require_link("sentinel id1")
     return {"id1": value}
 
 
@@ -486,4 +544,5 @@ async def apocalypse_status(_: None = Depends(require_bearer_token)) -> dict[str
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no apocalypse status yet",
         )
+    _require_link("apocalypse status")
     return {"status": value}
