@@ -8,7 +8,7 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 
 | Method | Path | Auth | Behavior |
 | --- | --- | --- | --- |
-| `GET` | `/health` | none | `200` `{"status":"ok"}` |
+| `GET` | `/health` | none | `200` `{"status":"ok"}`; v0.54 adds `"mqtt":"up"\|"down"` and `"mqtt_down_for_s"` (see v0.54) |
 | `GET` | `/telemetry/mystique/power` | Bearer | MQTT `qe/asteroid-m/mystique/power_w` → `{"power_w": N}` |
 | `GET` | `/telemetry/mystique/voltage` | Bearer | MQTT `qe/asteroid-m/mystique/voltage_v` (@`asteroid-m@08b1675`) → `{"voltage_v": N}` |
 | `GET` | `/telemetry/mystique/current` | Bearer | MQTT `qe/asteroid-m/mystique/current_a` (@`08b1675`) → `{"current_a": N}` |
@@ -50,6 +50,8 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 If a telemetry cache is empty: `503`.
 
 v0.50: the six periodic routes (Mystique power / voltage / current / frequency / energy, Sabretooth DHT) return `504` when their last live value is older than `MAGNETO_STALE_TTL_S` (default 30 s) or is retained-only since (re)connect — see the v0.50 section.
+
+v0.54: all 32 telemetry routes return `504` `"<leaf> stale: mqtt link down N s (grace G s)"` once the API's own MQTT link has been down longer than `MAGNETO_LINK_GRACE_S` (default 15 s; `<= 0` = exact v0.50); `/health` adds `mqtt` / `mqtt_down_for_s` — see the v0.54 section.
 
 v0.19 adds four Sentinel hello leaves only (door / manual / auto / cmd-230v). Keeps v0.16 status + DHT. Freeze context: `asteroid-m@44702c4` (+ architecture `ceabf2b`).
 
@@ -167,6 +169,31 @@ Unchanged clients render the 504 as a red error (they do not read the body): web
 
 - Expected: right after every API restart / reconnect the six covered cards are `504` "age unknown" for up to one publish cycle (~10 s). Single failed Countis registers (`skip current_a` / `skip energy_wh`) or DHT11 read failures now surface as stale after 30 s.
 - Limits: relies on the broker setting the retain flag only for new-subscription deliveries (MQTT 3.1.1 §3.3.1.3). The TTL measures when the API received the value, not when the meter / sensor read it. No MQTT 5 message expiry (publishers are MQTT 3.1.1).
+
+v0.54 adds **MQTT link-down marking** on all 32 telemetry routes. When the API's **own** MQTT session to Mosquitto has been down longer than a grace period, cached values are no longer served as live. Architecture `ceabf2b`; no new topics, no contract / MQTT / HA / firmware / web / desktop change; no new dependencies. Version `0.54.0`.
+
+- **Gap closed:** before v0.54 the worker reconnected every 3 s and never flagged the cache, so with the broker or link down Sabretooth status kept answering `online`, and the 24 Sentinel routes and Apocalypse status kept their last value forever (only the 6 v0.50 covered routes aged out, after 30 s).
+- **Link down (definition):** from the moment the worker's session ends (aiomqtt error / disconnect, or the process start before the first connect) until a reconnect where CONNACK **and all 33 SUBACKs** succeeded. Failed reconnect attempts keep the **first-failure** time. Clock: `time.monotonic()` (the same `_clock` as v0.50; no RTC / NTP jumps).
+- **Grace:** env `MAGNETO_LINK_GRACE_S` in seconds, default `15`. `0` or less disables the feature: **exact v0.50 behaviour** on all 33 routes, `/health` included. An invalid or non-finite value falls back to `15`. A normal blip (3 s retry wait + connect / subscribe in ms; measured ≤ ~4 s) never reaches it; a Mosquitto restart (~1–2 s, one failed attempt, ~6 s) does not either.
+- **Guarded routes (32):** Mystique power / voltage / current / frequency / energy, Sabretooth status, Sabretooth DHT, Apocalypse status, and the 24 Sentinel routes (door, manual, auto, cmd-230v, d1–d9, kb, k1–k9, id1).
+- **Order:** auth `401` / `500` (unchanged) → empty cache `503` `no <leaf> yet` (unchanged; also right after start before the first connect) → **link down > grace → `504`** → v0.50 TTL (6 covered routes) → `200`. When both the link and the TTL apply, the **link detail wins**. After a reconnect the retained redelivery restores Sentinel / status / Apocalypse values at once (`200`); the 6 covered routes keep the v0.50 TTL detail until their next live publish (≤ ~10 s), because retained deliveries never stamp.
+- **Detail:** `504` `{"detail":"<leaf> stale: mqtt link down N s (grace G s)"}` (N rounded to whole seconds like v0.50; longest detail 57 chars). Leaves: `power_w`, `voltage_v`, `current_a`, `frequency_hz`, `energy_wh`, `dht` (as v0.50), `sabretooth status`, `apocalypse status`, `sentinel <leaf>` (e.g. `sentinel door`, `sentinel cmd-230v`, `sentinel id1`). 503 is not used for this: clients render 503 as "no X yet".
+- **`/health`:** still `200` with `status` `"ok"` (process liveness), plus additive fields: `{"status":"ok","mqtt":"up","mqtt_down_for_s":null}` or `{"status":"ok","mqtt":"down","mqtt_down_for_s":N}`. With the grace `<= 0` it is exactly `{"status":"ok"}`.
+- **Log:** `MQTT link up (33 topics subscribed)` after every successful connect + subscribe; the existing `MQTT error: …; retry in 3s` on each failure.
+
+| State | 6 covered routes | 26 other telemetry routes | `/health` |
+| --- | --- | --- | --- |
+| start, before the first connect (empty cache) | `503` `no X yet` | `503` `no X yet` | `mqtt` `down`, seconds since start |
+| up, retained only since connect | `504` v0.50 "retained value, age unknown" | `200` | `up`, `null` |
+| up, live | `200` | `200` | `up`, `null` |
+| down ≤ grace (blip) | `200` (or v0.50 TTL detail if it already applies) | `200` | `down`, N ≤ 15 |
+| down > grace | `504` `power_w stale: mqtt link down 16 s (grace 15 s)` | `504` e.g. `sabretooth status stale: mqtt link down 16 s (grace 15 s)` | `down`, N |
+| recovered | v0.50 TTL detail until the next live publish, then `200` | `200` at once | `up`, `null` |
+| `MAGNETO_LINK_GRACE_S<=0` | exact v0.50 | exact v0.50 | `{"status":"ok"}` |
+
+**Clients unchanged** (web v0.52 @ `34bce8d`, desktop v0.52 @ `ddabef6`): both health parsers read only `status`, so the health card stays green `ok` (byte-identical). Link down > grace: the 6 covered cards are amber with the detail verbatim (v0.51 rule: prefix `<leaf> stale: `, ≤ 160 chars); the other 26 cards are red `<label> HTTP 504` (desktop adds `Gateway Timeout` on status / door / manual / auto / cmd-230v). Web and desktop auto-refresh every 12 s, so a real outage shows within ~27 s.
+
+- Limits: "down" starts when aiomqtt notices. A broker stop / crash on localhost is seen at once; a silent half-open link only via paho's keepalive (60 s, up to ~90 s). "Up" is marked right after the SUBACKs, a few ms before the queued retained messages are processed. If a broker restart loses retained messages (no persistence) the old cache is served again as `200` after the reconnect. Sentinel `OFF` and `HTTP 504` share the same red in the clients (text differs).
 
 ## Deploy (Helder only — bots do not apply)
 
@@ -343,6 +370,154 @@ for p in sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sa
 - The openapi line prints `0.35.0 23 22` (version, paths incl. `/health`, telemetry routes).
 - `/health` stays `{"status":"ok"}` (no version field); the version is read from `/openapi.json`.
 
+### v0.54 ready-when (MQTT link-down) — Pi prove, relay method
+
+Helder deploys and proves on the Pi (bots do not restart, install or apply anything there). The prove cuts **only the API's** MQTT link: Mosquitto and Home Assistant are never stopped or reconfigured. Method: point just `magneto-api` at a tiny stdlib TCP relay on `127.0.0.1:18830` (a runtime systemd drop-in in `/run` sets only `MQTT_HOST` / `MQTT_PORT`), then Ctrl-C the relay = link cut, run it again = link back. `/etc/magneto-api.env` is never edited or copied, and `/run` is a tmpfs, so a reboot also clears the drop-in.
+
+Why not the alternatives: an iptables `-m owner --uid-owner` rule was **rejected** because the unit runs as `User=homeassistant` (`deploy/magneto-api.service`), the account a Home Assistant Core install normally runs as, so it would very likely cut HA's MQTT link too. An iptables `-m cgroup` rule would be scoped correctly but is a root firewall change on the MicroK8s master, depends on iptables/nft + `xt_cgroup`, and only notices the cut on the next outgoing packet. `ss -K` only tests the blip path. `IPAddressDeny=` needs a restart, which empties the cache (tests the `503` path, not this).
+
+Timings: cut → API `504` after ~15 s → clients show it at their next auto-refresh (≤ ~27 s after the cut, no F5 / Refresh). Restore → API `200` ≤ ~4 s → covered routes `200` after the next live publish (≤ ~10 s) → clients fully back ≤ ~26 s.
+
+```bash
+# 0. Deploy v0.54, then read-only pre-checks — on Magneto (192.168.68.109)
+cd /opt/magneto-api && git pull
+.venv/bin/pip install -r requirements.txt   # no dependency change; harmless
+sudo systemctl restart magneto-api && systemctl status magneto-api --no-pager
+systemctl show magneto-api -p User                      # User=homeassistant
+sudo grep -E '^MQTT_(HOST|PORT)=' /etc/magneto-api.env   # relay upstream; if absent: 127.0.0.1 and 1883
+ss -ltn 'sport = :18830'                                 # header only = port free
+B=http://192.168.68.109:8000
+MAGNETO_API_TOKEN=…   # same value as in /etc/magneto-api.env; never commit
+H="Authorization: Bearer $MAGNETO_API_TOKEN"
+curl -sS $B/health; echo                                 # {"status":"ok","mqtt":"up","mqtt_down_for_s":null}
+curl -sS $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.54.0 33 32
+curl -sS -o /dev/null -w '%{http_code}\n' $B/telemetry/sabretooth/status   # 401 without token
+
+# 1. Relay script (stdlib only; the exact file proven on the box)
+cat > /tmp/mqtt-cut-proxy.py <<'PYEOF'
+#!/usr/bin/env python3
+"""magneto-api v0.54 prove helper (stdlib only). Relays 127.0.0.1:LISTEN -> UPSTREAM_HOST:UPSTREAM_PORT.
+Ctrl-C (or kill) exits at once and the kernel closes every relayed socket: the API's MQTT link is cut.
+Run it again to restore the link. Usage: python3 mqtt-cut-proxy.py 18830 127.0.0.1 1883"""
+import asyncio, os, signal, sys
+
+LISTEN, UP_HOST, UP_PORT = int(sys.argv[1]), sys.argv[2], int(sys.argv[3])
+
+async def pipe(r, w):
+    try:
+        while data := await r.read(65536):
+            w.write(data)
+            await w.drain()
+    except ConnectionError:
+        pass
+    finally:
+        w.close()
+
+async def handle(cr, cw):
+    try:
+        ur, uw = await asyncio.open_connection(UP_HOST, UP_PORT)
+    except OSError as e:
+        print(f"upstream {UP_HOST}:{UP_PORT} failed: {e}", flush=True)
+        cw.close()
+        return
+    print(f"relay open from {cw.get_extra_info('peername')}", flush=True)
+    await asyncio.gather(pipe(cr, uw), pipe(ur, cw))
+    print("relay closed", flush=True)
+
+def cut(*_):
+    print("cut: exiting, all relayed sockets close now", flush=True)
+    os._exit(0)
+
+async def main():
+    loop = asyncio.get_running_loop()
+    for s in (signal.SIGINT, signal.SIGTERM):
+        loop.add_signal_handler(s, cut)
+    srv = await asyncio.start_server(handle, "127.0.0.1", LISTEN)
+    print(f"listening 127.0.0.1:{LISTEN} -> {UP_HOST}:{UP_PORT} (Ctrl-C = cut)", flush=True)
+    await srv.serve_forever()
+
+asyncio.run(main())
+PYEOF
+
+# 2. Terminal 1 (Helder's own user, no sudo; leave it running). Upstream = the values from step 0.
+python3 /tmp/mqtt-cut-proxy.py 18830 127.0.0.1 1883
+#    → "listening 127.0.0.1:18830 -> 127.0.0.1:1883 (Ctrl-C = cut)"
+
+# 3. Terminal 2: point ONLY magneto-api at the relay (runtime drop-in in /run; the env file is untouched;
+#    MQTT_USER / MQTT_PASSWORD still come from /etc/magneto-api.env and pass through the relay)
+sudo mkdir -p /run/systemd/system/magneto-api.service.d
+printf '[Service]\nEnvironmentFile=/run/magneto-api-v054-prove.env\n' | sudo tee /run/systemd/system/magneto-api.service.d/v054-prove.conf
+printf 'MQTT_HOST=127.0.0.1\nMQTT_PORT=18830\n' | sudo tee /run/magneto-api-v054-prove.env
+sudo systemctl daemon-reload && sudo systemctl restart magneto-api
+systemctl show magneto-api -p DropInPaths                # lists /run/systemd/system/magneto-api.service.d/v054-prove.conf
+journalctl -u magneto-api -n 20 --no-pager | grep -E 'MQTT connecting|MQTT link up'   # 127.0.0.1:18830 … link up (33 topics subscribed)
+#    Terminal 1 prints "relay open from ('127.0.0.1', …)". Wait ~30 s: the covered routes pass the v0.50
+#    "retained value, age unknown" phase (≤ ~10 s); then all 32 telemetry routes are 200:
+for p in mystique/power mystique/voltage mystique/current mystique/frequency mystique/energy sabretooth/dht \
+         sabretooth/status apocalypse/status \
+         sabretooth/sentinel/door sabretooth/sentinel/manual sabretooth/sentinel/auto sabretooth/sentinel/cmd-230v \
+         sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sabretooth/sentinel/d4 sabretooth/sentinel/d5 \
+         sabretooth/sentinel/d6 sabretooth/sentinel/d7 sabretooth/sentinel/d8 sabretooth/sentinel/d9 sabretooth/sentinel/kb \
+         sabretooth/sentinel/k1 sabretooth/sentinel/k2 sabretooth/sentinel/k3 sabretooth/sentinel/k4 sabretooth/sentinel/k5 \
+         sabretooth/sentinel/k6 sabretooth/sentinel/k7 sabretooth/sentinel/k8 sabretooth/sentinel/k9 sabretooth/sentinel/id1; do
+  curl -sS -w ' %{http_code}\n' -H "$H" $B/telemetry/$p; done
+
+# 4. Blip prove (no false alarm): in terminal 1 press Ctrl-C, then IMMEDIATELY re-run the step 2 command
+#    (up-arrow + Enter, ≤ 2 s). Meanwhile in terminal 2:
+for i in $(seq 1 20); do printf '%s ' "$(date +%T)"; curl -sS -w ' %{http_code} ' -H "$H" $B/telemetry/sabretooth/status; curl -sS $B/health; echo; sleep 1; done
+#    → every status line 200 {"status":"online"} (no "mqtt link down" 504 at all); /health may show
+#      "mqtt":"down","mqtt_down_for_s" ≤ ~5 for a few seconds, then "up". Web / desktop (no clicks): no change.
+
+# 5. Long cut: in terminal 1 press Ctrl-C and do NOT restart it. In terminal 2 (~40 s):
+for i in $(seq 1 20); do printf '%s ' "$(date +%T)"; curl -sS -w ' %{http_code} ' -H "$H" $B/telemetry/sabretooth/status; curl -sS $B/health; echo; sleep 2; done
+#    → 200 for ~15 s, then 504 {"detail":"sabretooth status stale: mqtt link down 16 s (grace 15 s)"};
+#      /health stays 200 {"status":"ok","mqtt":"down","mqtt_down_for_s":N} with N growing;
+#      journal: "MQTT error: [Errno 111] Connection refused; retry in 3s" every ~3 s.
+curl -sS -w ' %{http_code}\n' -H "$H" $B/telemetry/mystique/power        # 504 power_w stale: mqtt link down N s (grace 15 s)
+curl -sS -w ' %{http_code}\n' -H "$H" $B/telemetry/sabretooth/sentinel/door   # 504 sentinel door stale: mqtt link down N s (grace 15 s)
+curl -sS -o /dev/null -w '%{http_code}\n' $B/telemetry/sabretooth/status      # still 401 without token
+#    Web + desktop WITHOUT pressing F5 / Refresh, ≤ ~27 s after the Ctrl-C: the 6 Mystique / DHT cards amber
+#      "<leaf> stale: mqtt link down N s (grace 15 s)"; the other 26 cards red "<x> HTTP 504" (desktop: status /
+#      door / manual / auto / cmd-230v add "Gateway Timeout"); the FastAPI /health card unchanged green "ok".
+#    Home Assistant is unaffected (its own connection is direct): its MQTT entities keep updating, e.g.
+mosquitto_sub -h 192.168.68.109 -t qe/asteroid-m/mystique/power_w -C 2 -W 25
+# If the broker requires auth, add: -u "$MQTT_USER" -P "$MQTT_PASSWORD"  (values from /etc/magneto-api.env; never commit)
+
+# 6. Restore: in terminal 1 re-run the step 2 command
+#    → ≤ ~4 s: journal "MQTT link up (33 topics subscribed)", /health "mqtt":"up","mqtt_down_for_s":null;
+#      status / Sentinel / Apocalypse 200 at once (retained redelivery); the 6 covered routes 504
+#      "<leaf> stale: last update N s ago (ttl 30 s)" until the next live publish (≤ ~10 s), then 200.
+#      Clients: everything back at the next auto-refresh (≤ 12 s later), no clicks.
+
+# 7. Cleanup (in this order: API back on the direct broker first, then stop the relay)
+sudo rm /run/systemd/system/magneto-api.service.d/v054-prove.conf /run/magneto-api-v054-prove.env
+sudo rmdir /run/systemd/system/magneto-api.service.d
+sudo systemctl daemon-reload && sudo systemctl restart magneto-api
+#    then press Ctrl-C in terminal 1 (nothing is connected through it any more) and:
+rm /tmp/mqtt-cut-proxy.py
+systemctl show magneto-api -p DropInPaths                # no v054-prove.conf
+ss -tn 'dport = :18830'                                  # header only
+journalctl -u magneto-api -n 20 --no-pager | grep -E 'MQTT connecting|MQTT link up'   # back on the original host:port
+curl -sS $B/health; echo                                 # {"status":"ok","mqtt":"up","mqtt_down_for_s":null}
+journalctl -u magneto-api -n 50 --no-pager               # no tracebacks
+unset MAGNETO_API_TOKEN H B
+```
+
+- Step 0: openapi prints `0.54.0 33 32`; `/health` shows `mqtt` `up`.
+- Step 3: the journal shows the API connecting to `127.0.0.1:18830`; all 32 routes `200` after ≤ ~10 s.
+- Step 4: zero `504` "mqtt link down" lines during the blip.
+- Step 5: `504` with the exact detail on all 32 routes after ~15 s; `/health` `200` `down`; HA keeps updating.
+- Step 6: back to `200` without clicks; covered routes after ≤ ~10 s more.
+- Step 7: drop-in gone, API on the original broker address, `mqtt` `up`. If anything is left behind, a reboot also clears the `/run` drop-in (the API then connects directly again). If the relay is stopped while the drop-in is still in place, every route reports link-down (`504`) — visible and honest; remove the drop-in or reboot.
+
+**Rollback:** add `MAGNETO_LINK_GRACE_S=0` to `/etc/magneto-api.env` and `sudo systemctl restart magneto-api` — exact v0.50 responses on all 33 routes, `/health` included. Full rollback: `git revert` the v0.54 merge, `git pull` on the Pi, restart.
+
+**Paper open questions (Helder ACCEPTed the paper; implemented as recommended):**
+
+1. Grace default 15 s vs 10 s / 30 s → **15 s** (≈ 4–5 reconnect attempts, covers a Mosquitto restart, half the 30 s TTL, outage visible in ~27 s with the 12 s client refresh).
+2. `/health`: additive `mqtt` / `mqtt_down_for_s` with `status` kept `"ok"`, vs unchanged, vs `status: "degraded"` (both clients would show it green) → **additive fields, status `"ok"`** (both health cards proven byte-identical).
+3. Pi prove method: stdlib relay via a `/run` drop-in, vs an iptables cgroup rule → **relay** (no firewall change on the MicroK8s host, HA / Mosquitto untouched, reboot-safe, box-proven).
+
 ### v0.50 ready-when (staleness TTL)
 
 Helder deploys and proves on the Pi (bots do not restart or install anything there):
@@ -465,6 +640,10 @@ for p in sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sa
 - Each kN route value equals the MQTT payload for its topic; the one-at-a-time flip changes only that leaf.
 - The openapi line prints `0.38.0 27 26` (version, paths incl. `/health`, telemetry routes).
 - `/health` stays `{"status":"ok"}` (no version field); the version is read from `/openapi.json`.
+
+## Out of scope (v0.54)
+
+Web / desktop changes (e.g. showing the link detail on non-covered cards, new subtitles), contract / MQTT / HA / firmware / Mosquitto config changes, new topics, changing the aiomqtt keepalive, MQTT 5 expiry, clearing the cache on link-down, per-route grace values, `deploy/` changes, `pyproject.toml`, tests folder, bot restart / install / apply on the Pi.
 
 ## Out of scope (v0.50)
 
