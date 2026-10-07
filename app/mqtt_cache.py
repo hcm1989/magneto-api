@@ -5,6 +5,7 @@ v0.54: also tracks the API's own MQTT link state (monotonic), see link_down_for_
 from __future__ import annotations
 
 import asyncio
+from collections import deque
 import logging
 import math
 import os
@@ -95,6 +96,10 @@ TOPICS = (
 )
 
 _last_power_w: float | None = None
+# v0.69: bounded live power_w history (wall-clock t, watts); maxlen=720 ≈ 2 h @ ~10 s
+POWER_HISTORY_MAXLEN = 720
+POWER_HISTORY_WINDOW_S = 3600.0
+_power_history: deque[tuple[float, float]] = deque(maxlen=POWER_HISTORY_MAXLEN)
 _last_status: str | None = None
 _last_temperature_c: float | None = None
 _last_humidity_pct: float | None = None
@@ -327,10 +332,23 @@ def get_last_sentinel_d9() -> str | None:
     return _last_sentinel_d9
 
 
-async def _set_power(value: float) -> None:
+async def _set_power(value: float, *, live: bool = False) -> None:
+    """Cache last power_w; when live=True append (time.time(), w) to the ring buffer."""
     global _last_power_w
     async with _lock:
         _last_power_w = value
+        if live:
+            _power_history.append((time.time(), value))
+
+
+async def get_power_history_snapshot() -> list[tuple[float, float]]:
+    """Prune and return history under _lock (oldest first)."""
+    now = time.time()
+    cutoff = now - POWER_HISTORY_WINDOW_S
+    async with _lock:
+        while _power_history and _power_history[0][0] < cutoff:
+            _power_history.popleft()
+        return list(_power_history)
 
 
 async def _set_status(value: str) -> None:
@@ -556,8 +574,9 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         except ValueError:
                             log.warning("ignore non-numeric power_w payload: %r", raw)
                             continue
-                        await _set_power(value)
-                        log.debug("cached power_w=%s", value)
+                        # v0.69: ring buffer only on live (retain=0), same rule as _live_at
+                        await _set_power(value, live=not message.retain)
+                        log.debug("cached power_w=%s live=%s", value, not message.retain)
                     elif topic == STATUS_TOPIC:
                         if raw not in ("online", "offline"):
                             log.warning("ignore bad sabretooth status payload: %r", raw)
