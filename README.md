@@ -12,7 +12,7 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 | --- | --- | --- |
 | `mqtt` | `down` / `up` | `down` only after link down ≥ `MAGNETO_LINK_GRACE_S` (default 15 s), `t` = down-since wall; `up` only if a `down` was logged, with `dur_s`. Flaps shorter than grace are not logged. First connect is not an `up`. |
 | `power_w` `voltage_v` `current_a` `frequency_hz` `energy_wh` `dht` | `stale` / `fresh` | Background tick 5 s; same TTL as v0.50 (`MAGNETO_STALE_TTL_S`, default 30). Live stamps only (`retain=0`). Never-seen-live → no event. |
-| `sabretooth` `apocalypse` | `online` / `offline` | First observation (retained on subscribe, or first live) sets baseline silently; later LIVE changes only. A flip that reverses within **10 s** is dropped as a pair (neither logged). |
+| `sabretooth` `apocalypse` | `online` / `offline` | Silent baseline on retain=1 **or** first message per key after each link-up (covers retain=0 replays); later LIVE changes only. A flip that reverses within **10 s** is dropped as a pair (neither logged). Retained LWT after a cut refreshes baseline with no event. |
 
 **Suppression:** while the MQTT link is down (from the moment it drops, including the grace window), leaf stale/fresh events are suppressed. A leaf whose stale was suppressed logs **no** `fresh` on recovery. After link up, each leaf's TTL clock restarts at `up_t` (catches "Mystique dead but broker back"). A leaf already logged `stale` before the cut keeps that state and logs `fresh` when live data returns. Net: a broker cut > 15 s with healthy devices → exactly one `mqtt down` + one `mqtt up (dur)` and no leaf events. **Sentinel:** no events (door values never logged).
 

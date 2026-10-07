@@ -223,6 +223,10 @@ _leaf_ttl_anchor_mono: dict[str, float | None] = {k: None for k in _LEAF_KEYS}
 _device_baseline: dict[str, str | None] = {"sabretooth": None, "apocalypse": None}
 _device_pending: dict[str, dict[str, object] | None] = {"sabretooth": None, "apocalypse": None}
 _device_pending_tasks: dict[str, asyncio.Task | None] = {"sabretooth": None, "apocalypse": None}
+# Per-key: True after the first status message since the last link-up / (re)subscribe.
+# Reset in _mark_link_up so a retained offline LWT replay (even if retain=0 on some brokers)
+# silently refreshes the baseline instead of being treated as a live flip.
+_device_seen_since_connect: dict[str, bool] = {"sabretooth": False, "apocalypse": False}
 
 
 def _leaf_topics(key: str) -> tuple[str, ...]:
@@ -290,6 +294,9 @@ def _mark_link_up() -> None:
     _mqtt_down_event_t = None
     _link_down_since = None
     _link_down_wall = None
+    # Next status message per device key (retained replay or first live) = silent baseline
+    for dkey in ("sabretooth", "apocalypse"):
+        _device_seen_since_connect[dkey] = False
     # Restart leaf TTL clocks at up; suppressed stales do not get a 'fresh'
     for key in _LEAF_KEYS:
         if _leaf_stale_suppressed[key]:
@@ -415,20 +422,27 @@ def _check_leaf_stale() -> None:
 
 
 def _note_device_status(key: str, value: str, *, live: bool) -> None:
-    """online/offline changes; first observation (retained or live) = silent baseline.
+    """Track sabretooth/apocalypse online|offline for the event log.
 
-    Retained replays set/keep baseline silently. A flip that reverses within 10 s is
-    dropped as a pair (neither logged). MQTT publish-with-retain to an already-subscribed
-    client arrives with retain=0, so the first observation rule covers that case too.
+    Silent baseline update (no event, clear pending debounce) when:
+      (a) message.retain is True (classic subscription replay), or
+      (b) this is the first message for the key since the last link-up / (re)subscribe
+          — covers brokers that deliver retained payloads with retain=0 to a subscriber.
+    Later live changes use the 10 s flip debounce; link-down still suppresses.
     """
     if value not in ("online", "offline"):
         return
-    # First observation ever → silent baseline (retained on subscribe, or first live)
-    if _device_baseline[key] is None:
+    silent = (not live) or (not _device_seen_since_connect.get(key, False))
+    if silent:
+        # Refresh baseline to the true retained/current state; log nothing
         _device_baseline[key] = value
+        _device_seen_since_connect[key] = True
+        task = _device_pending_tasks.get(key)
+        if task is not None and not task.done():
+            task.cancel()
+        _device_pending_tasks[key] = None
+        _device_pending[key] = None
         return
-    if not live:
-        return  # later retained replays: ignore
     if _link_is_down():
         return
     baseline = _device_baseline[key]
@@ -474,6 +488,7 @@ def _note_device_status(key: str, value: str, *, live: bool) -> None:
         _device_baseline[key] = value
         _device_pending[key] = None
         _append_event(key, value, t=t0)
+
 
 
 async def events_worker(stop: asyncio.Event) -> None:
