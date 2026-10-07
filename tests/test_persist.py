@@ -377,3 +377,52 @@ def test_restored_open_stale_closes_fresh_on_live(state_dir):
     states = [e["state"] for e in mc.events_list_for_tests() if e["key"] == "power_w"]
     assert "stale" in states
     assert "fresh" in states
+
+
+def test_now_w_null_after_restore_no_live(state_dir, client):
+    now = time.time()
+    state_dir.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "saved_at": now,
+                "leaves": {"power_w": {"v": "10", "t": now - 60}},
+                "power_history": [[now - 100, 9.0], [now - 60, 10.0]],
+                "events": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    mc.reset_for_tests()
+    mc.load_state_at_boot()
+    r = client.get("/telemetry/mystique/power/history", headers=_AUTH)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["now_w"] is None
+    assert len(body["samples"]) >= 1
+    assert body["min_w"] == pytest.approx(9.0)
+    assert body["max_w"] == pytest.approx(10.0)
+
+
+def test_now_w_number_after_live(state_dir, client):
+    now = time.time()
+    state_dir.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "saved_at": now,
+                "leaves": {"power_w": {"v": "10", "t": now - 60}},
+                "power_history": [[now - 100, 9.0], [now - 60, 10.0]],
+                "events": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    mc.reset_for_tests()
+    mc.load_state_at_boot()
+    mc.inject_live_for_tests("power_w", "12.5")
+    r = client.get("/telemetry/mystique/power/history", headers=_AUTH)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["now_w"] == pytest.approx(12.5)
+    assert any(abs(w - 12.5) < 1e-6 for _, w in body["samples"])

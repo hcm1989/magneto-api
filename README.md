@@ -4,6 +4,10 @@ QE CyberHome **FastAPI gateway** on Magneto (Raspberry Pi).
 
 Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/blob/ceabf2b/contracts/architecture.md) — Next.js / Tauri → **FastAPI only** → HA + MQTT. Clients never talk to Mosquitto, HA, or ESPs directly.
 
+## v0.72.1 — `now_w` null until first live
+
+`GET /telemetry/mystique/power/history` returns `now_w: null` until the first **LIVE** (`retain=0`) `power_w` after process start; then `now_w` is the last live sample. Restored history still fills `samples` / `min_w` / `max_w`. Served version **0.72.1**. Clients (web/desktop v0.72.1) render null as `—`.
+
 ## v0.72 — API state persistence
 
 Optional durable JSON at `MAGNETO_STATE_PATH` (systemd `StateDirectory=magneto-api` → `/var/lib/magneto-api/state.json`). Saves the **six TTL leaves** (`power_w`, `voltage_v`, `current_a`, `frequency_hz`, `energy_wh`, `dht`) as `{raw payload string, t_live_wall}`, plus `power_history` and `events`. `schema_version: 1`. Atomic write (temp + fsync + `os.replace` + dir fsync) via `asyncio.to_thread`, mode **0600**, every **60 s** (skip if unchanged) and on clean shutdown. Load runs in lifespan **before** the MQTT worker's first connect.
@@ -23,7 +27,7 @@ Optional durable JSON at `MAGNETO_STATE_PATH` (systemd `StateDirectory=magneto-a
 
 **`now_w`:** left as the last history sample. Returning `null` until first live `power_w` was **not** shipped: web `lib/magneto.ts` requires `typeof data.now_w === "number"` (else `invalid power history payload`) and desktop `PowerHistoryOk.now_w: f64` / `.as_f64()` rejects null — clients unchanged.
 
-FastAPI served version **0.72.0**. `pyproject.toml` / `requirements.txt` untouched.
+FastAPI served version **0.72.1**. `pyproject.toml` / `requirements.txt` untouched.
 
 ## v0.70 — black-box event timeline
 
