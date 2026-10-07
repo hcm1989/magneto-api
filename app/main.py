@@ -57,6 +57,8 @@ from app.mqtt_cache import (
     get_last_energy_wh,
     get_last_frequency_hz,
     get_last_power_w,
+    get_power_history_snapshot,
+    POWER_HISTORY_WINDOW_S,
     get_last_sabretooth_status,
     get_last_sentinel_auto,
     get_last_sentinel_cmd_230v,
@@ -143,7 +145,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.54.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.69.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -169,6 +171,27 @@ async def mystique_power(_: None = Depends(require_bearer_token)) -> dict[str, f
     _require_link("power_w")
     _require_fresh("power_w", POWER_TOPIC)
     return {"power_w": value}
+
+
+@app.get("/telemetry/mystique/power/history")
+async def mystique_power_history(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v0.69: bounded live power_w samples (no 504 link/TTL — past data during outages)."""
+    samples = await get_power_history_snapshot()
+    if not samples:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no power_w history yet",
+        )
+    ws = [w for _, w in samples]
+    return {
+        "window_s": int(POWER_HISTORY_WINDOW_S),
+        "samples": [[t, w] for t, w in samples],
+        "min_w": min(ws),
+        "max_w": max(ws),
+        "now_w": ws[-1],
+    }
 
 
 @app.get("/telemetry/mystique/voltage")
