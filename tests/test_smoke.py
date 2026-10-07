@@ -31,7 +31,6 @@ def test_health_ok(client: TestClient) -> None:
     r = client.get("/health")
     assert r.status_code == 200
     assert r.json().get("status") == "ok"
-    assert False, "v0.71 deliberate CI break"
 
 
 def test_events_auth_and_empty(client: TestClient) -> None:
