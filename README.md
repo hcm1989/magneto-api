@@ -4,6 +4,18 @@ QE CyberHome **FastAPI gateway** on Magneto (Raspberry Pi).
 
 Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/blob/ceabf2b/contracts/architecture.md) — Next.js / Tauri → **FastAPI only** → HA + MQTT. Clients never talk to Mosquitto, HA, or ESPs directly.
 
+## v0.70 — black-box event timeline
+
+`GET /events?limit=N` (Bearer, 401 first; `limit` int 1–200, default 200). In-memory `collections.deque(maxlen=200)` of HEALTH transitions `{t, key, state, dur_s?}` logged only on state change per key. Empty → `503` `{"detail":"no events yet"}`. **200:** `{"boot_t": <epoch>, "events":[...]}` newest first. **No** 504. Process restart clears the log (no boot event). FastAPI served version **0.70.0** (`pyproject.toml` left alone).
+
+| key | states | notes |
+| --- | --- | --- |
+| `mqtt` | `down` / `up` | `down` only after link down ≥ `MAGNETO_LINK_GRACE_S` (default 15 s), `t` = down-since wall; `up` only if a `down` was logged, with `dur_s`. Flaps shorter than grace are not logged. First connect is not an `up`. |
+| `power_w` `voltage_v` `current_a` `frequency_hz` `energy_wh` `dht` | `stale` / `fresh` | Background tick 5 s; same TTL as v0.50 (`MAGNETO_STALE_TTL_S`, default 30). Live stamps only (`retain=0`). Never-seen-live → no event. |
+| `sabretooth` `apocalypse` | `online` / `offline` | Silent baseline on retain=1 **or** first message per key after each link-up (covers retain=0 replays); later LIVE changes only. A flip that reverses within **10 s** is dropped as a pair (neither logged). Retained LWT after a cut refreshes baseline with no event. |
+
+**Suppression:** while the MQTT link is down (from the moment it drops, including the grace window), leaf stale/fresh events are suppressed. A leaf whose stale was suppressed logs **no** `fresh` on recovery. After link up, each leaf's TTL clock restarts at `up_t` (catches "Mystique dead but broker back"). A leaf already logged `stale` before the cut keeps that state and logs `fresh` when live data returns. Net: a broker cut > 15 s with healthy devices → exactly one `mqtt down` + one `mqtt up (dur)` and no leaf events. **Sentinel:** no events (door values never logged).
+
 ## v0.69 — Mystique power history
 
 `GET /telemetry/mystique/power/history` (Bearer, 401 first). In-memory `collections.deque(maxlen=720)` of `(t, w)` appended only on **live** MQTT `power_w` (`retain=0`), under the existing cache lock. Prunes samples older than **3600 s** on read. Empty → `503` `{"detail":"no power_w history yet"}`. **200:** `{"window_s":3600,"samples":[[t,w],...]` (oldest first), `"min_w"`, `"max_w"`, `"now_w"}`. **No** 504 link/TTL on this route. Process restart clears the buffer. FastAPI served version **0.69.0** (`pyproject.toml` left at 0.11.0).
@@ -15,6 +27,7 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 | --- | --- | --- | --- |
 | `GET` | `/health` | none | `200` `{"status":"ok"}`; v0.54 adds `"mqtt":"up"\|"down"` and `"mqtt_down_for_s"` (see v0.54) |
 | `GET` | `/telemetry/mystique/power` | Bearer | MQTT `qe/asteroid-m/mystique/power_w` → `{"power_w": N}` |
+| `GET` | `/events` | Bearer | v0.70 HEALTH transition log → `boot_t` + `events` (cap 200; newest first; no 504) |
 | `GET` | `/telemetry/mystique/power/history` | Bearer | v0.69 in-memory live samples → `window_s`/`samples`/`min_w`/`max_w`/`now_w` (cap 720; reset on restart; no 504) |
 | `GET` | `/telemetry/mystique/voltage` | Bearer | MQTT `qe/asteroid-m/mystique/voltage_v` (@`asteroid-m@08b1675`) → `{"voltage_v": N}` |
 | `GET` | `/telemetry/mystique/current` | Bearer | MQTT `qe/asteroid-m/mystique/current_a` (@`08b1675`) → `{"current_a": N}` |

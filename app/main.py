@@ -33,6 +33,8 @@ v0.54: MQTT link-down marking on all 32 telemetry routes. Once the API's own MQT
        down longer than MAGNETO_LINK_GRACE_S (default 15 s; <= 0 disables = exact v0.50), cached values
        → 504 "<leaf> stale: mqtt link down N s (grace G s)". Order: 401 → 503 (empty) → link → v0.50 TTL.
        /health stays 200 "ok" and adds mqtt / mqtt_down_for_s (plain {"status":"ok"} when grace <= 0).
+v0.70: GET /events — capped in-memory HEALTH transition log (mqtt link, leaf stale/fresh,
+       sabretooth/apocalypse online|offline). No new MQTT topics. Sentinel excluded.
 """
 from __future__ import annotations
 
@@ -40,7 +42,7 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, status
+from fastapi import Depends, FastAPI, HTTPException, Query, status
 
 from app.auth import require_bearer_token
 from app.mqtt_cache import (
@@ -85,6 +87,8 @@ from app.mqtt_cache import (
     get_last_sentinel_id1,
     get_last_sentinel_manual,
     get_last_voltage_v,
+    events_worker,
+    get_events_snapshot,
     link_down_for_s,
     link_grace_s,
     live_age_s,
@@ -99,20 +103,25 @@ _stop = asyncio.Event()
 _task: asyncio.Task | None = None
 
 
+_events_task: asyncio.Task | None = None
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    global _task
+    global _task, _events_task
     _stop.clear()
     _task = asyncio.create_task(mqtt_worker(_stop), name="mqtt_worker")
+    _events_task = asyncio.create_task(events_worker(_stop), name="events_worker")
     log.info("magneto-api started")
     yield
     _stop.set()
-    if _task is not None:
-        _task.cancel()
-        try:
-            await _task
-        except asyncio.CancelledError:
-            pass
+    for t in (_task, _events_task):
+        if t is not None:
+            t.cancel()
+            try:
+                await t
+            except asyncio.CancelledError:
+                pass
     log.info("magneto-api stopped")
 
 
@@ -145,7 +154,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.69.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.70.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -193,6 +202,22 @@ async def mystique_power_history(
         "now_w": ws[-1],
     }
 
+
+
+
+@app.get("/events")
+async def events(
+    limit: int = Query(default=200, ge=1, le=200),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v0.70: capped HEALTH transition log (newest first). No 504."""
+    boot_t, items = await get_events_snapshot(limit)
+    if not items:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no events yet",
+        )
+    return {"boot_t": boot_t, "events": items}
 
 @app.get("/telemetry/mystique/voltage")
 async def mystique_voltage(_: None = Depends(require_bearer_token)) -> dict[str, float]:
