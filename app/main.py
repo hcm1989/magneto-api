@@ -35,6 +35,9 @@ v0.54: MQTT link-down marking on all 32 telemetry routes. Once the API's own MQT
        /health stays 200 "ok" and adds mqtt / mqtt_down_for_s (plain {"status":"ok"} when grace <= 0).
 v0.70: GET /events — capped in-memory HEALTH transition log (mqtt link, leaf stale/fresh,
        sabretooth/apocalypse online|offline). No new MQTT topics. Sentinel excluded.
+v0.72: optional MAGNETO_STATE_PATH JSON persistence for the six TTL leaves, power history,
+       and events. Restored TTL leaves → 504 "{leaf} stale: restored, last update N s ago"
+       (never 200, never fake _live_at). Load before MQTT connect. See README.
 """
 from __future__ import annotations
 
@@ -92,8 +95,11 @@ from app.mqtt_cache import (
     link_down_for_s,
     link_grace_s,
     live_age_s,
+    load_state_at_boot,
     mqtt_worker,
+    restored_wall_age_s,
     stale_ttl_s,
+    state_worker,
 )
 
 logging.basicConfig(level=logging.INFO)
@@ -106,33 +112,52 @@ _task: asyncio.Task | None = None
 _events_task: asyncio.Task | None = None
 
 
+_state_task: asyncio.Task | None = None
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
-    global _task, _events_task
+    global _task, _events_task, _state_task
     _stop.clear()
-    _task = asyncio.create_task(mqtt_worker(_stop), name="mqtt_worker")
-    _events_task = asyncio.create_task(events_worker(_stop), name="events_worker")
+    # v0.72: load durable state BEFORE the MQTT worker's first connect
+    load_state_at_boot()
+    import os as _os
+    if _os.environ.get("MAGNETO_TEST_FAST"):
+        # Unit tests: no reconnect loop / no 60s saver (inject helpers drive state).
+        _task = _events_task = _state_task = None
+    else:
+        _task = asyncio.create_task(mqtt_worker(_stop), name="mqtt_worker")
+        _events_task = asyncio.create_task(events_worker(_stop), name="events_worker")
+        _state_task = asyncio.create_task(state_worker(_stop), name="state_worker")
     log.info("magneto-api started")
     yield
     _stop.set()
-    for t in (_task, _events_task):
-        if t is not None:
-            t.cancel()
-            try:
-                await t
-            except asyncio.CancelledError:
-                pass
+    try:
+        from app.mqtt_cache import save_state_now_sync
+        save_state_now_sync()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("final state save failed: %s", exc)
+    tasks = [t for t in (_task, _events_task, _state_task) if t is not None]
+    for t in tasks:
+        t.cancel()
+    if tasks:
+        await asyncio.wait(tasks, timeout=2.0)
     log.info("magneto-api stopped")
 
 
 def _require_fresh(leaf: str, *topics: str) -> None:
-    """v0.50: periodic leaves only — 504 when the last live payload is older than the TTL."""
+    """v0.50/v0.72: periodic leaves — 504 when not live-fresh (restored / retain / TTL)."""
     ttl = stale_ttl_s()
     if ttl <= 0:
         return
     age = live_age_s(*topics)
     if age is None:
-        detail = f"{leaf} stale: retained value, age unknown (ttl {ttl:g} s)"
+        restored_age = restored_wall_age_s(leaf)
+        if restored_age is not None:
+            # Negative ages clamped to 0 inside restored_wall_age_s
+            detail = f"{leaf} stale: restored, last update {restored_age:.0f} s ago"
+        else:
+            detail = f"{leaf} stale: retained value, age unknown (ttl {ttl:g} s)"
     elif age > ttl:
         detail = f"{leaf} stale: last update {age:.0f} s ago (ttl {ttl:g} s)"
     else:
@@ -154,7 +179,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.70.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.72.0", lifespan=lifespan)
 
 
 @app.get("/health")
