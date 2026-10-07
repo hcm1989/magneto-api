@@ -1,6 +1,7 @@
 """MQTT subscriber that caches Mystique power_w/V/A/Hz/Wh + Sabretooth status/DHT + Sentinel hello + d1–d9/kb/k1–k9/id1 + Apocalypse status.
 
 v0.54: also tracks the API's own MQTT link state (monotonic), see link_down_for_s().
+v0.70: capped in-memory HEALTH event log (link / leaf stale / device online|offline).
 """
 from __future__ import annotations
 
@@ -193,15 +194,307 @@ def link_down_for_s() -> float | None:
     return max(0.0, _clock() - since)
 
 
+# v0.70 — black-box event timeline (HEALTH transitions only; maxlen 200; newest via snapshot)
+EVENTS_MAXLEN = 200
+DEVICE_DEBOUNCE_S = 10.0
+EVENTS_TICK_S = 5.0
+_boot_t: float = time.time()
+_events: deque[dict[str, object]] = deque(maxlen=EVENTS_MAXLEN)
+_event_last_state: dict[str, str] = {}  # key -> last *logged* state (dedupe)
+# MQTT link event state
+_link_down_wall: float | None = None  # wall time when link first went down
+_mqtt_down_logged: bool = False  # True after grace fires a 'down' event
+_mqtt_down_event_t: float | None = None
+# Leaf stale/fresh: keys power_w, voltage_v, current_a, frequency_hz, energy_wh, dht
+_LEAF_KEYS: tuple[str, ...] = (
+    "power_w",
+    "voltage_v",
+    "current_a",
+    "frequency_hz",
+    "energy_wh",
+    "dht",
+)
+_leaf_logged_stale: dict[str, bool] = {k: False for k in _LEAF_KEYS}
+_leaf_stale_since_wall: dict[str, float | None] = {k: None for k in _LEAF_KEYS}
+_leaf_stale_suppressed: dict[str, bool] = {k: False for k in _LEAF_KEYS}
+# After link-up, TTL clock restarts at this monotonic anchor (None = use _live_at only)
+_leaf_ttl_anchor_mono: dict[str, float | None] = {k: None for k in _LEAF_KEYS}
+# Device debounce (sabretooth / apocalypse)
+_device_baseline: dict[str, str | None] = {"sabretooth": None, "apocalypse": None}
+_device_pending: dict[str, dict[str, object] | None] = {"sabretooth": None, "apocalypse": None}
+_device_pending_tasks: dict[str, asyncio.Task | None] = {"sabretooth": None, "apocalypse": None}
+
+
+def _leaf_topics(key: str) -> tuple[str, ...]:
+    if key == "power_w":
+        return (POWER_TOPIC,)
+    if key == "voltage_v":
+        return (VOLTAGE_TOPIC,)
+    if key == "current_a":
+        return (CURRENT_TOPIC,)
+    if key == "frequency_hz":
+        return (FREQUENCY_TOPIC,)
+    if key == "energy_wh":
+        return (ENERGY_TOPIC,)
+    if key == "dht":
+        return (DHT_TEMP_TOPIC, DHT_HUM_TOPIC)
+    return ()
+
+
+def _topic_to_leaf(topic: str) -> str | None:
+    if topic == POWER_TOPIC:
+        return "power_w"
+    if topic == VOLTAGE_TOPIC:
+        return "voltage_v"
+    if topic == CURRENT_TOPIC:
+        return "current_a"
+    if topic == FREQUENCY_TOPIC:
+        return "frequency_hz"
+    if topic == ENERGY_TOPIC:
+        return "energy_wh"
+    if topic in (DHT_TEMP_TOPIC, DHT_HUM_TOPIC):
+        return "dht"
+    return None
+
+
+def _append_event(key: str, state: str, t: float | None = None, dur_s: int | None = None) -> None:
+    """Append if state differs from last logged for key (dedupe)."""
+    if _event_last_state.get(key) == state:
+        return
+    _event_last_state[key] = state
+    ev: dict[str, object] = {"t": float(t if t is not None else time.time()), "key": key, "state": state}
+    if dur_s is not None:
+        ev["dur_s"] = int(dur_s)
+    _events.append(ev)
+    log.info("event %s %s%s", key, state, f" dur_s={dur_s}" if dur_s is not None else "")
+
+
+async def get_events_snapshot(limit: int = 200) -> tuple[float, list[dict[str, object]]]:
+    """Return (boot_t, events newest-first) under _lock."""
+    n = max(1, min(int(limit), EVENTS_MAXLEN))
+    async with _lock:
+        items = list(_events)
+    items.reverse()  # newest first
+    return _boot_t, items[:n]
+
+
 def _mark_link_up() -> None:
-    global _link_down_since
+    global _link_down_since, _link_down_wall, _mqtt_down_logged, _mqtt_down_event_t
+    up_t = time.time()
+    up_mono = _clock()
+    # Log 'up' only if a 'down' was logged (boot first-connect skips; flaps < grace skip)
+    if _mqtt_down_logged and _mqtt_down_event_t is not None:
+        dur = max(0, int(round(up_t - _mqtt_down_event_t)))
+        _append_event("mqtt", "up", t=up_t, dur_s=dur)
+    _mqtt_down_logged = False
+    _mqtt_down_event_t = None
     _link_down_since = None
+    _link_down_wall = None
+    # Restart leaf TTL clocks at up; suppressed stales do not get a 'fresh'
+    for key in _LEAF_KEYS:
+        if _leaf_stale_suppressed[key]:
+            # Was going stale during outage — drop suppressed flag; no fresh; restart clock
+            _leaf_stale_suppressed[key] = False
+            _leaf_logged_stale[key] = False
+            _leaf_stale_since_wall[key] = None
+            _leaf_ttl_anchor_mono[key] = up_mono
+        elif _leaf_logged_stale[key]:
+            # Already logged stale before the cut — keep state; wait for live → fresh
+            _leaf_ttl_anchor_mono[key] = None
+        else:
+            # Healthy before cut: restart TTL so 'Mystique dead but broker back' is caught
+            _leaf_ttl_anchor_mono[key] = up_mono
 
 
 def _mark_link_down() -> None:
-    global _link_down_since
+    global _link_down_since, _link_down_wall
     if _link_down_since is None:
         _link_down_since = _clock()
+        _link_down_wall = time.time()
+    # Cancel pending device debounces — link cut should not emit device flaps
+    for key in ("sabretooth", "apocalypse"):
+        task = _device_pending_tasks.get(key)
+        if task is not None and not task.done():
+            task.cancel()
+        _device_pending_tasks[key] = None
+        _device_pending[key] = None
+
+
+def _link_is_down() -> bool:
+    return _link_down_since is not None
+
+
+def _check_mqtt_grace() -> None:
+    """Log mqtt 'down' once the link has been down ≥ grace (t = down-since wall)."""
+    global _mqtt_down_logged, _mqtt_down_event_t
+    if _mqtt_down_logged:
+        return
+    grace = link_grace_s()
+    if grace <= 0:
+        return
+    since = _link_down_since
+    wall = _link_down_wall
+    if since is None or wall is None:
+        return
+    if _clock() - since >= grace:
+        _mqtt_down_logged = True
+        _mqtt_down_event_t = wall
+        _append_event("mqtt", "down", t=wall)
+
+
+def _leaf_has_been_live(key: str) -> bool:
+    topics = _leaf_topics(key)
+    return bool(topics) and all(t in _live_at for t in topics)
+
+
+def _leaf_age_mono(key: str) -> float | None:
+    """Seconds since the freshness clock for this leaf (None if never fully live).
+
+    Uses the oldest live stamp across the leaf's topics (same idea as live_age_s).
+    After a link-up TTL restart, if no live message has arrived since the anchor,
+    age is measured from the anchor (catches 'device dead, broker back').
+    """
+    topics = _leaf_topics(key)
+    if not topics or not all(t in _live_at for t in topics):
+        return None
+    now = _clock()
+    oldest_live = min(_live_at[t] for t in topics)
+    anchor = _leaf_ttl_anchor_mono.get(key)
+    if anchor is not None and oldest_live < anchor:
+        return now - anchor
+    return now - oldest_live
+
+
+def _on_leaf_live(key: str) -> None:
+    """Called when a leaf topic gets a live (non-retained) stamp. May log 'fresh'."""
+    if _link_is_down():
+        return  # suppress during link-down (incl. grace)
+    if _leaf_stale_suppressed[key]:
+        return  # suppressed stale → no fresh on recovery
+    if _leaf_logged_stale[key]:
+        # Need all topics live for dht
+        if not _leaf_has_been_live(key):
+            return
+        since = _leaf_stale_since_wall.get(key)
+        now = time.time()
+        dur = int(round(now - since)) if since is not None else 0
+        _append_event(key, "fresh", t=now, dur_s=max(0, dur))
+        _leaf_logged_stale[key] = False
+        _leaf_stale_since_wall[key] = None
+        _leaf_ttl_anchor_mono[key] = None
+
+
+def _check_leaf_stale() -> None:
+    """Background: log 'stale' when live age > TTL; suppress while link down."""
+    ttl = stale_ttl_s()
+    if ttl <= 0:
+        return
+    if _link_is_down():
+        # Suppress: mark leaves that *would* be stale so they get no 'fresh' later
+        for key in _LEAF_KEYS:
+            if _leaf_logged_stale[key] or _leaf_stale_suppressed[key]:
+                continue
+            if not _leaf_has_been_live(key):
+                continue
+            age = _leaf_age_mono(key)
+            if age is not None and age > ttl:
+                _leaf_stale_suppressed[key] = True
+        return
+    now_wall = time.time()
+    for key in _LEAF_KEYS:
+        if _leaf_logged_stale[key]:
+            continue
+        if not _leaf_has_been_live(key):
+            continue
+        age = _leaf_age_mono(key)
+        if age is not None and age > ttl:
+            _leaf_logged_stale[key] = True
+            _leaf_stale_since_wall[key] = now_wall
+            _leaf_ttl_anchor_mono[key] = None
+            _append_event(key, "stale", t=now_wall)
+
+
+def _note_device_status(key: str, value: str, *, live: bool) -> None:
+    """online/offline changes; first observation (retained or live) = silent baseline.
+
+    Retained replays set/keep baseline silently. A flip that reverses within 10 s is
+    dropped as a pair (neither logged). MQTT publish-with-retain to an already-subscribed
+    client arrives with retain=0, so the first observation rule covers that case too.
+    """
+    if value not in ("online", "offline"):
+        return
+    # First observation ever → silent baseline (retained on subscribe, or first live)
+    if _device_baseline[key] is None:
+        _device_baseline[key] = value
+        return
+    if not live:
+        return  # later retained replays: ignore
+    if _link_is_down():
+        return
+    baseline = _device_baseline[key]
+    pending = _device_pending[key]
+    if pending is not None and pending.get("state") == value:
+        return  # same as pending
+    if pending is not None and pending.get("state") != value:
+        # Reverse within debounce window → drop the pair (neither logged)
+        task = _device_pending_tasks.get(key)
+        if task is not None and not task.done():
+            task.cancel()
+        _device_pending_tasks[key] = None
+        _device_pending[key] = None
+        return
+    if baseline == value and pending is None:
+        return  # no change vs confirmed
+    # Start debounce
+    t0 = time.time()
+    _device_pending[key] = {"state": value, "t": t0}
+
+    async def _commit() -> None:
+        try:
+            await asyncio.sleep(DEVICE_DEBOUNCE_S)
+        except asyncio.CancelledError:
+            return
+        pend = _device_pending.get(key)
+        if pend is None or pend.get("state") != value:
+            return
+        _device_baseline[key] = value
+        _device_pending[key] = None
+        _device_pending_tasks[key] = None
+        _append_event(key, value, t=float(pend["t"]))  # t = first flip time
+
+    # Cancel prior task if any
+    old = _device_pending_tasks.get(key)
+    if old is not None and not old.done():
+        old.cancel()
+    try:
+        loop = asyncio.get_running_loop()
+        _device_pending_tasks[key] = loop.create_task(_commit(), name=f"dev-debounce-{key}")
+    except RuntimeError:
+        # No running loop (shouldn't happen in worker) — commit immediately
+        _device_baseline[key] = value
+        _device_pending[key] = None
+        _append_event(key, value, t=t0)
+
+
+async def events_worker(stop: asyncio.Event) -> None:
+    """v0.70: every 5 s — mqtt grace down + leaf stale checks."""
+    while not stop.is_set():
+        try:
+            async with _lock:
+                _check_mqtt_grace()
+                _check_leaf_stale()
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=EVENTS_TICK_S)
+            except asyncio.TimeoutError:
+                pass
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            log.warning("events_worker error: %s", exc)
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=EVENTS_TICK_S)
+            except asyncio.TimeoutError:
+                pass
 
 
 def get_last_power_w() -> float | None:
@@ -558,6 +851,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                 port=port,
                 username=username,
                 password=password,
+                keepalive=10,
             ) as client:
                 for topic in TOPICS:
                     await client.subscribe(topic, qos=1)
@@ -582,6 +876,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             log.warning("ignore bad sabretooth status payload: %r", raw)
                             continue
                         await _set_status(raw)
+                        _note_device_status("sabretooth", raw, live=not message.retain)
                         log.debug("cached sabretooth status=%s", raw)
                     elif topic == DHT_TEMP_TOPIC:
                         try:
@@ -628,6 +923,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             log.warning("ignore bad apocalypse status payload: %r", raw)
                             continue
                         await _set_apocalypse_status(raw)
+                        _note_device_status("apocalypse", raw, live=not message.retain)
                         log.debug("cached apocalypse status=%s", raw)
                     elif topic == VOLTAGE_TOPIC:
                         try:
@@ -784,6 +1080,9 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                     # v0.50: only valid payloads reach here (bad ones `continue` above).
                     if not message.retain:
                         _live_at[topic] = _clock()
+                        leaf = _topic_to_leaf(topic)
+                        if leaf is not None:
+                            _on_leaf_live(leaf)
             _mark_link_down()  # v0.54: session ended without an error (stop requested)
         except asyncio.CancelledError:
             raise
