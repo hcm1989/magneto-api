@@ -144,6 +144,153 @@ _clock = time.monotonic
 _live_at: dict[str, float] = {}
 DEFAULT_STALE_TTL_S = 30.0
 
+# v0.78: reject non-finite MQTT numerics at ingest (keep last good; no live stamp)
+_REJECT_WARN_INTERVAL_S = 60.0
+_reject_warn_mono: dict[str, float] = {}
+_reject_counts: dict[str, int] = {}
+
+
+def nonfinite_reject_count(field: str) -> int:
+    """pytest / ops: how many non-finite payloads were skipped for *field*."""
+    return int(_reject_counts.get(field, 0))
+
+
+def _note_nonfinite_reject(field: str, value: float) -> None:
+    """Rate-limited warning (once / field / 60 s) + always bump counter."""
+    _reject_counts[field] = _reject_counts.get(field, 0) + 1
+    now = time.monotonic()
+    last = _reject_warn_mono.get(field)
+    if last is not None and now - last < _REJECT_WARN_INTERVAL_S:
+        return
+    _reject_warn_mono[field] = now
+    log.warning(
+        "ignore non-finite %s payload: %r (count=%d)",
+        field,
+        value,
+        _reject_counts[field],
+    )
+
+
+def accept_finite(field: str, value: float) -> bool:
+    """True if value may update the cache. Non-finite → warn (rate-limited) and False."""
+    if isinstance(value, (int, float)) and math.isfinite(value):
+        return True
+    _note_nonfinite_reject(field, value)
+    return False
+
+
+def _parse_accept_float(field: str, raw: str, *, non_numeric_msg: str) -> float | None:
+    """Worker+inject shared gate: float(raw) then accept_finite. None → skip (warned)."""
+    try:
+        value = float(raw)
+    except ValueError:
+        log.warning(non_numeric_msg, raw)
+        return None
+    if not accept_finite(field, value):
+        return None
+    return value
+
+
+def _energy_live_hooks(value: float) -> bool:
+    """v0.73/v0.75 live energy side-effects (no I/O).
+
+    Returns True when a new daily snapshot was created. Caller persists:
+    worker awaits save_state_now(); inject helpers call save_state_now_sync().
+    Also clears esnap.consume_persist_request() so the flag does not linger.
+    """
+    accepted = False
+    try:
+        from app import energy_today as et
+
+        accepted = bool(et.on_live_energy(value))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("energy today hook isolated: %s", type(exc).__name__)
+    if not accepted:
+        return False
+    created = False
+    try:
+        from app import energy_snapshots as esnap
+
+        created = bool(esnap.on_live_energy(value))
+        # Clear the flag either way; persist decision uses our return value
+        # (honors mocks that return True without setting _persist_requested).
+        esnap.consume_persist_request()
+    except Exception as exc:  # noqa: BLE001
+        log.warning("energy snapshots hook isolated: %s", type(exc).__name__)
+    return created
+
+
+def ingest_numeric_leaf(leaf: str, raw: str, *, retain: bool) -> tuple[bool, bool]:
+    """Parse/accept/cache one Mystique numeric leaf (power/V/A/Hz/Wh).
+
+    Shared by mqtt_worker and inject_*_for_tests so unit tests hit the real gate.
+    Does not stamp _live_at (caller / worker fall-through does).
+    Returns (applied, snapshot_created). snapshot_created is True only for a live
+    energy_wh that created a new daily snapshot (caller must persist).
+    """
+    global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
+    global _last_energy_wh
+    if leaf not in (
+        "power_w",
+        "voltage_v",
+        "current_a",
+        "frequency_hz",
+        "energy_wh",
+    ):
+        raise ValueError(leaf)
+    value = _parse_accept_float(
+        leaf, raw, non_numeric_msg=f"ignore non-numeric {leaf} payload: %r"
+    )
+    if value is None:
+        return False, False
+    if leaf == "power_w":
+        _last_power_w = value
+        if not retain:
+            _power_history.append((time.time(), value))
+    elif leaf == "voltage_v":
+        _last_voltage_v = value
+    elif leaf == "current_a":
+        _last_current_a = value
+    elif leaf == "frequency_hz":
+        _last_frequency_hz = value
+    elif leaf == "energy_wh":
+        _last_energy_wh = value
+    _note_raw_and_retain(leaf, raw, retain=retain)
+    snapshot = False
+    if leaf == "energy_wh" and not retain:
+        snapshot = _energy_live_hooks(value)
+    return True, snapshot
+
+
+def ingest_dht_temperature(raw: str, *, retain: bool) -> bool:
+    """Shared DHT temperature ingest (worker topic + inject)."""
+    global _last_temperature_c
+    value = _parse_accept_float(
+        "dht_temperature_c",
+        raw,
+        non_numeric_msg="ignore non-numeric dht temperature: %r",
+    )
+    if value is None:
+        return False
+    _last_temperature_c = value
+    _note_dht_raw(temp_raw=raw, retain=retain)
+    return True
+
+
+def ingest_dht_humidity(raw: str, *, retain: bool) -> bool:
+    """Shared DHT humidity ingest (worker topic + inject)."""
+    global _last_humidity_pct
+    value = _parse_accept_float(
+        "dht_humidity_pct",
+        raw,
+        non_numeric_msg="ignore non-numeric dht humidity: %r",
+    )
+    if value is None:
+        return False
+    _last_humidity_pct = value
+    _note_dht_raw(hum_raw=raw, retain=retain)
+    return True
+
 
 def stale_ttl_s() -> float:
     """MAGNETO_STALE_TTL_S in seconds (default 30); <= 0 disables; invalid or non-finite -> 30."""
@@ -729,14 +876,6 @@ def _stamp_live_wall(topic: str) -> None:
     _live_wall_at[topic] = time.time()
 
 
-async def _set_power(value: float, *, live: bool = False) -> None:
-    """Cache last power_w; when live=True append (time.time(), w) to the ring buffer."""
-    global _last_power_w
-    async with _lock:
-        _last_power_w = value
-        if live:
-            _power_history.append((time.time(), value))
-
 
 async def get_power_history_snapshot() -> list[tuple[float, float]]:
     """Prune and return history under _lock (oldest first)."""
@@ -753,17 +892,6 @@ async def _set_status(value: str) -> None:
     async with _lock:
         _last_status = value
 
-
-async def _set_temperature(value: float) -> None:
-    global _last_temperature_c
-    async with _lock:
-        _last_temperature_c = value
-
-
-async def _set_humidity(value: float) -> None:
-    global _last_humidity_pct
-    async with _lock:
-        _last_humidity_pct = value
 
 
 async def _set_sentinel_door(value: str) -> None:
@@ -795,29 +923,6 @@ async def _set_apocalypse_status(value: str) -> None:
     async with _lock:
         _last_apocalypse_status = value
 
-
-async def _set_voltage(value: float) -> None:
-    global _last_voltage_v
-    async with _lock:
-        _last_voltage_v = value
-
-
-async def _set_current(value: float) -> None:
-    global _last_current_a
-    async with _lock:
-        _last_current_a = value
-
-
-async def _set_frequency(value: float) -> None:
-    global _last_frequency_hz
-    async with _lock:
-        _last_frequency_hz = value
-
-
-async def _set_energy(value: float) -> None:
-    global _last_energy_wh
-    async with _lock:
-        _last_energy_wh = value
 
 
 async def _set_sentinel_d1(value: str) -> None:
@@ -967,15 +1072,16 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                     raw = message.payload.decode("utf-8", errors="replace").strip()
                     topic = str(message.topic)
                     if topic == POWER_TOPIC:
-                        try:
-                            value = float(raw)
-                        except ValueError:
-                            log.warning("ignore non-numeric power_w payload: %r", raw)
+                        applied, _snap = ingest_numeric_leaf(
+                            "power_w", raw, retain=bool(message.retain)
+                        )
+                        if not applied:
                             continue
-                        # v0.69: ring buffer only on live (retain=0), same rule as _live_at
-                        await _set_power(value, live=not message.retain)
-                        _note_raw_and_retain("power_w", raw, retain=bool(message.retain))
-                        log.debug("cached power_w=%s live=%s", value, not message.retain)
+                        log.debug(
+                            "cached power_w=%s live=%s",
+                            get_last_power_w(),
+                            not message.retain,
+                        )
                     elif topic == STATUS_TOPIC:
                         if raw not in ("online", "offline"):
                             log.warning("ignore bad sabretooth status payload: %r", raw)
@@ -984,23 +1090,21 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         _note_device_status("sabretooth", raw, live=not message.retain)
                         log.debug("cached sabretooth status=%s", raw)
                     elif topic == DHT_TEMP_TOPIC:
-                        try:
-                            value = float(raw)
-                        except ValueError:
-                            log.warning("ignore non-numeric dht temperature: %r", raw)
+                        if not ingest_dht_temperature(
+                            raw, retain=bool(message.retain)
+                        ):
                             continue
-                        await _set_temperature(value)
-                        _note_dht_raw(temp_raw=raw, retain=bool(message.retain))
-                        log.debug("cached dht temperature_c=%s", value)
+                        log.debug(
+                            "cached dht temperature_c=%s", get_last_dht()[0]
+                        )
                     elif topic == DHT_HUM_TOPIC:
-                        try:
-                            value = float(raw)
-                        except ValueError:
-                            log.warning("ignore non-numeric dht humidity: %r", raw)
+                        if not ingest_dht_humidity(
+                            raw, retain=bool(message.retain)
+                        ):
                             continue
-                        await _set_humidity(value)
-                        _note_dht_raw(hum_raw=raw, retain=bool(message.retain))
-                        log.debug("cached dht humidity_pct=%s", value)
+                        log.debug(
+                            "cached dht humidity_pct=%s", get_last_dht()[1]
+                        )
                     elif topic == SENTINEL_DOOR_TOPIC:
                         if raw not in ("OPEN", "CLOSED"):
                             log.warning("ignore bad sentinel door payload: %r", raw)
@@ -1033,63 +1137,35 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         _note_device_status("apocalypse", raw, live=not message.retain)
                         log.debug("cached apocalypse status=%s", raw)
                     elif topic == VOLTAGE_TOPIC:
-                        try:
-                            value = float(raw)
-                        except ValueError:
-                            log.warning("ignore non-numeric voltage_v payload: %r", raw)
+                        applied, _snap = ingest_numeric_leaf(
+                            "voltage_v", raw, retain=bool(message.retain)
+                        )
+                        if not applied:
                             continue
-                        await _set_voltage(value)
-                        _note_raw_and_retain("voltage_v", raw, retain=bool(message.retain))
-                        log.debug("cached voltage_v=%s", value)
+                        log.debug("cached voltage_v=%s", get_last_voltage_v())
                     elif topic == CURRENT_TOPIC:
-                        try:
-                            value = float(raw)
-                        except ValueError:
-                            log.warning("ignore non-numeric current_a payload: %r", raw)
+                        applied, _snap = ingest_numeric_leaf(
+                            "current_a", raw, retain=bool(message.retain)
+                        )
+                        if not applied:
                             continue
-                        await _set_current(value)
-                        _note_raw_and_retain("current_a", raw, retain=bool(message.retain))
-                        log.debug("cached current_a=%s", value)
+                        log.debug("cached current_a=%s", get_last_current_a())
                     elif topic == FREQUENCY_TOPIC:
-                        try:
-                            value = float(raw)
-                        except ValueError:
-                            log.warning("ignore non-numeric frequency_hz payload: %r", raw)
+                        applied, _snap = ingest_numeric_leaf(
+                            "frequency_hz", raw, retain=bool(message.retain)
+                        )
+                        if not applied:
                             continue
-                        await _set_frequency(value)
-                        _note_raw_and_retain("frequency_hz", raw, retain=bool(message.retain))
-                        log.debug("cached frequency_hz=%s", value)
+                        log.debug("cached frequency_hz=%s", get_last_frequency_hz())
                     elif topic == ENERGY_TOPIC:
-                        try:
-                            value = float(raw)
-                        except ValueError:
-                            log.warning("ignore non-numeric energy_wh payload: %r", raw)
+                        applied, snapshot = ingest_numeric_leaf(
+                            "energy_wh", raw, retain=bool(message.retain)
+                        )
+                        if not applied:
                             continue
-                        await _set_energy(value)
-                        _note_raw_and_retain("energy_wh", raw, retain=bool(message.retain))
-                        if not message.retain:
-                            accepted = False
-                            try:
-                                from app import energy_today as et
-
-                                accepted = bool(et.on_live_energy(value))
-                            except Exception as exc:  # noqa: BLE001
-                                log.warning(
-                                    "energy today hook isolated: %s",
-                                    type(exc).__name__,
-                                )
-                            if accepted:
-                                try:
-                                    from app import energy_snapshots as esnap
-
-                                    if esnap.on_live_energy(value):
-                                        await save_state_now()
-                                except Exception as exc:  # noqa: BLE001
-                                    log.warning(
-                                        "energy snapshots hook isolated: %s",
-                                        type(exc).__name__,
-                                    )
-                        log.debug("cached energy_wh=%s", value)
+                        if snapshot:
+                            await save_state_now()
+                        log.debug("cached energy_wh=%s", get_last_energy_wh())
                     elif topic == SENTINEL_D1_TOPIC:
                         if raw not in ("ON", "OFF"):
                             log.warning("ignore bad sentinel d1 payload: %r", raw)
@@ -1304,9 +1380,12 @@ def build_state_payload() -> dict:
 
 def _parse_float_raw(raw: str) -> float | None:
     try:
-        return float(raw.strip())
+        value = float(raw.strip())
     except ValueError:
         return None
+    if not math.isfinite(value):
+        return None
+    return value
 
 
 def apply_state_payload(data: dict) -> None:
@@ -1333,7 +1412,7 @@ def apply_state_payload(data: dict) -> None:
                 log.warning("state: skip bad leaf %r", leaf)
                 continue
             t = body.get("t")
-            if not isinstance(t, (int, float)):
+            if not isinstance(t, (int, float)) or not math.isfinite(t):
                 log.warning("state: skip leaf %s (bad t)", leaf)
                 continue
             try:
@@ -1392,6 +1471,8 @@ def apply_state_payload(data: dict) -> None:
                 if not isinstance(item, (list, tuple)) or len(item) != 2:
                     continue
                 t, w = float(item[0]), float(item[1])
+                if not math.isfinite(t) or not math.isfinite(w):
+                    continue
                 if t >= cutoff:
                     _power_history.append((t, w))
             except (TypeError, ValueError):
@@ -1414,11 +1495,13 @@ def apply_state_payload(data: dict) -> None:
             t = item.get("t")
             if not isinstance(key, str) or not isinstance(state, str):
                 continue
-            if not isinstance(t, (int, float)):
+            if not isinstance(t, (int, float)) or not math.isfinite(t):
                 continue
             ev: dict[str, object] = {"t": float(t), "key": key, "state": state}
             dur = item.get("dur_s")
-            if isinstance(dur, (int, float)):
+            # Drop non-finite dur (same as omitting a non-(int,float) dur); do not
+            # skip the whole event — required fields already validated above.
+            if isinstance(dur, (int, float)) and math.isfinite(dur):
                 ev["dur_s"] = int(dur)
             _events.append(ev)
             if key in device_keys:
@@ -1639,86 +1722,45 @@ def reset_for_tests() -> None:
         if task is not None and not task.done():
             task.cancel()
         _device_pending_tasks[dkey] = None
+    _reject_warn_mono.clear()
+    _reject_counts.clear()
     _boot_t = time.time()
 
 
 def inject_live_for_tests(leaf: str, raw: str) -> None:
-    """pytest: simulate a live (retain=0) valid MQTT payload for a TTL leaf (sync)."""
-    global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
-    global _last_energy_wh, _last_temperature_c, _last_humidity_pct
+    """pytest: simulate a live (retain=0) MQTT payload via the real ingest_* path."""
     if leaf == "dht":
         temp_s, hum_s = raw.split(chr(10), 1)
-        _last_temperature_c = float(temp_s)
-        _last_humidity_pct = float(hum_s)
-        _note_dht_raw(temp_raw=temp_s, hum_raw=hum_s, retain=False)
+        if not ingest_dht_temperature(temp_s, retain=False):
+            return
+        if not ingest_dht_humidity(hum_s, retain=False):
+            return
         for topic in (DHT_TEMP_TOPIC, DHT_HUM_TOPIC):
             _live_at[topic] = _clock()
             _stamp_live_wall(topic)
         _on_leaf_live("dht")
         return
-    value = float(raw)
-    if leaf == "power_w":
-        _last_power_w = value
-        _power_history.append((time.time(), value))
-    elif leaf == "voltage_v":
-        _last_voltage_v = value
-    elif leaf == "current_a":
-        _last_current_a = value
-    elif leaf == "frequency_hz":
-        _last_frequency_hz = value
-    elif leaf == "energy_wh":
-        _last_energy_wh = value
-    else:
-        raise ValueError(leaf)
-    _note_raw_and_retain(leaf, raw, retain=False)
+    applied, snapshot = ingest_numeric_leaf(leaf, raw, retain=False)
+    if not applied:
+        return
+    if snapshot:
+        save_state_now_sync()
     topic = _leaf_topics(leaf)[0]
     _live_at[topic] = _clock()
     _stamp_live_wall(topic)
     _on_leaf_live(leaf)
-    if leaf == "energy_wh":
-        accepted = False
-        try:
-            from app import energy_today as et
-
-            accepted = bool(et.on_live_energy(value))
-        except Exception as exc:  # noqa: BLE001
-            log.warning(
-                "energy today hook isolated: %s", type(exc).__name__
-            )
-        if accepted:
-            try:
-                from app import energy_snapshots as esnap
-
-                if esnap.on_live_energy(value):
-                    save_state_now_sync()
-            except Exception as exc:  # noqa: BLE001
-                log.warning(
-                    "energy snapshots hook isolated: %s", type(exc).__name__
-                )
 
 
 def inject_retain_for_tests(leaf: str, raw: str) -> None:
-    """pytest: simulate a retained replay for a TTL leaf (no _live_at)."""
-    global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
-    global _last_energy_wh, _last_temperature_c, _last_humidity_pct
+    """pytest: retained replay via the real ingest_* path (no _live_at)."""
     if leaf == "dht":
         temp_s, hum_s = raw.split(chr(10), 1)
-        _last_temperature_c = float(temp_s)
-        _last_humidity_pct = float(hum_s)
-        _note_dht_raw(temp_raw=temp_s, hum_raw=hum_s, retain=True)
+        if not ingest_dht_temperature(temp_s, retain=True):
+            return
+        if not ingest_dht_humidity(hum_s, retain=True):
+            return
         return
-    value = float(raw)
-    if leaf == "power_w":
-        _last_power_w = value
-    elif leaf == "voltage_v":
-        _last_voltage_v = value
-    elif leaf == "current_a":
-        _last_current_a = value
-    elif leaf == "frequency_hz":
-        _last_frequency_hz = value
-    elif leaf == "energy_wh":
-        _last_energy_wh = value
-    _note_raw_and_retain(leaf, raw, retain=True)
+    ingest_numeric_leaf(leaf, raw, retain=True)  # retain: no snapshot persist
 
 
 def mark_link_up_for_tests() -> None:
