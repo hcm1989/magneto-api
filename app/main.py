@@ -179,7 +179,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.72.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.73.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -294,6 +294,35 @@ async def mystique_energy(_: None = Depends(require_bearer_token)) -> dict[str, 
     _require_link("energy_wh")
     _require_fresh("energy_wh", ENERGY_TOPIC)
     return {"energy_kwh": round(value / 1000, 3), "energy_wh": value}
+
+
+@app.get("/telemetry/mystique/energy/today")
+async def mystique_energy_today(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v0.73: whole-kWh today (+ yesterday) from LIVE energy_wh baselines.
+
+    Error order (same family as /energy): 401 → 503 no energy_wh yet →
+    504 link / TTL / restored (energy_wh stale:…) → 503 no energy today yet.
+    Stale/restored beats waiting (no-baseline).
+    """
+    from app import energy_today as et
+
+    value = get_last_energy_wh()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy_wh yet",
+        )
+    _require_link("energy_wh")
+    _require_fresh("energy_wh", ENERGY_TOPIC)
+    body = et.snapshot_today(value)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy today yet",
+        )
+    return body
 
 
 @app.get("/telemetry/sabretooth/status")
