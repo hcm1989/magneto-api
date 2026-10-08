@@ -216,13 +216,7 @@ def test_worker_energy_snapshot_save_does_not_block_loop(monkeypatch, tmp_path):
     mc.reset_for_tests()
     sp.reset_fingerprint()
     monkeypatch.setattr(et, "on_live_energy", lambda v, *a, **k: True)
-
-    def _snap(v, *a, **k):
-        # Mimic real on_live_energy: return True and request persist.
-        es._persist_requested = True
-        return True
-
-    monkeypatch.setattr(es, "on_live_energy", _snap)
+    monkeypatch.setattr(es, "on_live_energy", lambda v, *a, **k: True)
     real = sp._atomic_write_sync
 
     def slow(path, text):

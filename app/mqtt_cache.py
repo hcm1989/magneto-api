@@ -191,11 +191,12 @@ def _parse_accept_float(field: str, raw: str, *, non_numeric_msg: str) -> float 
     return value
 
 
-def _energy_live_hooks(value: float) -> None:
+def _energy_live_hooks(value: float) -> bool:
     """v0.73/v0.75 live energy side-effects (no I/O).
 
-    Caller persists: worker awaits save_state_now() after
-    esnap.consume_persist_request(); inject helpers call save_state_now_sync().
+    Returns True when a new daily snapshot was created. Caller persists:
+    worker awaits save_state_now(); inject helpers call save_state_now_sync().
+    Also clears esnap.consume_persist_request() so the flag does not linger.
     """
     accepted = False
     try:
@@ -205,20 +206,27 @@ def _energy_live_hooks(value: float) -> None:
     except Exception as exc:  # noqa: BLE001
         log.warning("energy today hook isolated: %s", type(exc).__name__)
     if not accepted:
-        return
+        return False
+    created = False
     try:
         from app import energy_snapshots as esnap
 
-        esnap.on_live_energy(value)  # may set _persist_requested
+        created = bool(esnap.on_live_energy(value))
+        # Clear the flag either way; persist decision uses our return value
+        # (honors mocks that return True without setting _persist_requested).
+        esnap.consume_persist_request()
     except Exception as exc:  # noqa: BLE001
         log.warning("energy snapshots hook isolated: %s", type(exc).__name__)
+    return created
 
 
-def ingest_numeric_leaf(leaf: str, raw: str, *, retain: bool) -> bool:
+def ingest_numeric_leaf(leaf: str, raw: str, *, retain: bool) -> tuple[bool, bool]:
     """Parse/accept/cache one Mystique numeric leaf (power/V/A/Hz/Wh).
 
     Shared by mqtt_worker and inject_*_for_tests so unit tests hit the real gate.
-    Does not stamp _live_at (caller / worker fall-through does). Returns True if applied.
+    Does not stamp _live_at (caller / worker fall-through does).
+    Returns (applied, snapshot_created). snapshot_created is True only for a live
+    energy_wh that created a new daily snapshot (caller must persist).
     """
     global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
     global _last_energy_wh
@@ -234,7 +242,7 @@ def ingest_numeric_leaf(leaf: str, raw: str, *, retain: bool) -> bool:
         leaf, raw, non_numeric_msg=f"ignore non-numeric {leaf} payload: %r"
     )
     if value is None:
-        return False
+        return False, False
     if leaf == "power_w":
         _last_power_w = value
         if not retain:
@@ -248,9 +256,10 @@ def ingest_numeric_leaf(leaf: str, raw: str, *, retain: bool) -> bool:
     elif leaf == "energy_wh":
         _last_energy_wh = value
     _note_raw_and_retain(leaf, raw, retain=retain)
+    snapshot = False
     if leaf == "energy_wh" and not retain:
-        _energy_live_hooks(value)
-    return True
+        snapshot = _energy_live_hooks(value)
+    return True, snapshot
 
 
 def ingest_dht_temperature(raw: str, *, retain: bool) -> bool:
@@ -1063,9 +1072,10 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                     raw = message.payload.decode("utf-8", errors="replace").strip()
                     topic = str(message.topic)
                     if topic == POWER_TOPIC:
-                        if not ingest_numeric_leaf(
+                        applied, _snap = ingest_numeric_leaf(
                             "power_w", raw, retain=bool(message.retain)
-                        ):
+                        )
+                        if not applied:
                             continue
                         log.debug(
                             "cached power_w=%s live=%s",
@@ -1127,33 +1137,34 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         _note_device_status("apocalypse", raw, live=not message.retain)
                         log.debug("cached apocalypse status=%s", raw)
                     elif topic == VOLTAGE_TOPIC:
-                        if not ingest_numeric_leaf(
+                        applied, _snap = ingest_numeric_leaf(
                             "voltage_v", raw, retain=bool(message.retain)
-                        ):
+                        )
+                        if not applied:
                             continue
                         log.debug("cached voltage_v=%s", get_last_voltage_v())
                     elif topic == CURRENT_TOPIC:
-                        if not ingest_numeric_leaf(
+                        applied, _snap = ingest_numeric_leaf(
                             "current_a", raw, retain=bool(message.retain)
-                        ):
+                        )
+                        if not applied:
                             continue
                         log.debug("cached current_a=%s", get_last_current_a())
                     elif topic == FREQUENCY_TOPIC:
-                        if not ingest_numeric_leaf(
+                        applied, _snap = ingest_numeric_leaf(
                             "frequency_hz", raw, retain=bool(message.retain)
-                        ):
+                        )
+                        if not applied:
                             continue
                         log.debug("cached frequency_hz=%s", get_last_frequency_hz())
                     elif topic == ENERGY_TOPIC:
-                        if not ingest_numeric_leaf(
+                        applied, snapshot = ingest_numeric_leaf(
                             "energy_wh", raw, retain=bool(message.retain)
-                        ):
+                        )
+                        if not applied:
                             continue
-                        if not message.retain:
-                            from app import energy_snapshots as esnap
-
-                            if esnap.consume_persist_request():
-                                await save_state_now()
+                        if snapshot:
+                            await save_state_now()
                         log.debug("cached energy_wh=%s", get_last_energy_wh())
                     elif topic == SENTINEL_D1_TOPIC:
                         if raw not in ("ON", "OFF"):
@@ -1729,13 +1740,11 @@ def inject_live_for_tests(leaf: str, raw: str) -> None:
             _stamp_live_wall(topic)
         _on_leaf_live("dht")
         return
-    if not ingest_numeric_leaf(leaf, raw, retain=False):
+    applied, snapshot = ingest_numeric_leaf(leaf, raw, retain=False)
+    if not applied:
         return
-    if leaf == "energy_wh":
-        from app import energy_snapshots as esnap
-
-        if esnap.consume_persist_request():
-            save_state_now_sync()
+    if snapshot:
+        save_state_now_sync()
     topic = _leaf_topics(leaf)[0]
     _live_at[topic] = _clock()
     _stamp_live_wall(topic)
@@ -1751,7 +1760,7 @@ def inject_retain_for_tests(leaf: str, raw: str) -> None:
         if not ingest_dht_humidity(hum_s, retain=True):
             return
         return
-    ingest_numeric_leaf(leaf, raw, retain=True)
+    ingest_numeric_leaf(leaf, raw, retain=True)  # retain: no snapshot persist
 
 
 def mark_link_up_for_tests() -> None:
