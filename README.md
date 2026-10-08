@@ -4,9 +4,23 @@ QE CyberHome **FastAPI gateway** on Magneto (Raspberry Pi).
 
 Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/blob/ceabf2b/contracts/architecture.md) — Next.js / Tauri → **FastAPI only** → HA + MQTT. Clients never talk to Mosquitto, HA, or ESPs directly.
 
+## v0.73 — energy today
+
+`GET /telemetry/mystique/energy/today` (Bearer). Whole-**kWh** today (and yesterday when known) from Mystique’s existing `energy_wh` leaf — **no new MQTT topics**, read-only.
+
+- **Quantize:** round `energy_wh` to the nearest **1000 Wh** before any math (Ea+ moves in 1 kWh steps — mystique@`b015ae7` `pubFloat(..., raw*1000, 0)`; IEEE-754 float is exact only to 2²⁴ Wh).
+- **Timezone:** `MAGNETO_TZ` (default `Europe/Lisbon`) via stdlib `zoneinfo`. A day is `[local midnight, next local midnight)` (DST 23 h / 25 h). `day_start` / `as_of` are ISO-8601 with an explicit UTC offset. Bad/missing zone → `503` + error log.
+- **Baseline:** first **LIVE** (`retain=0`) reading at/after local midnight. Restored values never count. If the last persisted live was within **15 min** before midnight, use it with `partial=false`; otherwise `partial=true` and `since=HH:MM` local.
+- **Yesterday:** `(start_today − start_yesterday) / 1000` whole kWh + `yesterday_partial`, only if the stored day is exactly the previous local calendar day; else `yesterday_kwh=null`. If midnight carry-over was not within 15 min, `yesterday_partial=true`.
+- **Plausibility:** `MAGNETO_ENERGY_MAX_KW` default **5** (contracted 3.45 kVA). Cap = `MAX_KW × window + 1000 Wh` (one Ea+ step) from baseline or last **distinct** value, with a **15 min** minimum window — never sample-to-sample. Reset (value down) or implausible jump → re-baseline, `partial=true`, warning log. **No** new HEALTH event kind.
+- **Carry-over error:** at most `MAX_KW × 0.25 h` = **1.25 kWh** at the default. Quantization ±1 kWh; at ~220 W the card moves about every **4.5 h**.
+- **Persistence:** optional `energy_day` object in `state.json`, still `schema_version: 1` (v0.72 loaders ignore unknown keys; v0.72 save drops the key). Downgrade-safe.
+- **Errors (keep order):** 401 → 503 `no energy_wh yet` → **504** `energy_wh stale: …` (link / TTL / restored; no body) → 503 `no energy today yet` (no baseline / bad tz). **504 beats waiting** — same precedence as other Mystique telemetry (err/stale > waiting).
+- FastAPI served version **0.73.1**. `pyproject.toml` / `requirements.txt` untouched (zoneinfo is stdlib).
+
 ## v0.72.1 — `now_w` null until first live
 
-`GET /telemetry/mystique/power/history` returns `now_w: null` until the first **LIVE** (`retain=0`) `power_w` after process start; then `now_w` is the last live sample. Restored history still fills `samples` / `min_w` / `max_w`. Served version **0.72.1**. Clients (web/desktop v0.72.1) render null as `—`.
+`GET /telemetry/mystique/power/history` returns `now_w: null` until the first **LIVE** (`retain=0`) `power_w` after process start; then `now_w` is the last live sample. Restored history still fills `samples` / `min_w` / `max_w`. Clients (web/desktop) render null as `—`.
 
 ## v0.72 — API state persistence
 
@@ -27,11 +41,11 @@ Optional durable JSON at `MAGNETO_STATE_PATH` (systemd `StateDirectory=magneto-a
 
 **`now_w`:** v0.72.1 returns `null` until the first LIVE `power_w` after process start (see section above). Web/desktop v0.72.1 accept null and render `—`.
 
-FastAPI served version **0.72.1**. `pyproject.toml` / `requirements.txt` untouched.
+FastAPI served version **0.73.1**. `pyproject.toml` / `requirements.txt` untouched.
 
 ## v0.70 — black-box event timeline
 
-`GET /events?limit=N` (Bearer, 401 first; `limit` int 1–200, default 200). In-memory `collections.deque(maxlen=200)` of HEALTH transitions `{t, key, state, dur_s?}` logged only on state change per key. Empty → `503` `{"detail":"no events yet"}`. **200:** `{"boot_t": <epoch>, "events":[...]}` newest first. **No** 504. `boot_t` is this process start; with v0.72 persistence, restored events may predate `boot_t`. FastAPI served version was **0.70.0** (now **0.72.1**). `pyproject.toml` left alone.
+`GET /events?limit=N` (Bearer, 401 first; `limit` int 1–200, default 200). In-memory `collections.deque(maxlen=200)` of HEALTH transitions `{t, key, state, dur_s?}` logged only on state change per key. Empty → `503` `{"detail":"no events yet"}`. **200:** `{"boot_t": <epoch>, "events":[...]}` newest first. **No** 504. `boot_t` is this process start; with v0.72 persistence, restored events may predate `boot_t`. FastAPI served version was **0.70.0** (now **0.73.1**). `pyproject.toml` left alone.
 
 | key | states | notes |
 | --- | --- | --- |
@@ -43,7 +57,7 @@ FastAPI served version **0.72.1**. `pyproject.toml` / `requirements.txt` untouch
 
 ## v0.69 — Mystique power history
 
-`GET /telemetry/mystique/power/history` (Bearer, 401 first). In-memory `collections.deque(maxlen=720)` of `(t, w)` appended only on **live** MQTT `power_w` (`retain=0`), under the existing cache lock. Prunes samples older than **3600 s** on read. Empty → `503` `{"detail":"no power_w history yet"}`. **200:** `{"window_s":3600,"samples":[[t,w],...]` (oldest first), `"min_w"`, `"max_w"`, `"now_w"}`. **No** 504 link/TTL on this route. v0.72 persists the buffer across restarts. FastAPI served version **0.72.1** (`pyproject.toml` left at 0.11.0).
+`GET /telemetry/mystique/power/history` (Bearer, 401 first). In-memory `collections.deque(maxlen=720)` of `(t, w)` appended only on **live** MQTT `power_w` (`retain=0`), under the existing cache lock. Prunes samples older than **3600 s** on read. Empty → `503` `{"detail":"no power_w history yet"}`. **200:** `{"window_s":3600,"samples":[[t,w],...]` (oldest first), `"min_w"`, `"max_w"`, `"now_w"}`. **No** 504 link/TTL on this route. v0.72 persists the buffer across restarts. FastAPI served version **0.73.1** (`pyproject.toml` left at 0.11.0).
 
 
 ## Endpoints
