@@ -238,3 +238,52 @@ def test_worker_energy_snapshot_save_does_not_block_loop(monkeypatch, tmp_path):
     assert state.exists(), "snapshot save must still write state.json"
     assert lags, "ticker must have sampled"
     assert max(lags) < 0.1, f"event loop blocked {max(lags):.3f}s by state save in worker"
+
+def test_restore_skips_nonfinite_leaf_t_and_event_t(tmp_path, monkeypatch):
+    """NaN/inf leaf t or event t must not poison age or the next save."""
+    now = time.time()
+    path = tmp_path / "state.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "saved_at": now,
+                "leaves": {
+                    "power_w": {"v": "250", "t": float("nan")},
+                    "voltage_v": {"v": "230", "t": float("inf")},
+                    "current_a": {"v": "1.5", "t": now - 5},
+                },
+                "power_history": [],
+                "events": [
+                    {
+                        "t": float("nan"),
+                        "key": "power_w",
+                        "state": "stale",
+                        "dur_s": 5,
+                    },
+                    {
+                        "t": now - 3,
+                        "key": "mqtt",
+                        "state": "up",
+                        "dur_s": 1,
+                    },
+                ],
+            },
+            separators=(",", ":"),
+        ),
+        encoding="utf-8",
+    )
+    assert "NaN" in path.read_text()
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(path))
+    mc.load_state_at_boot()
+    assert mc.get_last_power_w() is None
+    assert mc.get_last_voltage_v() is None
+    assert mc.get_last_current_a() == 1.5
+    assert mc._restored_wall.get("power_w") is None
+    assert mc._restored_wall.get("voltage_v") is None
+    assert mc._restored_wall.get("current_a") == pytest.approx(now - 5, abs=1)
+    keys = [e["key"] for e in mc._events]
+    assert "power_w" not in keys
+    assert "mqtt" in keys
+    text = json.dumps(mc.build_state_payload(), allow_nan=False)  # must be JSON-safe
+    assert "NaN" not in text and "Infinity" not in text
