@@ -179,12 +179,12 @@ def accept_finite(field: str, value: float) -> bool:
     return False
 
 
-def _parse_accept_float(field: str, raw: str, *, non_numeric_label: str) -> float | None:
+def _parse_accept_float(field: str, raw: str, *, non_numeric_msg: str) -> float | None:
     """Worker+inject shared gate: float(raw) then accept_finite. None → skip (warned)."""
     try:
         value = float(raw)
     except ValueError:
-        log.warning("ignore non-numeric %s payload: %r", non_numeric_label, raw)
+        log.warning(non_numeric_msg, raw)
         return None
     if not accept_finite(field, value):
         return None
@@ -192,7 +192,11 @@ def _parse_accept_float(field: str, raw: str, *, non_numeric_label: str) -> floa
 
 
 def _energy_live_hooks(value: float) -> None:
-    """v0.73/v0.75 live energy side-effects (sync; used by worker ingest + inject)."""
+    """v0.73/v0.75 live energy side-effects (no I/O).
+
+    Caller persists: worker awaits save_state_now() after
+    esnap.consume_persist_request(); inject helpers call save_state_now_sync().
+    """
     accepted = False
     try:
         from app import energy_today as et
@@ -205,8 +209,7 @@ def _energy_live_hooks(value: float) -> None:
     try:
         from app import energy_snapshots as esnap
 
-        if esnap.on_live_energy(value):
-            save_state_now_sync()
+        esnap.on_live_energy(value)  # may set _persist_requested
     except Exception as exc:  # noqa: BLE001
         log.warning("energy snapshots hook isolated: %s", type(exc).__name__)
 
@@ -219,16 +222,17 @@ def ingest_numeric_leaf(leaf: str, raw: str, *, retain: bool) -> bool:
     """
     global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
     global _last_energy_wh
-    labels = {
-        "power_w": "power_w",
-        "voltage_v": "voltage_v",
-        "current_a": "current_a",
-        "frequency_hz": "frequency_hz",
-        "energy_wh": "energy_wh",
-    }
-    if leaf not in labels:
+    if leaf not in (
+        "power_w",
+        "voltage_v",
+        "current_a",
+        "frequency_hz",
+        "energy_wh",
+    ):
         raise ValueError(leaf)
-    value = _parse_accept_float(leaf, raw, non_numeric_label=labels[leaf])
+    value = _parse_accept_float(
+        leaf, raw, non_numeric_msg=f"ignore non-numeric {leaf} payload: %r"
+    )
     if value is None:
         return False
     if leaf == "power_w":
@@ -253,7 +257,9 @@ def ingest_dht_temperature(raw: str, *, retain: bool) -> bool:
     """Shared DHT temperature ingest (worker topic + inject)."""
     global _last_temperature_c
     value = _parse_accept_float(
-        "dht_temperature_c", raw, non_numeric_label="dht temperature"
+        "dht_temperature_c",
+        raw,
+        non_numeric_msg="ignore non-numeric dht temperature: %r",
     )
     if value is None:
         return False
@@ -266,7 +272,9 @@ def ingest_dht_humidity(raw: str, *, retain: bool) -> bool:
     """Shared DHT humidity ingest (worker topic + inject)."""
     global _last_humidity_pct
     value = _parse_accept_float(
-        "dht_humidity_pct", raw, non_numeric_label="dht humidity"
+        "dht_humidity_pct",
+        raw,
+        non_numeric_msg="ignore non-numeric dht humidity: %r",
     )
     if value is None:
         return False
@@ -859,14 +867,6 @@ def _stamp_live_wall(topic: str) -> None:
     _live_wall_at[topic] = time.time()
 
 
-async def _set_power(value: float, *, live: bool = False) -> None:
-    """Cache last power_w; when live=True append (time.time(), w) to the ring buffer."""
-    global _last_power_w
-    async with _lock:
-        _last_power_w = value
-        if live:
-            _power_history.append((time.time(), value))
-
 
 async def get_power_history_snapshot() -> list[tuple[float, float]]:
     """Prune and return history under _lock (oldest first)."""
@@ -883,17 +883,6 @@ async def _set_status(value: str) -> None:
     async with _lock:
         _last_status = value
 
-
-async def _set_temperature(value: float) -> None:
-    global _last_temperature_c
-    async with _lock:
-        _last_temperature_c = value
-
-
-async def _set_humidity(value: float) -> None:
-    global _last_humidity_pct
-    async with _lock:
-        _last_humidity_pct = value
 
 
 async def _set_sentinel_door(value: str) -> None:
@@ -925,29 +914,6 @@ async def _set_apocalypse_status(value: str) -> None:
     async with _lock:
         _last_apocalypse_status = value
 
-
-async def _set_voltage(value: float) -> None:
-    global _last_voltage_v
-    async with _lock:
-        _last_voltage_v = value
-
-
-async def _set_current(value: float) -> None:
-    global _last_current_a
-    async with _lock:
-        _last_current_a = value
-
-
-async def _set_frequency(value: float) -> None:
-    global _last_frequency_hz
-    async with _lock:
-        _last_frequency_hz = value
-
-
-async def _set_energy(value: float) -> None:
-    global _last_energy_wh
-    async with _lock:
-        _last_energy_wh = value
 
 
 async def _set_sentinel_d1(value: str) -> None:
@@ -1183,6 +1149,11 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             "energy_wh", raw, retain=bool(message.retain)
                         ):
                             continue
+                        if not message.retain:
+                            from app import energy_snapshots as esnap
+
+                            if esnap.consume_persist_request():
+                                await save_state_now()
                         log.debug("cached energy_wh=%s", get_last_energy_wh())
                     elif topic == SENTINEL_D1_TOPIC:
                         if raw not in ("ON", "OFF"):
@@ -1430,7 +1401,7 @@ def apply_state_payload(data: dict) -> None:
                 log.warning("state: skip bad leaf %r", leaf)
                 continue
             t = body.get("t")
-            if not isinstance(t, (int, float)):
+            if not isinstance(t, (int, float)) or not math.isfinite(t):
                 log.warning("state: skip leaf %s (bad t)", leaf)
                 continue
             try:
@@ -1513,11 +1484,13 @@ def apply_state_payload(data: dict) -> None:
             t = item.get("t")
             if not isinstance(key, str) or not isinstance(state, str):
                 continue
-            if not isinstance(t, (int, float)):
+            if not isinstance(t, (int, float)) or not math.isfinite(t):
                 continue
             ev: dict[str, object] = {"t": float(t), "key": key, "state": state}
             dur = item.get("dur_s")
-            if isinstance(dur, (int, float)):
+            # Drop non-finite dur (same as omitting a non-(int,float) dur); do not
+            # skip the whole event — required fields already validated above.
+            if isinstance(dur, (int, float)) and math.isfinite(dur):
                 ev["dur_s"] = int(dur)
             _events.append(ev)
             if key in device_keys:
@@ -1758,6 +1731,11 @@ def inject_live_for_tests(leaf: str, raw: str) -> None:
         return
     if not ingest_numeric_leaf(leaf, raw, retain=False):
         return
+    if leaf == "energy_wh":
+        from app import energy_snapshots as esnap
+
+        if esnap.consume_persist_request():
+            save_state_now_sync()
     topic = _leaf_topics(leaf)[0]
     _live_at[topic] = _clock()
     _stamp_live_wall(topic)
