@@ -316,6 +316,42 @@ def test_write_failure_readonly_dir(tmp_path, monkeypatch, caplog):
         os.chmod(ro, 0o755)
 
 
+def test_first_save_failure_warns_under_young_monotonic(tmp_path, monkeypatch, caplog):
+    """Product fix: None sentinel — first failure logs even when monotonic < 60.
+
+    Does NOT call reset_fingerprint; starts from module default (None after fix,
+    was 0.0 which swallowed the warn when monotonic()==5.0).
+    """
+    import app.state_persist as sp
+
+    # Fresh module-level state as after import (no reset helper).
+    sp._last_write_warn_mono = None
+    sp._last_saved_fingerprint = None
+    monkeypatch.setattr(sp.time, "monotonic", lambda: 5.0)
+
+    target = tmp_path / "state.json"
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(target))
+    mc.reset_for_tests()
+    mc.inject_live_for_tests("power_w", "1")
+
+    def _boom(path, text):
+        raise PermissionError("read-only test inject")
+
+    monkeypatch.setattr(sp, "_atomic_write_sync", _boom)
+    with caplog.at_level(logging.WARNING, logger="magneto_api.state"):
+        saved = mc.save_state_now_sync()
+    assert saved is False
+    assert any(
+        "save failed" in r.message for r in caplog.records
+    ), [r.message for r in caplog.records]
+    # Second failure within 60s (same mono 5.0) is rate-limited
+    caplog.clear()
+    sp._last_saved_fingerprint = None
+    with caplog.at_level(logging.WARNING, logger="magneto_api.state"):
+        assert mc.save_state_now_sync() is False
+    assert not any("save failed" in r.message for r in caplog.records)
+
+
 def test_negative_age_clamped(state_dir, client):
     now = time.time()
     state_dir.write_text(
