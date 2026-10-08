@@ -1566,7 +1566,7 @@ def load_state_at_boot() -> None:
     data = load_raw(path)
     if data is None:
         raw = peek_json(path)
-        if raw is not None:
+        if raw is not None and raw.get("schema_version") == 1:
             snaps = raw.get("energy_snapshots")
             if snaps is not None:
                 from app import energy_snapshots as esnap

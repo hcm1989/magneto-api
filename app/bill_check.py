@@ -102,8 +102,6 @@ def _as_decimal(v: object) -> Decimal | None:
             if not math.isfinite(v):
                 return None
             d = Decimal(str(v))
-        elif isinstance(v, str):
-            d = Decimal(v)
         elif isinstance(v, Decimal):
             d = v
         else:
@@ -364,8 +362,8 @@ def build_response() -> dict[str, Any]:
     rows = [evaluate_bill(b, today) for b in bills]
     return {
         "prices": {
-            "energy_eur_per_kwh": _emit_eur(EDP_ENERGY_EUR_PER_KWH),
-            "power_eur_per_day": _emit_eur(EDP_POWER_EUR_PER_DAY),
+            "energy_eur_per_kwh": float(EDP_ENERGY_EUR_PER_KWH),
+            "power_eur_per_day": float(EDP_POWER_EUR_PER_DAY),
         },
         "bills": rows,
     }
