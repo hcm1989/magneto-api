@@ -170,8 +170,12 @@ class EnergyDayState:
 _state: EnergyDayState | None = None
 # Confirm-before-accept (v0.75): one pending candidate; last_live unchanged until OK.
 _pending_wh: int | None = None
-_pending_t: float | None = None
+_pending_first_t: float | None = None
+_pending_last_t: float | None = None
+_pending_count: int = 0
 _reject_warned_mono: float | None = None
+CONFIRM_MIN_COUNT = 3
+CONFIRM_MIN_SPAN_S = 600.0  # 10 minutes
 
 
 def get_state() -> EnergyDayState | None:
@@ -180,12 +184,15 @@ def get_state() -> EnergyDayState | None:
 
 def reset_for_tests() -> None:
     global _state, _tz_warned_mono, _hook_warned_mono
-    global _pending_wh, _pending_t, _reject_warned_mono
+    global _pending_wh, _pending_first_t, _pending_last_t, _pending_count
+    global _reject_warned_mono
     _state = None
     _tz_warned_mono = None
     _hook_warned_mono = None
     _pending_wh = None
-    _pending_t = None
+    _pending_first_t = None
+    _pending_last_t = None
+    _pending_count = 0
     _reject_warned_mono = None
 
 
@@ -227,11 +234,12 @@ def on_live_energy(raw_wh: float, when: float | None = None) -> bool:
 
     Returns True only when the reading is *accepted* (snapshots may consume it).
 
-    Confirm-before-accept (v0.75): a decrease or implausible jump vs the accepted
-    baseline is held as a single pending candidate (baseline unchanged). The next
-    reading that is plausible vs the baseline is accepted (candidate dropped). A
-    reading that is plausible vs the candidate confirms a real reset/new level and
-    re-baselines. Rejection warnings are rate-limited (60 s monotonic).
+    v0.75: the v0.73 cumulative MAGNETO_ENERGY_MAX_KW gate (vs day start /
+    last_distinct) is unchanged. Confirm-before-accept sits on top: a reading
+    the old gate accepts is accepted; a decrease or gate reject is held as a
+    pending candidate. Confirmation needs ≥3 consistent readings spanning
+    ≥10 minutes. A reading the old gate would accept cancels the candidate.
+    Rejection warnings are rate-limited (60 s monotonic).
     """
     try:
         return _on_live_energy_inner(raw_wh, when)
@@ -263,20 +271,79 @@ def _warn_reject(msg: str, *args: object) -> None:
     log.warning(msg, *args)
 
 
-def _ok_vs_baseline(prev_wh: int, prev_t: float, q: int, t: float, max_kw: float) -> bool:
-    """True if q is not a decrease and passes the MAGNETO_ENERGY_MAX_KW cap."""
-    if q < prev_wh:
-        return False
-    return _plausible(q - prev_wh, t - prev_t, max_kw)
+def _clear_pending() -> None:
+    global _pending_wh, _pending_first_t, _pending_last_t, _pending_count
+    _pending_wh = None
+    _pending_first_t = None
+    _pending_last_t = None
+    _pending_count = 0
 
 
-def _confirms_candidate(cand_wh: int, cand_t: float, q: int, t: float, max_kw: float) -> bool:
-    """True if q confirms the pending candidate (same level or plausible from it)."""
-    if q == cand_wh:
-        return True
+def _consistent_with_candidate(
+    cand_wh: int, cand_first_t: float, q: int, t: float, max_kw: float
+) -> bool:
+    """Non-decreasing vs candidate and within the cumulative cap from first pending."""
     if q < cand_wh:
         return False
-    return _plausible(q - cand_wh, t - cand_t, max_kw)
+    return _plausible(q - cand_wh, t - cand_first_t, max_kw)
+
+
+def _old_gate_same_day(st: EnergyDayState, q: int, t: float, max_kw: float) -> bool:
+    """True if 513ae76 would accept as a normal same-day update (not re-baseline)."""
+    if q < st.start_wh:
+        return False
+    if st.last_distinct_wh is not None and q < st.last_distinct_wh:
+        return False
+    if not _plausible(q - st.start_wh, t - st.start_t, max_kw):
+        return False
+    if (
+        st.last_distinct_wh is not None
+        and st.last_distinct_t is not None
+        and q != st.last_distinct_wh
+        and not _plausible(q - st.last_distinct_wh, t - st.last_distinct_t, max_kw)
+    ):
+        return False
+    return True
+
+
+def _hold_pending(q: int, t: float, day_iso: str, baseline_wh: int | None) -> bool:
+    """Update pending candidate; confirm if ≥3 consistent over ≥10 min. Else False."""
+    global _pending_wh, _pending_first_t, _pending_last_t, _pending_count
+    max_kw = energy_max_kw()
+    if (
+        _pending_wh is not None
+        and _pending_first_t is not None
+        and _consistent_with_candidate(_pending_wh, _pending_first_t, q, t, max_kw)
+    ):
+        _pending_count += 1
+        _pending_last_t = t
+        if q > _pending_wh:
+            _pending_wh = q  # climb after reset level
+        if (
+            _pending_count >= CONFIRM_MIN_COUNT
+            and (t - _pending_first_t) >= CONFIRM_MIN_SPAN_S
+        ):
+            return True  # caller confirms/rebaselines
+        _warn_reject(
+            "energy today: hold pending (count=%s) day=%s baseline_wh=%s reading_wh=%s",
+            _pending_count,
+            day_iso,
+            baseline_wh,
+            q,
+        )
+        return False
+    # Replace / start candidate
+    _pending_wh = q
+    _pending_first_t = t
+    _pending_last_t = t
+    _pending_count = 1
+    _warn_reject(
+        "energy today: hold pending (count=1) day=%s baseline_wh=%s reading_wh=%s",
+        day_iso,
+        baseline_wh,
+        q,
+    )
+    return False
 
 
 def _apply_accepted(
@@ -290,11 +357,9 @@ def _apply_accepted(
     rebaseline: bool,
 ) -> bool:
     """Apply an accepted reading to day state. Always returns True."""
-    global _state, _pending_wh, _pending_t
-    _pending_wh = None
-    _pending_t = None
+    global _state
+    _clear_pending()
     day_start_epoch = day_start.timestamp()
-    max_kw = energy_max_kw()
     st = _state
 
     if st is None or st.day != day_iso or st.tz != tz_name:
@@ -325,7 +390,6 @@ def _apply_accepted(
                 yesterday_partial = False
 
         if rebaseline:
-            # Confirmed reset/new level on day open: baseline is q, not carry
             start_wh = q
             start_t = t
             partial = True
@@ -348,12 +412,9 @@ def _apply_accepted(
         return True
 
     assert st is not None
-    if rebaseline or q < st.start_wh or (
-        st.last_distinct_wh is not None and q < st.last_distinct_wh
-    ):
+    if rebaseline:
         log.warning(
-            "energy today: re-baseline (%s) day=%s start_wh=%s reading_wh=%s",
-            "confirmed" if rebaseline else "reset",
+            "energy today: re-baseline (confirmed) day=%s start_wh=%s reading_wh=%s",
             st.day,
             st.start_wh,
             q,
@@ -368,7 +429,6 @@ def _apply_accepted(
         st.last_live_t = t
         return True
 
-    # Normal same-day accept (already gated plausible)
     if st.last_distinct_wh is None or q != st.last_distinct_wh:
         st.last_distinct_wh = q
         st.last_distinct_t = t
@@ -379,7 +439,7 @@ def _apply_accepted(
 
 def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
     """Return True if the reading is accepted for snapshots / last_live chain."""
-    global _state, _pending_wh, _pending_t
+    global _state
     if not _finite_wh(raw_wh):
         log.warning("energy today: ignore non-finite energy_wh %r", raw_wh)
         return False
@@ -391,43 +451,43 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
         return False
     tz_name = magneto_tz_name()
     day_start, _nxt, day_iso = local_day_bounds(tz, t)
-
     st = _state
-    baseline_wh = st.last_live_wh if st is not None else None
-    baseline_t = st.last_live_t if st is not None else None
 
-    # First accepted reading ever: accept immediately
-    if baseline_wh is None or baseline_t is None:
+    # --- Day open / first reading ---
+    if st is None or st.day != day_iso or st.tz != tz_name:
+        # Gate vs prior last_live (confirm-before-accept on top of day-open)
+        if (
+            st is not None
+            and st.last_live_wh is not None
+            and st.last_live_t is not None
+        ):
+            prior_ok = q >= st.last_live_wh and _plausible(
+                q - st.last_live_wh, t - st.last_live_t, max_kw
+            )
+            if not prior_ok:
+                confirmed = _hold_pending(q, t, day_iso, st.last_live_wh)
+                if confirmed:
+                    return _apply_accepted(
+                        q, t, tz, tz_name, day_start, day_iso, rebaseline=True
+                    )
+                return False
         return _apply_accepted(
             q, t, tz, tz_name, day_start, day_iso, rebaseline=False
         )
 
-    # Plausible vs accepted baseline → accept (drop any candidate)
-    if _ok_vs_baseline(baseline_wh, baseline_t, q, t, max_kw):
+    # --- Same day: v0.73 cumulative gate first ---
+    assert st is not None
+    if _old_gate_same_day(st, q, t, max_kw):
         return _apply_accepted(
             q, t, tz, tz_name, day_start, day_iso, rebaseline=False
         )
 
-    # Confirm pending candidate (real reset / new level)
-    if (
-        _pending_wh is not None
-        and _pending_t is not None
-        and _confirms_candidate(_pending_wh, _pending_t, q, t, max_kw)
-    ):
+    # Gate reject or decrease → candidate
+    confirmed = _hold_pending(q, t, day_iso, st.last_live_wh)
+    if confirmed:
         return _apply_accepted(
             q, t, tz, tz_name, day_start, day_iso, rebaseline=True
         )
-
-    # Hold / replace candidate; do not touch last_live or baseline
-    _pending_wh = q
-    _pending_t = t
-    _warn_reject(
-        "energy today: hold pending (decrease or implausible) day=%s "
-        "baseline_wh=%s reading_wh=%s",
-        day_iso,
-        baseline_wh,
-        q,
-    )
     return False
 
 
@@ -450,6 +510,9 @@ def snapshot_today(current_raw_wh: float | None) -> dict[str, Any] | None:
     if current_raw_wh is None:
         return None
     q = quantize_wh(float(current_raw_wh))
+    # While a glitch candidate is pending, keep serving from last accepted.
+    if _pending_wh is not None and st.last_live_wh is not None:
+        q = int(st.last_live_wh)
     today_kwh = max(0, (q - st.start_wh) // QUANTUM_WH)
     yesterday_kwh: int | None = None
     yesterday_partial: bool | None = None

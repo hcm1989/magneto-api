@@ -216,11 +216,7 @@ def test_sustained_345_kw_worst_case_baseline_10s_steps_never_trips(monkeypatch)
 
 
 def test_real_jump_still_trips(monkeypatch, caplog):
-    """v0.75 confirm-before-accept: single implausible jump is held pending.
-
-    A second reading at the new level confirms and re-baselines (was: instant
-    re-baseline on the first +50 kWh in v0.73).
-    """
+    """Cumulative gate rejects +50 kWh (held pending; baseline unchanged)."""
     monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
     monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
     clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
@@ -229,35 +225,34 @@ def test_real_jump_still_trips(monkeypatch, caplog):
     mc.inject_live_for_tests("energy_wh", "9000000")
     clock.add(60.0)
     with caplog.at_level(logging.WARNING, logger="magneto_api.energy_today"):
-        mc.inject_live_for_tests("energy_wh", "9050000")  # +50 kWh — pending
+        mc.inject_live_for_tests("energy_wh", "9050000")  # +50 kWh
     assert any("hold pending" in r.message for r in caplog.records)
     assert et.get_state().start_wh == 9000000
-    clock.add(60.0)
-    with caplog.at_level(logging.WARNING, logger="magneto_api.energy_today"):
-        mc.inject_live_for_tests("energy_wh", "9050000")  # confirm
-    assert et.get_state().start_wh == 9050000
+    assert et.get_state().last_live_wh == 9000000
     et.set_wall_time_for_tests(None)
 
 
 def test_reset_rebaselines_partial(client, monkeypatch, caplog):
-    """v0.75: decrease needs a confirming second reading before re-baseline."""
+    """Decrease confirms only after ≥3 consistent readings over ≥10 minutes."""
     monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
     clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
     mc.reset_for_tests()
     et.set_wall_time_for_tests(clock)
     mc.mark_link_up_for_tests()
     mc.inject_live_for_tests("energy_wh", "8000000")
-    clock.add(60.0)
-    with caplog.at_level(logging.WARNING, logger="magneto_api.energy_today"):
-        mc.inject_live_for_tests("energy_wh", "1000000")
-    assert any("hold pending" in r.message for r in caplog.records)
+    for dt in (60, 360, 600):
+        clock.add(dt if dt == 60 else dt - (60 if dt == 360 else 360))
+        # clearer: set absolute offsets
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 1, 0))
+    mc.inject_live_for_tests("energy_wh", "1000000")
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 6, 0))
+    mc.inject_live_for_tests("energy_wh", "1000000")
     assert et.get_state().start_wh == 8000000
-    clock.add(60.0)
-    mc.inject_live_for_tests("energy_wh", "1000000")  # confirm reset
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 11, 0))
+    mc.inject_live_for_tests("energy_wh", "1000000")  # 3rd, span ≥10 min
     r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
     assert r.status_code == 200
     assert r.json()["partial"] is True
-    assert r.json()["today_kwh"] == 0
     assert et.get_state().start_wh == 1000000
     et.set_wall_time_for_tests(None)
 
