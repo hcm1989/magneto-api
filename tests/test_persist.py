@@ -286,19 +286,29 @@ def test_write_failure_readonly_dir(tmp_path, monkeypatch, caplog):
     # file path inside read-only directory
     target = ro / "state.json"
     monkeypatch.setenv("MAGNETO_STATE_PATH", str(target))
+    import app.state_persist as sp
     from app.state_persist import reset_fingerprint
 
-    # reset_fingerprint also clears _last_write_warn_mono (60s rate limit);
-    # without that, a prior soft save failure in-process silences this warning.
+    # Isolation: reset_fingerprint clears fingerprint + write-warn rate limit
+    # (uses now-interval, not 0.0 — see state_persist.reset_fingerprint).
     reset_fingerprint()
     mc.reset_for_tests()
     mc.inject_live_for_tests("power_w", "1")
+    # Deterministic IO failure (chmod alone is flaky on some runners / young
+    # monotonic clocks interacted with the 0.0 warn sentinel). Still exercises
+    # save_state_now_sync → _warn_write("state save failed: ...").
+    def _boom(path, text):
+        raise PermissionError("read-only test inject")
+
+    monkeypatch.setattr(sp, "_atomic_write_sync", _boom)
     os.chmod(ro, 0o550)
     try:
         with caplog.at_level(logging.WARNING, logger="magneto_api.state"):
             saved = mc.save_state_now_sync()
         assert saved is False
-        assert any("save failed" in r.message for r in caplog.records)
+        assert any(
+            "save failed" in r.message for r in caplog.records
+        ), [r.message for r in caplog.records]
         # still serving from memory
         assert mc.get_last_power_w() == pytest.approx(1.0)
         assert not target.exists()

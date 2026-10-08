@@ -128,10 +128,15 @@ async def save_payload(path: Path, payload: dict[str, Any]) -> bool:
 
 
 def reset_fingerprint() -> None:
-    """pytest helper: clear skip-fingerprint and write-warn rate limit."""
+    """pytest helper: clear skip-fingerprint and write-warn rate limit.
+
+    Note: _last_write_warn_mono must not be set to 0.0 — on hosts where
+    time.monotonic() < WRITE_WARN_INTERVAL_S (fresh VMs), that sentinel
+    still rate-limits the next warning. Use now - interval instead.
+    """
     global _last_saved_fingerprint, _last_write_warn_mono
     _last_saved_fingerprint = None
-    _last_write_warn_mono = 0.0
+    _last_write_warn_mono = time.monotonic() - _WRITE_WARN_INTERVAL_S
 
 
 def note_loaded_fingerprint(payload: dict[str, Any]) -> None:
