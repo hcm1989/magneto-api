@@ -12,10 +12,11 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 - **Timezone:** `MAGNETO_TZ` (default `Europe/Lisbon`) via stdlib `zoneinfo`. A day is `[local midnight, next local midnight)` (DST 23 h / 25 h). `day_start` / `as_of` are ISO-8601 with an explicit UTC offset. Bad/missing zone → `503` + error log.
 - **Baseline:** first **LIVE** (`retain=0`) reading at/after local midnight. Restored values never count. If the last persisted live was within **15 min** before midnight, use it with `partial=false`; otherwise `partial=true` and `since=HH:MM` local.
 - **Yesterday:** `(start_today − start_yesterday) / 1000` whole kWh + `yesterday_partial`; `null` if unknown.
-- **Plausibility:** `MAGNETO_ENERGY_MAX_KW` default **5** (contracted 3.45 kVA). Cap from baseline `(start_t, start_wh)` or last **distinct** value, with a **15 min** minimum window — never sample-to-sample (a 1 kWh step 10 s later must not look like 360 kW). Reset (value down) or implausible jump → re-baseline, `partial=true`, warning log. **No** new HEALTH event kind.
+- **Plausibility:** `MAGNETO_ENERGY_MAX_KW` default **5** (contracted 3.45 kVA). Cap = `MAX_KW × window + 1000 Wh` (one Ea+ step) from baseline or last **distinct** value, with a **15 min** minimum window — never sample-to-sample. Reset (value down) or implausible jump → re-baseline, `partial=true`, warning log. **No** new HEALTH event kind.
+- **Yesterday:** only if the stored day is exactly the previous local calendar day; else `yesterday_kwh=null`. If midnight carry-over was not within 15 min, `yesterday_partial=true`.
 - **Carry-over error:** at most `MAX_KW × 0.25 h` = **1.25 kWh** at the default. Quantization ±1 kWh; at ~220 W the card moves about every **4.5 h**.
 - **Persistence:** optional `energy_day` object in `state.json`, still `schema_version: 1` (v0.72 loaders ignore unknown keys; v0.72 save drops the key). Downgrade-safe.
-- **Errors:** 401 → 503 `no energy_wh yet` / `no energy today yet` → 504 with the same `energy_wh stale: …` prefixes as `/telemetry/mystique/energy` (no 504 body).
+- **Errors (keep order):** 401 → 503 `no energy_wh yet` → **504** `energy_wh stale: …` (link / TTL / restored; no body) → 503 `no energy today yet` (no baseline / bad tz). **504 beats waiting** — same precedence as other Mystique telemetry (err/stale > waiting).
 - FastAPI served version **0.73.0**. `pyproject.toml` / `requirements.txt` untouched (zoneinfo is stdlib).
 
 ## v0.72 — API state persistence

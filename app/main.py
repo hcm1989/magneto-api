@@ -300,9 +300,12 @@ async def mystique_energy(_: None = Depends(require_bearer_token)) -> dict[str, 
 async def mystique_energy_today(
     _: None = Depends(require_bearer_token),
 ) -> dict[str, object]:
-    """v0.73: whole-kWh today (+ yesterday) from LIVE energy_wh baselines."""
-    from zoneinfo import ZoneInfoNotFoundError
+    """v0.73: whole-kWh today (+ yesterday) from LIVE energy_wh baselines.
 
+    Error order (same family as /energy): 401 → 503 no energy_wh yet →
+    504 link / TTL / restored (energy_wh stale:…) → 503 no energy today yet.
+    Stale/restored beats waiting (no-baseline).
+    """
     from app import energy_today as et
 
     value = get_last_energy_wh()
@@ -313,18 +316,7 @@ async def mystique_energy_today(
         )
     _require_link("energy_wh")
     _require_fresh("energy_wh", ENERGY_TOPIC)
-    try:
-        body = et.snapshot_today(value)
-    except ZoneInfoNotFoundError:
-        import logging
-
-        logging.getLogger("magneto_api.energy_today").error(
-            "energy today: timezone %r unavailable", et.magneto_tz_name()
-        )
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail="no energy today yet",
-        ) from None
+    body = et.snapshot_today(value)
     if body is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
