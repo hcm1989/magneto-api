@@ -142,3 +142,99 @@ def test_reject_rate_limit_and_counter(caplog):
     msgs = [r.message for r in caplog.records if "non-finite" in r.message and "power_w" in r.message]
     assert len(msgs) == 1, msgs
     assert mc.nonfinite_reject_count("power_w") == 5
+
+# --- Benje follow-up:class _Msg:
+    def __init__(self, topic: str, payload: str, retain: bool = False):
+        self.topic = topic
+        self.payload = payload.encode()
+        self.retain = retain
+
+
+def _make_client(msgs, stop):
+    class FakeClient:
+        def __init__(self, **kw):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def subscribe(self, *a, **k):
+            pass
+
+        @property
+        def messages(self):
+            async def gen():
+                import asyncio
+
+                for m in msgs:
+                    yield m
+                    await asyncio.sleep(0)
+                stop.set()
+                yield _Msg("unrelated/topic", "x")
+
+            return gen()
+
+    return FakeClient
+
+
+def _run_worker(monkeypatch, msgs, *, ticker: bool = False):
+    import asyncio
+
+    stop = asyncio.Event()
+    monkeypatch.setattr(mc.aiomqtt, "Client", _make_client(msgs, stop))
+    lags: list[float] = []
+
+    async def tick():
+        while not stop.is_set():
+            t0 = time.perf_counter()
+            await asyncio.sleep(0.005)
+            lags.append(time.perf_counter() - t0)
+
+    async def main():
+        tasks = [asyncio.create_task(mc.mqtt_worker(stop))]
+        if ticker:
+            tasks.append(asyncio.create_task(tick()))
+        await asyncio.wait_for(asyncio.gather(*tasks), 10)
+
+    asyncio.run(main())
+    return lags
+
+
+def test_worker_energy_snapshot_save_does_not_block_loop(monkeypatch, tmp_path):
+    """Live energy_wh snapshot must await save_state_now (to_thread), not sync-fsync."""
+    import app.energy_today as et
+    import app.energy_snapshots as es
+
+    state = tmp_path / "state.json"
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(state))
+    mc.reset_for_tests()
+    sp.reset_fingerprint()
+    monkeypatch.setattr(et, "on_live_energy", lambda v, *a, **k: True)
+
+    def _snap(v, *a, **k):
+        # Mimic real on_live_energy: return True and request persist.
+        es._persist_requested = True
+        return True
+
+    monkeypatch.setattr(es, "on_live_energy", _snap)
+    real = sp._atomic_write_sync
+
+    def slow(path, text):
+        time.sleep(0.3)
+        real(path, text)
+
+    monkeypatch.setattr(sp, "_atomic_write_sync", slow)
+    P = "qe/asteroid-m/mystique/"
+    lags = _run_worker(
+        monkeypatch,
+        [_Msg(P + "power_w", "1")] * 3
+        + [_Msg(P + "energy_wh", "150000")]
+        + [_Msg(P + "power_w", "2")] * 30,
+        ticker=True,
+    )
+    assert state.exists(), "snapshot save must still write state.json"
+    assert lags, "ticker must have sampled"
+    assert max(lags) < 0.1, f"event loop blocked {max(lags):.3f}s by state save in worker"
