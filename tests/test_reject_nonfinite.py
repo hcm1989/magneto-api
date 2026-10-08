@@ -406,3 +406,22 @@ def test_uvicorn_survives_nonfinite_event_dur(tmp_path, monkeypatch):
             pr.wait(5)
         except subprocess.TimeoutExpired:
             pr.kill()
+
+def test_non_numeric_warning_texts_match_base(caplog):
+    """Log greps rely on base 3fde9e2 wording (DHT has no 'payload' word)."""
+    with caplog.at_level(logging.WARNING, logger="magneto_api.mqtt"):
+        mc.inject_live_for_tests("power_w", "abc")
+        mc.inject_live_for_tests("voltage_v", "x")
+        mc.inject_live_for_tests("current_a", "x")
+        mc.inject_live_for_tests("frequency_hz", "x")
+        mc.inject_live_for_tests("energy_wh", "x")
+        mc.inject_live_for_tests("dht", "nope\n45")
+        mc.inject_live_for_tests("dht", "22.5\nnope")
+    msgs = [r.getMessage() for r in caplog.records]
+    assert any(m == "ignore non-numeric power_w payload: 'abc'" for m in msgs), msgs
+    assert any(m == "ignore non-numeric voltage_v payload: 'x'" for m in msgs), msgs
+    assert any(m == "ignore non-numeric current_a payload: 'x'" for m in msgs), msgs
+    assert any(m == "ignore non-numeric frequency_hz payload: 'x'" for m in msgs), msgs
+    assert any(m == "ignore non-numeric energy_wh payload: 'x'" for m in msgs), msgs
+    assert any(m == "ignore non-numeric dht temperature: 'nope'" for m in msgs), msgs
+    assert any(m == "ignore non-numeric dht humidity: 'nope'" for m in msgs), msgs
