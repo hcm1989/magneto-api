@@ -284,12 +284,16 @@ def _clear_pending() -> None:
 
 
 def _consistent_with_candidate(
-    cand_wh: int, cand_first_t: float, q: int, t: float, max_kw: float
+    base_wh: int, first_t: float, q: int, t: float, max_kw: float
 ) -> bool:
-    """Non-decreasing vs candidate and within the cumulative cap from first pending."""
-    if q < cand_wh:
+    """Cumulative rise from the *first* candidate value over (t − first_t).
+
+    Same cap formula as the 513ae76 gate (max_kw × window + QUANTUM_WH).
+    Readings below the candidate base are inconsistent.
+    """
+    if q < base_wh:
         return False
-    return _plausible(q - cand_wh, t - cand_first_t, max_kw)
+    return _plausible(q - base_wh, t - first_t, max_kw)
 
 
 def _old_gate_same_day(st: EnergyDayState, q: int, t: float, max_kw: float) -> bool:
@@ -314,15 +318,25 @@ def _hold_pending(q: int, t: float, day_iso: str, baseline_wh: int | None) -> bo
     """Update pending candidate; confirm if ≥3 consistent over ≥10 min. Else False.
 
     `_pending_base_wh` is the first candidate value (re-baseline target on confirm).
-    `_pending_wh` is the latest (consistency/cap check); may climb without moving base.
+    `_pending_wh` is the latest observed; may climb without moving base.
+    Cap consistency is cumulative from base over (t − first_t).
+    A gap ≥ CARRY_OVER_S since the last pending reading expires the candidate.
     """
     global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
     global _pending_count
     max_kw = energy_max_kw()
+    # Expire stale candidate (MQTT silence ≥ 15 min)
     if (
-        _pending_wh is not None
+        _pending_last_t is not None
+        and (t - _pending_last_t) >= CARRY_OVER_S
+    ):
+        _clear_pending()
+    if (
+        _pending_base_wh is not None
         and _pending_first_t is not None
-        and _consistent_with_candidate(_pending_wh, _pending_first_t, q, t, max_kw)
+        and _consistent_with_candidate(
+            _pending_base_wh, _pending_first_t, q, t, max_kw
+        )
     ):
         _pending_count += 1
         _pending_last_t = t
@@ -408,6 +422,9 @@ def _apply_accepted(
         if rebaseline:
             start_wh = int(confirm_base) if confirm_base is not None else q
             start_t = float(confirm_first_t) if confirm_first_t is not None else t
+            # Clamp since/start_t to this local day (reset confirmed across midnight)
+            if start_t < day_start_epoch:
+                start_t = day_start_epoch
             partial = True
             since = _hhmm_local(tz, start_t)
 
@@ -431,6 +448,8 @@ def _apply_accepted(
     if rebaseline:
         base = int(confirm_base) if confirm_base is not None else q
         first_t = float(confirm_first_t) if confirm_first_t is not None else t
+        if first_t < day_start_epoch:
+            first_t = day_start_epoch
         log.warning(
             "energy today: re-baseline (confirmed) day=%s start_wh=%s reading_wh=%s",
             st.day,

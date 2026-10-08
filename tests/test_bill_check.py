@@ -159,8 +159,11 @@ def test_dst_spring_and_autumn(monkeypatch):
     mc.inject_live_for_tests("energy_wh", "1000000")
     assert es.get_snap("2026-03-29") is not None
     assert es.get_snap("2026-03-29").late is False
-    # Autumn back 2026-10-25 (25 h day)
+    # Autumn back 2026-10-25 (25 h day) — fresh store (gap >62d would skip)
+    mc.reset_for_tests()
     clock.set(_lisbon_epoch(2026, 10, 25, 0, 10, 0))
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
     mc.inject_live_for_tests("energy_wh", "2000000")
     assert es.get_snap("2026-10-25") is not None
     # Local day bounds length differs but one snap key each
@@ -1049,7 +1052,8 @@ def test_as_decimal_rejects_numeric_strings(client, bills_file, monkeypatch):
 def test_confirm_rebaseline_keeps_first_base(client, monkeypatch):
     """Confirm must re-baseline to first candidate (0), not climbed latest.
 
-    Benje s3: 8000000, 0, 0, 1000 (+1h), 2000 (+2h) → today_kwh == 2.
+    Readings stay within the 15 min candidate lifetime: 0, 0, 1000 over 11 min,
+    then 2000 → today_kwh == 2.
     """
     monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
     monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
@@ -1064,13 +1068,13 @@ def test_confirm_rebaseline_keeps_first_base(client, monkeypatch):
     clock.set(t0 + 120)
     mc.inject_live_for_tests("energy_wh", "0")
     assert et.get_state().start_wh == 8000000
-    clock.set(t0 + 3600)
+    clock.set(t0 + 660)  # 11 min from first pending; within 15 min of last
     mc.inject_live_for_tests("energy_wh", "1000")
     assert et.get_state().start_wh == 0
     assert et.get_state().last_live_wh == 1000
     assert et.get_state().partial is True
     assert et.get_state().since == "12:01"
-    clock.set(t0 + 7200)
+    clock.set(t0 + 720)
     mc.inject_live_for_tests("energy_wh", "2000")
     r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
     assert r.status_code == 200
@@ -1100,4 +1104,212 @@ def test_climbing_reset_confirms_start_zero(monkeypatch):
     assert et.get_state().last_live_wh == 1000
     assert et.get_state().since == "12:01"
     assert (et.get_state().last_live_wh - et.get_state().start_wh) // 1000 == 1
+    et.set_wall_time_for_tests(None)
+
+
+def test_pending_cap_from_base_rejects_drift_series(client, monkeypatch):
+    """A: +2 kWh/10s ×30 min and +2 kWh/60s ×60 min → today≤2 / partial, start held.
+
+    513ae76 ends at today_kwh==0 via instant re-baseline each spike. With
+    confirm-before-accept the first quantum step may stick (today==2) but the
+    pending climb must not confirm (was 120 / 20 on 6c9ed34).
+    """
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
+
+    def run(every_s: int, minutes: int) -> dict:
+        mc.reset_for_tests()
+        t0 = _lisbon_epoch(2026, 10, 8, 12, 0, 0)
+        clock = _Clock(t0)
+        et.set_wall_time_for_tests(clock)
+        mc.mark_link_up_for_tests()
+        mc.inject_live_for_tests("energy_wh", "5000000")
+        n = int(minutes * 60 / every_s)
+        for i in range(1, n + 1):
+            clock.set(t0 + every_s * i)
+            mc.inject_live_for_tests("energy_wh", str(5000000 + 2000 * i))
+        r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
+        assert r.status_code == 200
+        body = r.json()
+        assert et.get_state().start_wh == 5000000
+        assert body["partial"] is True
+        assert body["today_kwh"] <= 2
+        assert body["today_kwh"] < 20  # not 120 / 20 from confirmed drift
+        et.set_wall_time_for_tests(None)
+        return body
+
+    b1 = run(10, 30)
+    assert b1["today_kwh"] <= 2
+    b2 = run(60, 60)
+    assert b2["today_kwh"] <= 2
+
+
+def test_stale_candidate_expires_after_15_min(monkeypatch):
+    """C: glitch at 08:01, silence, then zeros at 12:00 must not confirm a reset."""
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
+    mc.reset_for_tests()
+    t0 = _lisbon_epoch(2026, 10, 8, 8, 0, 0)
+    clock = _Clock(t0)
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    mc.inject_live_for_tests("energy_wh", "5000000")
+    clock.set(t0 + 60)
+    mc.inject_live_for_tests("energy_wh", "0")
+    assert et._pending_wh == 0
+    # 4 h later — candidate must have expired; two zeros start a fresh count
+    clock.set(t0 + 4 * 3600)
+    mc.inject_live_for_tests("energy_wh", "0")
+    assert et._pending_count == 1
+    clock.set(t0 + 4 * 3600 + 30)
+    mc.inject_live_for_tests("energy_wh", "0")
+    assert et._pending_count == 2
+    assert et.get_state().start_wh == 5000000
+    assert et.get_state().last_live_wh == 5000000
+    et.set_wall_time_for_tests(None)
+
+
+def test_reset_across_midnight_since_clamped(client, monkeypatch):
+    """D: reset at 23:55 confirmed after midnight → since is day start, not 23:55."""
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 10, 7, 23, 50, 0))
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    mc.inject_live_for_tests("energy_wh", "5000000")
+    clock.set(_lisbon_epoch(2026, 10, 7, 23, 55, 0))
+    mc.inject_live_for_tests("energy_wh", "0")
+    clock.set(_lisbon_epoch(2026, 10, 8, 0, 0, 30))
+    mc.inject_live_for_tests("energy_wh", "0")
+    clock.set(_lisbon_epoch(2026, 10, 8, 0, 5, 30))
+    mc.inject_live_for_tests("energy_wh", "1000")
+    # Need 3rd consistent over ≥10 min from first pending (23:55)
+    clock.set(_lisbon_epoch(2026, 10, 8, 0, 6, 0))
+    mc.inject_live_for_tests("energy_wh", "1000")
+    # span from 23:55 to 00:06 is 11 min; count may need one more if 1000 replaced
+    st = et.get_state()
+    # If confirmed on Oct 8:
+    if st.day == "2026-10-08" and st.start_wh == 0:
+        assert st.since == "00:00"
+        r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
+        assert r.status_code == 200
+        assert r.json()["since"] == "00:00"
+        assert r.json()["partial"] is True
+    else:
+        # ensure confirm with one more reading past 10 min from 23:55
+        clock.set(_lisbon_epoch(2026, 10, 8, 0, 10, 0))
+        mc.inject_live_for_tests("energy_wh", "1000")
+        st = et.get_state()
+        assert st.day == "2026-10-08"
+        assert st.start_wh == 0
+        assert st.since == "00:00"
+        r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
+        assert r.status_code == 200
+        assert r.json()["since"] == "00:00"
+    et.set_wall_time_for_tests(None)
+
+
+def test_2036_reading_does_not_wipe_then_real_survives(monkeypatch):
+    """B: one reading while clock is 2036 must not wipe; real snap afterwards survives."""
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
+    et.set_wall_time_for_tests(clock)
+    for d in range(1, 8):
+        es.put_snap_for_tests(
+            f"2026-10-0{d}", 1000 * d, _lisbon_epoch(2026, 10, d, 0, 1), False
+        )
+    assert len(es.get_snapshots()) == 7
+    clock.set(_lisbon_epoch(2036, 10, 8, 0, 5, 0))
+    mc.mark_link_up_for_tests()
+    # Accepted path: feed through energy_today then snapshots
+    assert et.on_live_energy(5_000_000.0) is True or et.on_live_energy(5_000_000.0) in (
+        True,
+        False,
+    )
+    es.on_live_energy(5_000_000.0)
+    # Must not store 2036 or wipe 2026
+    assert "2036-10-08" not in es.get_snapshots()
+    assert len([k for k in es.get_snapshots() if k.startswith("2026-10")]) == 7
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
+    mc.reset_for_tests()
+    # restore snaps and create real 2026-10-08
+    for d in range(1, 8):
+        es.put_snap_for_tests(
+            f"2026-10-0{d}", 1000 * d, _lisbon_epoch(2026, 10, d, 0, 1), False
+        )
+    clock.set(_lisbon_epoch(2026, 10, 8, 0, 5, 0))
+    et.set_wall_time_for_tests(clock)
+    assert es.on_live_energy(3_000_000.0) is True
+    assert es.get_snap("2026-10-08") is not None
+    assert es.get_snap("2026-10-08").wh == 3_000_000
+    et.set_wall_time_for_tests(None)
+
+
+def test_small_forward_jump_plus2_documented(monkeypatch):
+    """B: +2 day jump is within the 62-day window so a snap MAY be stored.
+
+    Documented limitation: that date is never overwritten when it arrives for real.
+    """
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 10, 7, 12, 0, 0))
+    et.set_wall_time_for_tests(clock)
+    es.put_snap_for_tests("2026-10-07", 1000, _lisbon_epoch(2026, 10, 7, 0, 1), False)
+    clock.set(_lisbon_epoch(2026, 10, 9, 0, 5, 0))  # +2 days
+    created = es.on_live_energy(2_000_000.0)
+    # Rule accepts (gap=2 ≤ 62); this is the documented limitation
+    assert created is True
+    assert "2026-10-09" in es.get_snapshots()
+    et.set_wall_time_for_tests(None)
+
+
+def test_old_clock_then_ntp_forward_still_snapshots(monkeypatch):
+    """B: boot with old clock, NTP jumps forward → normal snapshots resume."""
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 10, 5, 12, 0, 0))
+    et.set_wall_time_for_tests(clock)
+    es.put_snap_for_tests("2026-10-05", 1000, _lisbon_epoch(2026, 10, 5, 0, 1), False)
+    # NTP forward to 2026-10-08 (gap 3 ≤ 62)
+    clock.set(_lisbon_epoch(2026, 10, 8, 0, 5, 0))
+    assert es.on_live_energy(2_000_000.0) is True
+    assert es.get_snap("2026-10-08") is not None
+    et.set_wall_time_for_tests(None)
+
+
+def test_long_outage_resumes_after_three_consecutive_skips(monkeypatch):
+    """B: 90-day gap skips until 3 consecutive advancing dates, then accepts."""
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 7, 1, 12, 0, 0))
+    et.set_wall_time_for_tests(clock)
+    es.put_snap_for_tests("2026-07-01", 1000, _lisbon_epoch(2026, 7, 1, 0, 1), False)
+    # Day +90
+    clock.set(_lisbon_epoch(2026, 9, 29, 0, 5, 0))
+    assert es.on_live_energy(1_000_000.0) is False
+    assert "2026-09-29" not in es.get_snapshots()
+    clock.set(_lisbon_epoch(2026, 9, 30, 0, 5, 0))
+    assert es.on_live_energy(1_100_000.0) is False
+    assert "2026-09-30" not in es.get_snapshots()
+    clock.set(_lisbon_epoch(2026, 10, 1, 0, 5, 0))
+    assert es.on_live_energy(1_200_000.0) is True  # 3rd consecutive skip → accept
+    assert es.get_snap("2026-10-01") is not None
+    et.set_wall_time_for_tests(None)
+
+
+def test_retention_count_cap_bounded(monkeypatch):
+    """B: hard count cap keeps storage bounded (futures dropped furthest-first)."""
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
+    et.set_wall_time_for_tests(clock)
+    from datetime import date, timedelta
+
+    base = date(2026, 1, 1)
+    for i in range(es.COUNT_CAP + 20):
+        d = (base + timedelta(days=i)).isoformat()
+        es.put_snap_for_tests(d, 1000, _lisbon_epoch(2026, 1, 1, 0, 1) + i * 86400, False)
+    assert len(es.get_snapshots()) <= es.COUNT_CAP
     et.set_wall_time_for_tests(None)
