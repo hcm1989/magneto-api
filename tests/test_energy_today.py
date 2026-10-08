@@ -215,7 +215,8 @@ def test_sustained_345_kw_worst_case_baseline_10s_steps_never_trips(monkeypatch)
     et.set_wall_time_for_tests(None)
 
 
-def test_real_jump_still_trips(monkeypatch, caplog):
+def test_implausible_jump_held_pending(monkeypatch, caplog):
+    """Cumulative gate rejects +50 kWh (held pending; baseline unchanged)."""
     monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
     monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
     clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
@@ -225,26 +226,60 @@ def test_real_jump_still_trips(monkeypatch, caplog):
     clock.add(60.0)
     with caplog.at_level(logging.WARNING, logger="magneto_api.energy_today"):
         mc.inject_live_for_tests("energy_wh", "9050000")  # +50 kWh
-    assert any("re-baseline" in r.message for r in caplog.records)
-    assert et.get_state().start_wh == 9050000
+    assert any("hold pending" in r.message for r in caplog.records)
+    assert et.get_state().start_wh == 9000000
+    assert et.get_state().last_live_wh == 9000000
     et.set_wall_time_for_tests(None)
 
 
 def test_reset_rebaselines_partial(client, monkeypatch, caplog):
+    """Decrease confirms only after ≥3 consistent readings over ≥10 minutes."""
     monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
     clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
     mc.reset_for_tests()
     et.set_wall_time_for_tests(clock)
     mc.mark_link_up_for_tests()
     mc.inject_live_for_tests("energy_wh", "8000000")
-    clock.add(60.0)
-    with caplog.at_level(logging.WARNING, logger="magneto_api.energy_today"):
-        mc.inject_live_for_tests("energy_wh", "1000000")
-    assert any("re-baseline" in r.message for r in caplog.records)
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 1, 0))
+    mc.inject_live_for_tests("energy_wh", "1000000")
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 6, 0))
+    mc.inject_live_for_tests("energy_wh", "1000000")
+    assert et.get_state().start_wh == 8000000
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 11, 0))
+    mc.inject_live_for_tests("energy_wh", "1000000")  # 3rd, span ≥10 min
     r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
     assert r.status_code == 200
     assert r.json()["partial"] is True
     assert r.json()["today_kwh"] == 0
+    assert et.get_state().start_wh == 1000000
+    et.set_wall_time_for_tests(None)
+
+
+def test_energy_today_recovers_after_genuine_reset(client, monkeypatch):
+    """GET /energy/today: 3 readings / 10 min reset → 200, partial, since, kWh."""
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
+    mc.reset_for_tests()
+    t0 = _lisbon_epoch(2026, 10, 8, 12, 0, 0)
+    clock = _Clock(t0)
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    mc.inject_live_for_tests("energy_wh", "8000000")
+    clock.set(t0 + 60)
+    mc.inject_live_for_tests("energy_wh", "0")
+    clock.set(t0 + 360)
+    mc.inject_live_for_tests("energy_wh", "0")
+    clock.set(t0 + 660)
+    mc.inject_live_for_tests("energy_wh", "0")
+    clock.set(t0 + 7200)
+    mc.inject_live_for_tests("energy_wh", "2000")
+    r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["partial"] is True
+    assert body["since"] == "12:01"
+    assert body["today_kwh"] == 2
+    assert et.get_state().start_wh == 0
     et.set_wall_time_for_tests(None)
 
 

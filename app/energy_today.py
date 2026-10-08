@@ -168,6 +168,15 @@ class EnergyDayState:
 
 
 _state: EnergyDayState | None = None
+# Confirm-before-accept (v0.75): one pending candidate; last_live unchanged until OK.
+_pending_base_wh: int | None = None  # first candidate value (re-baseline target)
+_pending_wh: int | None = None  # latest candidate value (consistency check)
+_pending_first_t: float | None = None
+_pending_last_t: float | None = None
+_pending_count: int = 0
+_reject_warned_mono: float | None = None
+CONFIRM_MIN_COUNT = 3
+CONFIRM_MIN_SPAN_S = 600.0  # 10 minutes
 
 
 def get_state() -> EnergyDayState | None:
@@ -176,9 +185,17 @@ def get_state() -> EnergyDayState | None:
 
 def reset_for_tests() -> None:
     global _state, _tz_warned_mono, _hook_warned_mono
+    global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
+    global _pending_count, _reject_warned_mono
     _state = None
     _tz_warned_mono = None
     _hook_warned_mono = None
+    _pending_base_wh = None
+    _pending_wh = None
+    _pending_first_t = None
+    _pending_last_t = None
+    _pending_count = 0
+    _reject_warned_mono = None
 
 
 def export_for_persist() -> dict[str, Any] | None:
@@ -214,13 +231,23 @@ def _finite_wh(raw_wh: float) -> bool:
     return isinstance(raw_wh, (int, float)) and math.isfinite(float(raw_wh))
 
 
-def on_live_energy(raw_wh: float, when: float | None = None) -> None:
-    """Update day baseline from a LIVE energy_wh. Never raises."""
-    global _state
+def on_live_energy(raw_wh: float, when: float | None = None) -> bool:
+    """Update day baseline from a LIVE energy_wh. Never raises.
+
+    Returns True only when the reading is *accepted* (snapshots may consume it).
+
+    v0.75: the v0.73 cumulative MAGNETO_ENERGY_MAX_KW gate (vs day start /
+    last_distinct) is unchanged. Confirm-before-accept sits on top: a reading
+    the old gate accepts is accepted; a decrease or gate reject is held as a
+    pending candidate. Confirmation needs ≥3 consistent readings spanning
+    ≥10 minutes. A reading the old gate would accept cancels the candidate.
+    Rejection warnings are rate-limited (60 s monotonic).
+    """
     try:
-        _on_live_energy_inner(raw_wh, when)
+        return _on_live_energy_inner(raw_wh, when)
     except Exception as exc:  # noqa: BLE001
         _warn_hook_once(exc)
+        return False
 
 
 def _warn_hook_once(exc: BaseException) -> None:
@@ -234,30 +261,143 @@ def _warn_hook_once(exc: BaseException) -> None:
     )
 
 
-def _on_live_energy_inner(raw_wh: float, when: float | None) -> None:
-    global _state
-    if not _finite_wh(raw_wh):
-        log.warning("energy today: ignore non-finite energy_wh %r", raw_wh)
+def _warn_reject(msg: str, *args: object) -> None:
+    global _reject_warned_mono
+    now = time.monotonic()
+    if (
+        _reject_warned_mono is not None
+        and now - _reject_warned_mono < _HOOK_WARN_INTERVAL_S
+    ):
         return
-    t = wall_time() if when is None else when
-    q = quantize_wh(float(raw_wh))
-    max_kw = energy_max_kw()
-    tz = load_zone()
-    if tz is None:
-        return
-    tz_name = magneto_tz_name()
-    day_start, _nxt, day_iso = local_day_bounds(tz, t)
-    day_start_epoch = day_start.timestamp()
+    _reject_warned_mono = now
+    log.warning(msg, *args)
 
+
+def _clear_pending() -> None:
+    global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
+    global _pending_count
+    _pending_base_wh = None
+    _pending_wh = None
+    _pending_first_t = None
+    _pending_last_t = None
+    _pending_count = 0
+
+
+def _consistent_with_candidate(
+    base_wh: int, first_t: float, q: int, t: float, max_kw: float
+) -> bool:
+    """Cumulative rise from the *first* candidate value over (t − first_t).
+
+    Same cap formula as the 513ae76 gate (max_kw × window + QUANTUM_WH).
+    Readings below the candidate base are inconsistent.
+    """
+    if q < base_wh:
+        return False
+    return _plausible(q - base_wh, t - first_t, max_kw)
+
+
+def _old_gate_same_day(st: EnergyDayState, q: int, t: float, max_kw: float) -> bool:
+    """True if 513ae76 would accept as a normal same-day update (not re-baseline)."""
+    if q < st.start_wh:
+        return False
+    if st.last_distinct_wh is not None and q < st.last_distinct_wh:
+        return False
+    if not _plausible(q - st.start_wh, t - st.start_t, max_kw):
+        return False
+    if (
+        st.last_distinct_wh is not None
+        and st.last_distinct_t is not None
+        and q != st.last_distinct_wh
+        and not _plausible(q - st.last_distinct_wh, t - st.last_distinct_t, max_kw)
+    ):
+        return False
+    return True
+
+
+def _hold_pending(q: int, t: float, day_iso: str, baseline_wh: int | None) -> bool:
+    """Update pending candidate; confirm if ≥3 consistent over ≥10 min. Else False.
+
+    `_pending_base_wh` is the first candidate value (re-baseline target on confirm).
+    `_pending_wh` is the latest observed; may climb without moving base.
+    Cap consistency is cumulative from base over (t − first_t).
+    A gap ≥ CARRY_OVER_S since the last pending reading expires the candidate.
+    """
+    global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
+    global _pending_count
+    max_kw = energy_max_kw()
+    # Expire stale candidate (MQTT silence ≥ 15 min)
+    if (
+        _pending_last_t is not None
+        and (t - _pending_last_t) >= CARRY_OVER_S
+    ):
+        _clear_pending()
+    if (
+        _pending_base_wh is not None
+        and _pending_first_t is not None
+        and _consistent_with_candidate(
+            _pending_base_wh, _pending_first_t, q, t, max_kw
+        )
+    ):
+        _pending_count += 1
+        _pending_last_t = t
+        if q > _pending_wh:
+            _pending_wh = q  # climb latest only; base stays
+        if (
+            _pending_count >= CONFIRM_MIN_COUNT
+            and (t - _pending_first_t) >= CONFIRM_MIN_SPAN_S
+        ):
+            return True  # caller confirms/rebaselines to _pending_base_wh
+        _warn_reject(
+            "energy today: hold pending (count=%s) day=%s baseline_wh=%s reading_wh=%s",
+            _pending_count,
+            day_iso,
+            baseline_wh,
+            q,
+        )
+        return False
+    # Replace / start candidate
+    _pending_base_wh = q
+    _pending_wh = q
+    _pending_first_t = t
+    _pending_last_t = t
+    _pending_count = 1
+    _warn_reject(
+        "energy today: hold pending (count=1) day=%s baseline_wh=%s reading_wh=%s",
+        day_iso,
+        baseline_wh,
+        q,
+    )
+    return False
+
+
+def _apply_accepted(
+    q: int,
+    t: float,
+    tz: ZoneInfo,
+    tz_name: str,
+    day_start: datetime,
+    day_iso: str,
+    *,
+    rebaseline: bool,
+) -> bool:
+    """Apply an accepted reading to day state. Always returns True.
+
+    On confirmed re-baseline: start_wh/since from the candidate's *first* value
+    and timestamp; last_live is the confirming reading ``q``.
+    """
+    global _state
+    confirm_base = _pending_base_wh
+    confirm_first_t = _pending_first_t
+    _clear_pending()
+    day_start_epoch = day_start.timestamp()
     st = _state
+
     if st is None or st.day != day_iso or st.tz != tz_name:
-        # Yesterday only if stored day is exactly the previous local calendar day
         yesterday_start: int | None = None
         yesterday_partial: bool | None = None
         if st is not None and st.tz == tz_name:
             if st.day == _prev_local_day_iso(day_iso, tz):
                 yesterday_start = st.start_wh
-                # If we cannot carry midnight tightly, yesterday's close is incomplete
                 yesterday_partial = bool(st.partial)
 
         use_carry = False
@@ -274,11 +414,19 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> None:
                 use_carry = True
 
         if yesterday_start is not None:
-            # Overnight gap / late first live → yesterday_partial must be true
             if not use_carry:
                 yesterday_partial = True
             elif yesterday_partial is None:
                 yesterday_partial = False
+
+        if rebaseline:
+            start_wh = int(confirm_base) if confirm_base is not None else q
+            start_t = float(confirm_first_t) if confirm_first_t is not None else t
+            # Clamp since/start_t to this local day (reset confirmed across midnight)
+            if start_t < day_start_epoch:
+                start_t = day_start_epoch
+            partial = True
+            since = _hhmm_local(tz, start_t)
 
         _state = EnergyDayState(
             tz=tz_name,
@@ -294,52 +442,90 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> None:
             last_distinct_wh=q,
             last_distinct_t=t,
         )
-        return
+        return True
 
     assert st is not None
-
-    def _rebaseline(reason: str) -> None:
+    if rebaseline:
+        base = int(confirm_base) if confirm_base is not None else q
+        first_t = float(confirm_first_t) if confirm_first_t is not None else t
+        if first_t < day_start_epoch:
+            first_t = day_start_epoch
         log.warning(
-            "energy today: re-baseline (%s) day=%s start_wh=%s reading_wh=%s",
-            reason,
+            "energy today: re-baseline (confirmed) day=%s start_wh=%s reading_wh=%s",
             st.day,
-            st.start_wh,
+            base,
             q,
         )
-        st.start_wh = q
-        st.start_t = t
+        st.start_wh = base
+        st.start_t = first_t
         st.partial = True
-        st.since = _hhmm_local(tz, t)
+        st.since = _hhmm_local(tz, first_t)
         st.last_distinct_wh = q
         st.last_distinct_t = t
         st.last_live_wh = q
         st.last_live_t = t
-
-    if q < st.start_wh:
-        _rebaseline("reset")
-        return
-    if st.last_distinct_wh is not None and q < st.last_distinct_wh:
-        _rebaseline("reset")
-        return
-
-    if not _plausible(q - st.start_wh, t - st.start_t, max_kw):
-        _rebaseline("implausible from baseline")
-        return
-
-    if (
-        st.last_distinct_wh is not None
-        and st.last_distinct_t is not None
-        and q != st.last_distinct_wh
-        and not _plausible(q - st.last_distinct_wh, t - st.last_distinct_t, max_kw)
-    ):
-        _rebaseline("implausible distinct jump")
-        return
+        return True
 
     if st.last_distinct_wh is None or q != st.last_distinct_wh:
         st.last_distinct_wh = q
         st.last_distinct_t = t
     st.last_live_wh = q
     st.last_live_t = t
+    return True
+
+
+def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
+    """Return True if the reading is accepted for snapshots / last_live chain."""
+    global _state
+    if not _finite_wh(raw_wh):
+        log.warning("energy today: ignore non-finite energy_wh %r", raw_wh)
+        return False
+    t = wall_time() if when is None else when
+    q = quantize_wh(float(raw_wh))
+    max_kw = energy_max_kw()
+    tz = load_zone()
+    if tz is None:
+        return False
+    tz_name = magneto_tz_name()
+    day_start, _nxt, day_iso = local_day_bounds(tz, t)
+    st = _state
+
+    # --- Day open / first reading ---
+    if st is None or st.day != day_iso or st.tz != tz_name:
+        # Gate vs prior last_live (confirm-before-accept on top of day-open)
+        if (
+            st is not None
+            and st.last_live_wh is not None
+            and st.last_live_t is not None
+        ):
+            prior_ok = q >= st.last_live_wh and _plausible(
+                q - st.last_live_wh, t - st.last_live_t, max_kw
+            )
+            if not prior_ok:
+                confirmed = _hold_pending(q, t, day_iso, st.last_live_wh)
+                if confirmed:
+                    return _apply_accepted(
+                        q, t, tz, tz_name, day_start, day_iso, rebaseline=True
+                    )
+                return False
+        return _apply_accepted(
+            q, t, tz, tz_name, day_start, day_iso, rebaseline=False
+        )
+
+    # --- Same day: v0.73 cumulative gate first ---
+    assert st is not None
+    if _old_gate_same_day(st, q, t, max_kw):
+        return _apply_accepted(
+            q, t, tz, tz_name, day_start, day_iso, rebaseline=False
+        )
+
+    # Gate reject or decrease → candidate
+    confirmed = _hold_pending(q, t, day_iso, st.last_live_wh)
+    if confirmed:
+        return _apply_accepted(
+            q, t, tz, tz_name, day_start, day_iso, rebaseline=True
+        )
+    return False
 
 
 def snapshot_today(current_raw_wh: float | None) -> dict[str, Any] | None:
@@ -361,6 +547,9 @@ def snapshot_today(current_raw_wh: float | None) -> dict[str, Any] | None:
     if current_raw_wh is None:
         return None
     q = quantize_wh(float(current_raw_wh))
+    # While a glitch candidate is pending, keep serving from last accepted.
+    if _pending_wh is not None and st.last_live_wh is not None:
+        q = int(st.last_live_wh)
     today_kwh = max(0, (q - st.start_wh) // QUANTUM_WH)
     yesterday_kwh: int | None = None
     yesterday_partial: bool | None = None

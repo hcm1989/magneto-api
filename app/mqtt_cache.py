@@ -1068,15 +1068,27 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         await _set_energy(value)
                         _note_raw_and_retain("energy_wh", raw, retain=bool(message.retain))
                         if not message.retain:
+                            accepted = False
                             try:
                                 from app import energy_today as et
 
-                                et.on_live_energy(value)
+                                accepted = bool(et.on_live_energy(value))
                             except Exception as exc:  # noqa: BLE001
                                 log.warning(
                                     "energy today hook isolated: %s",
                                     type(exc).__name__,
                                 )
+                            if accepted:
+                                try:
+                                    from app import energy_snapshots as esnap
+
+                                    if esnap.on_live_energy(value):
+                                        await save_state_now()
+                                except Exception as exc:  # noqa: BLE001
+                                    log.warning(
+                                        "energy snapshots hook isolated: %s",
+                                        type(exc).__name__,
+                                    )
                         log.debug("cached energy_wh=%s", value)
                     elif topic == SENTINEL_D1_TOPIC:
                         if raw not in ("ON", "OFF"):
@@ -1282,6 +1294,11 @@ def build_state_payload() -> dict:
     ed = et.export_for_persist()
     if ed is not None:
         out["energy_day"] = ed
+    from app import energy_snapshots as esnap
+
+    snaps = esnap.export_for_persist()
+    if snaps is not None:
+        out["energy_snapshots"] = snaps
     return out
 
 
@@ -1424,6 +1441,12 @@ def apply_state_payload(data: dict) -> None:
 
         et.import_from_persist(ed)
 
+    snaps = data.get("energy_snapshots")
+    if snaps is not None:
+        from app import energy_snapshots as esnap
+
+        esnap.import_from_persist(snaps)
+
 
 def _seed_open_episodes_from_events() -> None:
     """From restored events (oldest→newest in deque), seed open mqtt down / leaf stale."""
@@ -1528,8 +1551,13 @@ def power_history_snapshot_sync() -> list[tuple[float, float]]:
 
 
 def load_state_at_boot() -> None:
-    """Synchronously load MAGNETO_STATE_PATH before the MQTT worker starts."""
-    from app.state_persist import load_raw, state_path
+    """Synchronously load MAGNETO_STATE_PATH before the MQTT worker starts.
+
+    v0.75: if the envelope is rejected (stale saved_at, bad section, …) but the
+    file still parses as JSON, restore energy_snapshots alone so bill history
+    is not wiped on the next save.
+    """
+    from app.state_persist import load_raw, peek_json, state_path
 
     path = state_path()
     if path is None:
@@ -1537,6 +1565,17 @@ def load_state_at_boot() -> None:
         return
     data = load_raw(path)
     if data is None:
+        raw = peek_json(path)
+        if raw is not None and raw.get("schema_version") == 1:
+            snaps = raw.get("energy_snapshots")
+            if snaps is not None:
+                from app import energy_snapshots as esnap
+
+                esnap.import_from_persist(snaps)
+                log.warning(
+                    "state envelope discarded but energy_snapshots salvaged from %s",
+                    path,
+                )
         return
     apply_state_payload(data)
     log.info(
@@ -1551,8 +1590,12 @@ def load_state_at_boot() -> None:
 def reset_for_tests() -> None:
     """Clear in-memory caches (pytest only)."""
     from app import energy_today as et
+    from app import energy_snapshots as esnap
+    from app import bill_check as bc
 
     et.reset_for_tests()
+    esnap.reset_for_tests()
+    bc.reset_for_tests()
     global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
     global _last_energy_wh, _last_temperature_c, _last_humidity_pct
     global _last_status, _last_apocalypse_status
@@ -1633,14 +1676,25 @@ def inject_live_for_tests(leaf: str, raw: str) -> None:
     _stamp_live_wall(topic)
     _on_leaf_live(leaf)
     if leaf == "energy_wh":
+        accepted = False
         try:
             from app import energy_today as et
 
-            et.on_live_energy(value)
+            accepted = bool(et.on_live_energy(value))
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "energy today hook isolated: %s", type(exc).__name__
             )
+        if accepted:
+            try:
+                from app import energy_snapshots as esnap
+
+                if esnap.on_live_energy(value):
+                    save_state_now_sync()
+            except Exception as exc:  # noqa: BLE001
+                log.warning(
+                    "energy snapshots hook isolated: %s", type(exc).__name__
+                )
 
 
 def inject_retain_for_tests(leaf: str, raw: str) -> None:

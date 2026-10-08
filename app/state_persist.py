@@ -68,6 +68,20 @@ def _atomic_write_sync(path: Path, text: str) -> None:
         raise
 
 
+
+def peek_json(path: Path) -> dict[str, Any] | None:
+    """Parse state.json as a dict, ignoring age/schema guards. None on hard failure."""
+    if not path.is_file():
+        return None
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception as exc:  # noqa: BLE001
+        log.warning("state peek: corrupt JSON (%s)", type(exc).__name__)
+        return None
+    if not isinstance(data, dict):
+        return None
+    return data
+
 def load_raw(path: Path) -> dict[str, Any] | None:
     """Load and validate envelope. Returns None on discard (one warning already logged)."""
     if not path.is_file():

@@ -4,6 +4,18 @@ QE CyberHome **FastAPI gateway** on Magneto (Raspberry Pi).
 
 Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/blob/ceabf2b/contracts/architecture.md) — Next.js / Tauri → **FastAPI only** → HA + MQTT. Clients never talk to Mosquitto, HA, or ESPs directly.
 
+## v0.75 — bill balance-check
+
+`GET /telemetry/mystique/energy/bill-check` (Bearer). Compares Helder's EDP bill inputs to **our** period kWh from daily Lisbon-midnight snapshots of Mystique `energy_wh` — **no new MQTT topics**, no write API, no VAT/IEC/DGEG/CAV.
+
+- **Prices** (2% already included; EDP Simples 3.45 kVA; FT2026 K3426/340032072964): `0.1638` €/kWh and `0.2833` €/day. Formula: `eur = round_half_up(kWh×0.1638) + round_half_up(days×0.2833)` (per term to the cent).
+- **Snapshots:** optional `energy_snapshots` in `state.json` (`schema_version` stays **1**). Only **accepted** LIVE readings (confirm-before-accept below) are fed to the snapshot hook. On the first accepted LIVE of local date D: within 15 min after Lisbon midnight → that Wh (`late=false`); else if last accepted LIVE before midnight was ≤15 min old at midnight → carry (`late=false`); else late snap. No interpolate/back-fill. **Clock rule:** accept new date D if no snaps yet or `D ≤ newest_nonfuture + 62` days; else skip (log once). After **3 consecutive advancing** skipped local dates, accept again (NTP / long outage). Age-prune vs **current local date** only when that date is within 62 days of newest non-future; hard count cap **431** (drop furthest-future first). Future keys kept, ignored on read. **Limitation:** a forward jump of 2–62 days can still store that date and block a later real snap for it (never overwritten). Corrupt key/entries dropped with one warning; **salvaged on load even when `saved_at` is stale (>24 h) or other sections fail**. New snaps trigger an immediate state save.
+- **Confirm-before-accept (energy_today):** the v0.73 **cumulative** `MAGNETO_ENERGY_MAX_KW` gate (vs day start / last_distinct) is unchanged. A decrease or gate reject is held as a pending candidate (baseline unchanged; warning rate-limited 60 s). Confirmation needs **≥3 consistent readings spanning ≥10 minutes**, with the candidate cap measured **cumulatively from the first pending value**. Gap ≥15 min since the last pending reading **expires** the candidate. `since` is clamped to local day start when a reset confirms across midnight. Any reading the cumulative gate accepts cancels the candidate. Snapshots never use an unconfirmed candidate; a first accept after the midnight window is `late=true`.
+- **Bills file:** `MAGNETO_BILLS_PATH` (default `/etc/magneto-api/bills.json`, mode 0644, not secret). Shape: `{"bills":[{"start":"YYYY-MM-DD","end":"YYYY-MM-DD","billed_kwh":N,"amount_due_eur":N,"label"?}]}`. Strict `YYYY-MM-DD` only. Bounds: dates in `[2020-01-01, 2100-12-31]`, period ≤ 400 days, `0 ≤ billed_kwh ≤ 100000`, `|amount_due_eur| ≤ 1e6`. Max file size **256 KiB**; a directory at the path → `bills invalid`. Missing → `503` `no bills yet`. Bad JSON / top level / oversized → `503` `bills invalid`. Bad/overflowing row → that row `invalid` only (endpoint stays 200).
+- **Per bill:** `days=(end−start)+1`. `our_kwh = snap(end+1)−snap(start)` whole kWh. Status order: `invalid` → `unknown` (missing start snap when start is already past; missing end snap; counter down) → `pending` (end+1 after today / today with no end snap yet, and start snap present or start not yet past) → `partial` → `ok`. Deltas/euros via Decimal (euros to 0.01; kWh int when whole else 0.001). `verdict` = `within tolerance` if `|delta_kwh|≤2`, else `check`. `amount_due` reference only + `other_charges_eur`.
+- **Errors:** 401 → 503 `no bills yet` → 503 `bills invalid`. **No** 504 on this route.
+- FastAPI served version **0.75.0**. `pyproject.toml` / `requirements.txt` untouched.
+
 ## v0.73 — energy today
 
 `GET /telemetry/mystique/energy/today` (Bearer). Whole-**kWh** today (and yesterday when known) from Mystique’s existing `energy_wh` leaf — **no new MQTT topics**, read-only.
@@ -16,7 +28,7 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 - **Carry-over error:** at most `MAX_KW × 0.25 h` = **1.25 kWh** at the default. Quantization ±1 kWh; at ~220 W the card moves about every **4.5 h**.
 - **Persistence:** optional `energy_day` object in `state.json`, still `schema_version: 1` (v0.72 loaders ignore unknown keys; v0.72 save drops the key). Downgrade-safe.
 - **Errors (keep order):** 401 → 503 `no energy_wh yet` → **504** `energy_wh stale: …` (link / TTL / restored; no body) → 503 `no energy today yet` (no baseline / bad tz). **504 beats waiting** — same precedence as other Mystique telemetry (err/stale > waiting).
-- FastAPI served version **0.73.1**. `pyproject.toml` / `requirements.txt` untouched (zoneinfo is stdlib).
+- FastAPI served version **0.75.0** (was 0.73.1). `pyproject.toml` / `requirements.txt` untouched (zoneinfo is stdlib).
 
 ## v0.72.1 — `now_w` null until first live
 
@@ -41,11 +53,11 @@ Optional durable JSON at `MAGNETO_STATE_PATH` (systemd `StateDirectory=magneto-a
 
 **`now_w`:** v0.72.1 returns `null` until the first LIVE `power_w` after process start (see section above). Web/desktop v0.72.1 accept null and render `—`.
 
-FastAPI served version **0.73.1**. `pyproject.toml` / `requirements.txt` untouched.
+FastAPI served version **0.75.0**. `pyproject.toml` / `requirements.txt` untouched.
 
 ## v0.70 — black-box event timeline
 
-`GET /events?limit=N` (Bearer, 401 first; `limit` int 1–200, default 200). In-memory `collections.deque(maxlen=200)` of HEALTH transitions `{t, key, state, dur_s?}` logged only on state change per key. Empty → `503` `{"detail":"no events yet"}`. **200:** `{"boot_t": <epoch>, "events":[...]}` newest first. **No** 504. `boot_t` is this process start; with v0.72 persistence, restored events may predate `boot_t`. FastAPI served version was **0.70.0** (now **0.73.1**). `pyproject.toml` left alone.
+`GET /events?limit=N` (Bearer, 401 first; `limit` int 1–200, default 200). In-memory `collections.deque(maxlen=200)` of HEALTH transitions `{t, key, state, dur_s?}` logged only on state change per key. Empty → `503` `{"detail":"no events yet"}`. **200:** `{"boot_t": <epoch>, "events":[...]}` newest first. **No** 504. `boot_t` is this process start; with v0.72 persistence, restored events may predate `boot_t`. FastAPI served version was **0.70.0** (now **0.75.0**). `pyproject.toml` left alone.
 
 | key | states | notes |
 | --- | --- | --- |
@@ -57,7 +69,7 @@ FastAPI served version **0.73.1**. `pyproject.toml` / `requirements.txt` untouch
 
 ## v0.69 — Mystique power history
 
-`GET /telemetry/mystique/power/history` (Bearer, 401 first). In-memory `collections.deque(maxlen=720)` of `(t, w)` appended only on **live** MQTT `power_w` (`retain=0`), under the existing cache lock. Prunes samples older than **3600 s** on read. Empty → `503` `{"detail":"no power_w history yet"}`. **200:** `{"window_s":3600,"samples":[[t,w],...]` (oldest first), `"min_w"`, `"max_w"`, `"now_w"}`. **No** 504 link/TTL on this route. v0.72 persists the buffer across restarts. FastAPI served version **0.73.1** (`pyproject.toml` left at 0.11.0).
+`GET /telemetry/mystique/power/history` (Bearer, 401 first). In-memory `collections.deque(maxlen=720)` of `(t, w)` appended only on **live** MQTT `power_w` (`retain=0`), under the existing cache lock. Prunes samples older than **3600 s** on read. Empty → `503` `{"detail":"no power_w history yet"}`. **200:** `{"window_s":3600,"samples":[[t,w],...]` (oldest first), `"min_w"`, `"max_w"`, `"now_w"}`. **No** 504 link/TTL on this route. v0.72 persists the buffer across restarts. FastAPI served version **0.75.0** (`pyproject.toml` left at 0.11.0).
 
 
 ## Endpoints
@@ -72,6 +84,8 @@ FastAPI served version **0.73.1**. `pyproject.toml` / `requirements.txt` untouch
 | `GET` | `/telemetry/mystique/current` | Bearer | MQTT `qe/asteroid-m/mystique/current_a` (@`08b1675`) → `{"current_a": N}` |
 | `GET` | `/telemetry/mystique/frequency` | Bearer | MQTT `qe/asteroid-m/mystique/frequency_hz` (@`08b1675`) → `{"frequency_hz": N}` |
 | `GET` | `/telemetry/mystique/energy` | Bearer | MQTT `qe/asteroid-m/mystique/energy_wh` (@`08b1675`, scale `d54092c`) → `{"energy_kwh": N, "energy_wh": N}` |
+| `GET` | `/telemetry/mystique/energy/today` | Bearer | v0.73 whole-kWh today/yesterday |
+| `GET` | `/telemetry/mystique/energy/bill-check` | Bearer | v0.75 bills.json vs midnight snapshots |
 | `GET` | `/telemetry/sabretooth/status` | Bearer | MQTT `qe/asteroid-m/sabretooth/status` (@`3141b0b`) → `{"status":"online"\|"offline"}` |
 | `GET` | `/telemetry/sabretooth/dht` | Bearer | MQTT DHT temp/humidity (@`a9bf6e1`) → `{"temperature_c": N, "humidity_pct": N}` |
 | `GET` | `/telemetry/sabretooth/sentinel/door` | Bearer | MQTT `.../sentinel/door` → `{"door":"OPEN"\|"CLOSED"}` |

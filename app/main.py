@@ -180,7 +180,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.73.1", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.75.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -326,6 +326,30 @@ async def mystique_energy_today(
             detail="no energy today yet",
         )
     return body
+
+
+@app.get("/telemetry/mystique/energy/bill-check")
+async def mystique_energy_bill_check(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v0.75: compare stored midnight energy snapshots to Helder's bills.json.
+
+    Errors: 401 → 503 no bills yet → 503 bills invalid. No 504 (file + snapshots only).
+    """
+    from app import bill_check as bc
+
+    try:
+        return bc.build_response()
+    except FileNotFoundError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no bills yet",
+        ) from None
+    except ValueError:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="bills invalid",
+        ) from None
 
 
 @app.get("/telemetry/sabretooth/status")
