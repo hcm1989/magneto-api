@@ -128,8 +128,10 @@ async def save_payload(path: Path, payload: dict[str, Any]) -> bool:
 
 
 def reset_fingerprint() -> None:
-    global _last_saved_fingerprint
+    """pytest helper: clear skip-fingerprint and write-warn rate limit."""
+    global _last_saved_fingerprint, _last_write_warn_mono
     _last_saved_fingerprint = None
+    _last_write_warn_mono = 0.0
 
 
 def note_loaded_fingerprint(payload: dict[str, Any]) -> None:

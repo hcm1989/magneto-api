@@ -288,16 +288,20 @@ def test_write_failure_readonly_dir(tmp_path, monkeypatch, caplog):
     monkeypatch.setenv("MAGNETO_STATE_PATH", str(target))
     from app.state_persist import reset_fingerprint
 
+    # reset_fingerprint also clears _last_write_warn_mono (60s rate limit);
+    # without that, a prior soft save failure in-process silences this warning.
     reset_fingerprint()
     mc.reset_for_tests()
     mc.inject_live_for_tests("power_w", "1")
     os.chmod(ro, 0o550)
     try:
         with caplog.at_level(logging.WARNING, logger="magneto_api.state"):
-            mc.save_state_now_sync()
+            saved = mc.save_state_now_sync()
+        assert saved is False
         assert any("save failed" in r.message for r in caplog.records)
         # still serving from memory
         assert mc.get_last_power_w() == pytest.approx(1.0)
+        assert not target.exists()
     finally:
         os.chmod(ro, 0o755)
 
