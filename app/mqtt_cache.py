@@ -1077,6 +1077,16 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                                     "energy today hook isolated: %s",
                                     type(exc).__name__,
                                 )
+                            try:
+                                from app import energy_snapshots as esnap
+
+                                if esnap.on_live_energy(value):
+                                    await save_state_now()
+                            except Exception as exc:  # noqa: BLE001
+                                log.warning(
+                                    "energy snapshots hook isolated: %s",
+                                    type(exc).__name__,
+                                )
                         log.debug("cached energy_wh=%s", value)
                     elif topic == SENTINEL_D1_TOPIC:
                         if raw not in ("ON", "OFF"):
@@ -1282,6 +1292,11 @@ def build_state_payload() -> dict:
     ed = et.export_for_persist()
     if ed is not None:
         out["energy_day"] = ed
+    from app import energy_snapshots as esnap
+
+    snaps = esnap.export_for_persist()
+    if snaps is not None:
+        out["energy_snapshots"] = snaps
     return out
 
 
@@ -1424,6 +1439,12 @@ def apply_state_payload(data: dict) -> None:
 
         et.import_from_persist(ed)
 
+    snaps = data.get("energy_snapshots")
+    if snaps is not None:
+        from app import energy_snapshots as esnap
+
+        esnap.import_from_persist(snaps)
+
 
 def _seed_open_episodes_from_events() -> None:
     """From restored events (oldest→newest in deque), seed open mqtt down / leaf stale."""
@@ -1551,8 +1572,12 @@ def load_state_at_boot() -> None:
 def reset_for_tests() -> None:
     """Clear in-memory caches (pytest only)."""
     from app import energy_today as et
+    from app import energy_snapshots as esnap
+    from app import bill_check as bc
 
     et.reset_for_tests()
+    esnap.reset_for_tests()
+    bc.reset_for_tests()
     global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
     global _last_energy_wh, _last_temperature_c, _last_humidity_pct
     global _last_status, _last_apocalypse_status
@@ -1640,6 +1665,15 @@ def inject_live_for_tests(leaf: str, raw: str) -> None:
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "energy today hook isolated: %s", type(exc).__name__
+            )
+        try:
+            from app import energy_snapshots as esnap
+
+            if esnap.on_live_energy(value):
+                save_state_now_sync()
+        except Exception as exc:  # noqa: BLE001
+            log.warning(
+                "energy snapshots hook isolated: %s", type(exc).__name__
             )
 
 
