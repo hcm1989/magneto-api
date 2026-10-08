@@ -2,6 +2,11 @@
 
 Prices after 2% discount (Helder; EDP Simples 3.45 kVA; FT2026 K3426/340032072964):
 energy 0.1638 €/kWh, power 0.2833 €/day. No VAT / IEC / DGEG / CAV.
+
+Input bounds (invalid row if outside):
+  dates YYYY-MM-DD in [2020-01-01, 2100-12-31]; period days ≤ 400;
+  0 ≤ billed_kwh ≤ 100000; |amount_due_eur| ≤ 1e6; both finite.
+bills.json max size 256 KiB; a directory at the path is 'bills invalid'.
 """
 from __future__ import annotations
 
@@ -9,8 +14,9 @@ import json
 import logging
 import math
 import os
-from datetime import date, datetime, timedelta
-from decimal import Decimal, ROUND_HALF_UP
+import re
+from datetime import date, timedelta
+from decimal import Decimal, InvalidOperation, ROUND_HALF_UP
 from pathlib import Path
 from typing import Any
 
@@ -19,14 +25,19 @@ from app import energy_snapshots as es
 
 log = logging.getLogger("magneto_api.bill_check")
 
-# EDP Simples 3.45 kVA; 0.1671 €/kWh pre-discount → 0.1638 after 2%;
-# 0.2891 €/day pre-discount → 0.2833 after 2%. Ref invoice FT2026 K3426/340032072964.
 EDP_ENERGY_EUR_PER_KWH = Decimal("0.1638")
 EDP_POWER_EUR_PER_DAY = Decimal("0.2833")
 
 DEFAULT_BILLS_PATH = "/etc/magneto-api/bills.json"
 OTHER_CHARGES_LABEL = "taxes/fees/other, not checked"
 TOLERANCE_KWH = 2
+BILLS_MAX_BYTES = 256 * 1024
+DATE_RE = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+DATE_MIN = date(2020, 1, 1)
+DATE_MAX = date(2100, 12, 31)
+MAX_PERIOD_DAYS = 400
+MAX_BILLED_KWH = Decimal("100000")
+MAX_AMOUNT_DUE = Decimal("1000000")
 
 _cache_path: str | None = None
 _cache_mtime: float | None = None
@@ -51,19 +62,29 @@ def _r2(x: Decimal) -> Decimal:
     return x.quantize(Decimal("0.01"), rounding=ROUND_HALF_UP)
 
 
-def eur_for(kwh: Decimal | int | float, days: int) -> Decimal:
-    """Per-term half-up to cents, then add."""
-    e = _r2(Decimal(str(kwh)) * EDP_ENERGY_EUR_PER_KWH)
+def _r3(x: Decimal) -> Decimal:
+    return x.quantize(Decimal("0.001"), rounding=ROUND_HALF_UP)
+
+
+def eur_for(kwh: Decimal, days: int) -> Decimal:
+    e = _r2(kwh * EDP_ENERGY_EUR_PER_KWH)
     p = _r2(Decimal(days) * EDP_POWER_EUR_PER_DAY)
     return e + p
 
 
-def _dec_to_float(d: Decimal) -> float:
-    return float(d)
+def _emit_eur(d: Decimal) -> float:
+    return float(_r2(d))
+
+
+def _emit_kwh(d: Decimal) -> int | float:
+    q = _r3(d)
+    if q == q.to_integral_value():
+        return int(q)
+    return float(str(q))
 
 
 def _parse_date(s: object) -> date | None:
-    if not isinstance(s, str):
+    if not isinstance(s, str) or not DATE_RE.match(s):
         return None
     try:
         return date.fromisoformat(s)
@@ -71,28 +92,59 @@ def _parse_date(s: object) -> date | None:
         return None
 
 
-def _finite_number(v: object) -> bool:
-    if isinstance(v, bool) or not isinstance(v, (int, float)):
-        return False
-    return math.isfinite(float(v))
+def _as_decimal(v: object) -> Decimal | None:
+    if isinstance(v, bool) or v is None:
+        return None
+    try:
+        if isinstance(v, int):
+            d = Decimal(v)
+        elif isinstance(v, float):
+            if not math.isfinite(v):
+                return None
+            d = Decimal(str(v))
+        elif isinstance(v, str):
+            d = Decimal(v)
+        elif isinstance(v, Decimal):
+            d = v
+        else:
+            return None
+    except (InvalidOperation, ValueError, OverflowError):
+        return None
+    if not d.is_finite():
+        return None
+    return d
 
 
 def load_bills_file() -> tuple[str, list[dict[str, Any]] | None]:
-    """Return ('ok', bills) | ('missing', None) | ('invalid', None)."""
     global _cache_path, _cache_mtime, _cache_bills, _invalid_logged_mtime
     path = bills_path()
+    if path.exists() and not path.is_file():
+        try:
+            mtime = path.stat().st_mtime
+        except OSError:
+            mtime = None
+        if mtime is not None and _invalid_logged_mtime != mtime:
+            log.warning("bills invalid: path is not a file at %s", path)
+            _invalid_logged_mtime = mtime
+        return "invalid", None
     if not path.is_file():
         return "missing", None
     try:
-        mtime = path.stat().st_mtime
+        st = path.stat()
+        mtime = st.st_mtime
+        size = st.st_size
     except OSError:
         return "invalid", None
     sp = str(path)
-    if (
-        _cache_bills is not None
-        and _cache_path == sp
-        and _cache_mtime == mtime
-    ):
+    if size > BILLS_MAX_BYTES:
+        if _invalid_logged_mtime != mtime:
+            log.warning("bills invalid: file too large (%s bytes) at %s", size, sp)
+            _invalid_logged_mtime = mtime
+        _cache_path = sp
+        _cache_mtime = mtime
+        _cache_bills = None
+        return "invalid", None
+    if _cache_bills is not None and _cache_path == sp and _cache_mtime == mtime:
         return "ok", _cache_bills
     try:
         text = path.read_text(encoding="utf-8")
@@ -146,6 +198,24 @@ def _snap_payload(day: date) -> dict[str, Any] | None:
 
 
 def evaluate_bill(raw: object, today: date | None) -> dict[str, Any]:
+    try:
+        return _evaluate_bill_inner(raw, today)
+    except Exception as exc:  # noqa: BLE001
+        log.warning("bill row evaluation failed (%s)", type(exc).__name__)
+        label = None
+        if isinstance(raw, dict):
+            lab = raw.get("label")
+            if isinstance(lab, str):
+                label = lab
+        return {
+            "status": "invalid",
+            "reason": f"evaluation error: {type(exc).__name__}",
+            "verdict": None,
+            "label": label,
+        }
+
+
+def _evaluate_bill_inner(raw: object, today: date | None) -> dict[str, Any]:
     row: dict[str, Any] = {
         "status": "invalid",
         "reason": "bad row",
@@ -169,33 +239,49 @@ def evaluate_bill(raw: object, today: date | None) -> dict[str, Any]:
         row["start"] = raw.get("start")
         row["end"] = raw.get("end")
         return row
+    if start < DATE_MIN or end > DATE_MAX or start > DATE_MAX or end < DATE_MIN:
+        row["reason"] = "date out of bounds"
+        row["start"] = start.isoformat()
+        row["end"] = end.isoformat()
+        return row
     if end < start:
         row["reason"] = "end before start"
         row["start"] = start.isoformat()
         row["end"] = end.isoformat()
         return row
 
-    billed_kwh = raw.get("billed_kwh")
-    if not _finite_number(billed_kwh) or float(billed_kwh) < 0:
+    days = (end - start).days + 1
+    if days > MAX_PERIOD_DAYS:
+        row["reason"] = "period too long"
+        row["start"] = start.isoformat()
+        row["end"] = end.isoformat()
+        return row
+
+    billed_kwh = _as_decimal(raw.get("billed_kwh"))
+    if billed_kwh is None or billed_kwh < 0 or billed_kwh > MAX_BILLED_KWH:
         row["reason"] = "bad billed_kwh"
         row["start"] = start.isoformat()
         row["end"] = end.isoformat()
         return row
 
-    amount_due = raw.get("amount_due_eur")
-    if not _finite_number(amount_due):
+    amount_due = _as_decimal(raw.get("amount_due_eur"))
+    if amount_due is None or abs(amount_due) > MAX_AMOUNT_DUE:
         row["reason"] = "bad amount_due_eur"
         row["start"] = start.isoformat()
         row["end"] = end.isoformat()
         return row
 
-    days = (end - start).days + 1
-    billed_kwh_f = float(billed_kwh)
-    amount_due_f = float(amount_due)
-    billed_eur = eur_for(billed_kwh_f, days)
-    other = _r2(Decimal(str(amount_due_f)) - billed_eur)
+    billed_eur = eur_for(billed_kwh, days)
+    other = _r2(amount_due - billed_eur)
 
-    end_plus_1 = end + timedelta(days=1)
+    try:
+        end_plus_1 = end + timedelta(days=1)
+    except OverflowError:
+        row["reason"] = "date out of bounds"
+        row["start"] = start.isoformat()
+        row["end"] = end.isoformat()
+        return row
+
     snap_start = _snap_payload(start)
     snap_end = _snap_payload(end_plus_1)
 
@@ -204,10 +290,10 @@ def evaluate_bill(raw: object, today: date | None) -> dict[str, Any]:
         "end": end.isoformat(),
         "label": label,
         "days": days,
-        "billed_kwh": billed_kwh_f,
-        "amount_due_eur": amount_due_f,
-        "billed_eur": _dec_to_float(billed_eur),
-        "other_charges_eur": _dec_to_float(other),
+        "billed_kwh": _emit_kwh(billed_kwh),
+        "amount_due_eur": _emit_eur(amount_due),
+        "billed_eur": _emit_eur(billed_eur),
+        "other_charges_eur": _emit_eur(other),
         "other_charges_label": OTHER_CHARGES_LABEL,
         "snap_start": snap_start,
         "snap_end_plus_1": snap_end,
@@ -219,10 +305,15 @@ def evaluate_bill(raw: object, today: date | None) -> dict[str, Any]:
         "reason": None,
     }
 
-    # pending: end+1 after today, or end+1 == today with no snapshot yet
     if today is None:
         out["status"] = "unknown"
         out["reason"] = "timezone unavailable"
+        return out
+
+    # Missing start snap for a past start → unknown (not pending), even if end future
+    if snap_start is None and start < today:
+        out["status"] = "unknown"
+        out["reason"] = "missing snapshot"
         return out
 
     if end_plus_1 > today:
@@ -244,24 +335,21 @@ def evaluate_bill(raw: object, today: date | None) -> dict[str, Any]:
         out["reason"] = "counter decreased"
         return out
 
-    our_kwh = (wh1 - wh0) // 1000
+    our_kwh = Decimal((wh1 - wh0) // 1000)
     late = bool(snap_start["late"]) or bool(snap_end["late"])
     our_eur = eur_for(our_kwh, days)
-    if float(billed_kwh_f).is_integer():
-        delta_kwh: int | float = our_kwh - int(billed_kwh_f)
-    else:
-        delta_kwh = our_kwh - billed_kwh_f
+    delta_kwh = our_kwh - billed_kwh
+    delta_eur = _r2(our_eur - billed_eur)
 
-    out["our_kwh"] = our_kwh
-    out["our_eur"] = _dec_to_float(our_eur)
-    out["delta_kwh"] = delta_kwh
-    out["delta_eur"] = _dec_to_float(_r2(our_eur - billed_eur))
+    out["our_kwh"] = _emit_kwh(our_kwh)
+    out["our_eur"] = _emit_eur(our_eur)
+    out["delta_kwh"] = _emit_kwh(delta_kwh)
+    out["delta_eur"] = _emit_eur(delta_eur)
 
-    if abs(float(delta_kwh)) <= TOLERANCE_KWH:
-        verdict = "within tolerance"
+    if abs(delta_kwh) <= TOLERANCE_KWH:
+        out["verdict"] = "within tolerance"
     else:
-        verdict = "check"
-    out["verdict"] = verdict
+        out["verdict"] = "check"
     out["status"] = "partial" if late else "ok"
     return out
 
@@ -276,8 +364,8 @@ def build_response() -> dict[str, Any]:
     rows = [evaluate_bill(b, today) for b in bills]
     return {
         "prices": {
-            "energy_eur_per_kwh": float(EDP_ENERGY_EUR_PER_KWH),
-            "power_eur_per_day": float(EDP_POWER_EUR_PER_DAY),
+            "energy_eur_per_kwh": _emit_eur(EDP_ENERGY_EUR_PER_KWH),
+            "power_eur_per_day": _emit_eur(EDP_POWER_EUR_PER_DAY),
         },
         "bills": rows,
     }
