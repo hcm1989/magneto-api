@@ -290,12 +290,11 @@ def test_write_failure_readonly_dir(tmp_path, monkeypatch, caplog):
     from app.state_persist import reset_fingerprint
 
     # Isolation: reset_fingerprint clears fingerprint + write-warn rate limit
-    # (uses now-interval, not 0.0 — see state_persist.reset_fingerprint).
+    # (_last_write_warn_mono → None so the next failure always logs).
     reset_fingerprint()
     mc.reset_for_tests()
     mc.inject_live_for_tests("power_w", "1")
-    # Deterministic IO failure (chmod alone is flaky on some runners / young
-    # monotonic clocks interacted with the 0.0 warn sentinel). Still exercises
+    # Deterministic IO failure (chmod alone is OS-dependent). Still exercises
     # save_state_now_sync → _warn_write("state save failed: ...").
     def _boom(path, text):
         raise PermissionError("read-only test inject")
@@ -350,6 +349,8 @@ def test_first_save_failure_warns_under_young_monotonic(tmp_path, monkeypatch, c
     with caplog.at_level(logging.WARNING, logger="magneto_api.state"):
         assert mc.save_state_now_sync() is False
     assert not any("save failed" in r.message for r in caplog.records)
+    # Restore module warn state for later tests (monkeypatch undoes monotonic).
+    sp._last_write_warn_mono = None
 
 
 def test_negative_age_clamped(state_dir, client):
