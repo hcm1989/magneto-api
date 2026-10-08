@@ -4,6 +4,20 @@ QE CyberHome **FastAPI gateway** on Magneto (Raspberry Pi).
 
 Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/blob/ceabf2b/contracts/architecture.md) — Next.js / Tauri → **FastAPI only** → HA + MQTT. Clients never talk to Mosquitto, HA, or ESPs directly.
 
+## v0.73 — energy today
+
+`GET /telemetry/mystique/energy/today` (Bearer). Whole-**kWh** today (and yesterday when known) from Mystique’s existing `energy_wh` leaf — **no new MQTT topics**, read-only.
+
+- **Quantize:** round `energy_wh` to the nearest **1000 Wh** before any math (Ea+ moves in 1 kWh steps — mystique@`b015ae7` `pubFloat(..., raw*1000, 0)`; IEEE-754 float is exact only to 2²⁴ Wh).
+- **Timezone:** `MAGNETO_TZ` (default `Europe/Lisbon`) via stdlib `zoneinfo`. A day is `[local midnight, next local midnight)` (DST 23 h / 25 h). `day_start` / `as_of` are ISO-8601 with an explicit UTC offset. Bad/missing zone → `503` + error log.
+- **Baseline:** first **LIVE** (`retain=0`) reading at/after local midnight. Restored values never count. If the last persisted live was within **15 min** before midnight, use it with `partial=false`; otherwise `partial=true` and `since=HH:MM` local.
+- **Yesterday:** `(start_today − start_yesterday) / 1000` whole kWh + `yesterday_partial`; `null` if unknown.
+- **Plausibility:** `MAGNETO_ENERGY_MAX_KW` default **5** (contracted 3.45 kVA). Cap from baseline `(start_t, start_wh)` or last **distinct** value, with a **15 min** minimum window — never sample-to-sample (a 1 kWh step 10 s later must not look like 360 kW). Reset (value down) or implausible jump → re-baseline, `partial=true`, warning log. **No** new HEALTH event kind.
+- **Carry-over error:** at most `MAX_KW × 0.25 h` = **1.25 kWh** at the default. Quantization ±1 kWh; at ~220 W the card moves about every **4.5 h**.
+- **Persistence:** optional `energy_day` object in `state.json`, still `schema_version: 1` (v0.72 loaders ignore unknown keys; v0.72 save drops the key). Downgrade-safe.
+- **Errors:** 401 → 503 `no energy_wh yet` / `no energy today yet` → 504 with the same `energy_wh stale: …` prefixes as `/telemetry/mystique/energy` (no 504 body).
+- FastAPI served version **0.73.0**. `pyproject.toml` / `requirements.txt` untouched (zoneinfo is stdlib).
+
 ## v0.72 — API state persistence
 
 Optional durable JSON at `MAGNETO_STATE_PATH` (systemd `StateDirectory=magneto-api` → `/var/lib/magneto-api/state.json`). Saves the **six TTL leaves** (`power_w`, `voltage_v`, `current_a`, `frequency_hz`, `energy_wh`, `dht`) as `{raw payload string, t_live_wall}`, plus `power_history` and `events`. `schema_version: 1`. Atomic write (temp + fsync + `os.replace` + dir fsync) via `asyncio.to_thread`, mode **0600**, every **60 s** (skip if unchanged) and on clean shutdown. Load runs in lifespan **before** the MQTT worker's first connect.

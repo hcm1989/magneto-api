@@ -179,7 +179,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.72.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.73.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -294,6 +294,43 @@ async def mystique_energy(_: None = Depends(require_bearer_token)) -> dict[str, 
     _require_link("energy_wh")
     _require_fresh("energy_wh", ENERGY_TOPIC)
     return {"energy_kwh": round(value / 1000, 3), "energy_wh": value}
+
+
+@app.get("/telemetry/mystique/energy/today")
+async def mystique_energy_today(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v0.73: whole-kWh today (+ yesterday) from LIVE energy_wh baselines."""
+    from zoneinfo import ZoneInfoNotFoundError
+
+    from app import energy_today as et
+
+    value = get_last_energy_wh()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy_wh yet",
+        )
+    _require_link("energy_wh")
+    _require_fresh("energy_wh", ENERGY_TOPIC)
+    try:
+        body = et.snapshot_today(value)
+    except ZoneInfoNotFoundError:
+        import logging
+
+        logging.getLogger("magneto_api.energy_today").error(
+            "energy today: timezone %r unavailable", et.magneto_tz_name()
+        )
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy today yet",
+        ) from None
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy today yet",
+        )
+    return body
 
 
 @app.get("/telemetry/sabretooth/status")

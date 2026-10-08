@@ -4,6 +4,7 @@ v0.54: also tracks the API's own MQTT link state (monotonic), see link_down_for_
 v0.70: capped in-memory HEALTH event log (link / leaf stale / device online|offline).
 v0.72: optional JSON persistence (MAGNETO_STATE_PATH) for the six TTL leaves, power
        history, and events. Restored leaves never stamp _live_at; see README.
+v0.73: energy today baselines (optional energy_day in state.json; schema_version 1).
 """
 from __future__ import annotations
 
@@ -1066,6 +1067,10 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             continue
                         await _set_energy(value)
                         _note_raw_and_retain("energy_wh", raw, retain=bool(message.retain))
+                        if not message.retain:
+                            from app import energy_today as et
+
+                            et.on_live_energy(value)
                         log.debug("cached energy_wh=%s", value)
                     elif topic == SENTINEL_D1_TOPIC:
                         if raw not in ("ON", "OFF"):
@@ -1260,12 +1265,18 @@ def build_state_payload() -> dict:
     if len(hist) > POWER_HISTORY_MAXLEN:
         hist = hist[-POWER_HISTORY_MAXLEN:]
     events = list(_events)[-EVENTS_MAXLEN:]
-    return {
+    out: dict = {
         "boot_t": float(_boot_t),
         "leaves": leaves,
         "power_history": hist,
         "events": events,
     }
+    from app import energy_today as et
+
+    ed = et.export_for_persist()
+    if ed is not None:
+        out["energy_day"] = ed
+    return out
 
 
 def _parse_float_raw(raw: str) -> float | None:
@@ -1401,6 +1412,13 @@ def apply_state_payload(data: dict) -> None:
         log.warning("state: events section dropped (wrong type)")
 
 
+    ed = data.get("energy_day")
+    if ed is not None:
+        from app import energy_today as et
+
+        et.import_from_persist(ed)
+
+
 def _seed_open_episodes_from_events() -> None:
     """From restored events (oldest→newest in deque), seed open mqtt down / leaf stale."""
     global _mqtt_down_logged, _mqtt_down_event_t
@@ -1526,6 +1544,9 @@ def load_state_at_boot() -> None:
 
 def reset_for_tests() -> None:
     """Clear in-memory caches (pytest only)."""
+    from app import energy_today as et
+
+    et.reset_for_tests()
     global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
     global _last_energy_wh, _last_temperature_c, _last_humidity_pct
     global _last_status, _last_apocalypse_status
@@ -1605,6 +1626,10 @@ def inject_live_for_tests(leaf: str, raw: str) -> None:
     _live_at[topic] = _clock()
     _stamp_live_wall(topic)
     _on_leaf_live(leaf)
+    if leaf == "energy_wh":
+        from app import energy_today as et
+
+        et.on_live_energy(value)
 
 
 def inject_retain_for_tests(leaf: str, raw: str) -> None:
