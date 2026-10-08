@@ -144,6 +144,41 @@ _clock = time.monotonic
 _live_at: dict[str, float] = {}
 DEFAULT_STALE_TTL_S = 30.0
 
+# v0.78: reject non-finite MQTT numerics at ingest (keep last good; no live stamp)
+_REJECT_WARN_INTERVAL_S = 60.0
+_reject_warn_mono: dict[str, float] = {}
+_reject_counts: dict[str, int] = {}
+
+
+def nonfinite_reject_count(field: str) -> int:
+    """pytest / ops: how many non-finite payloads were skipped for *field*."""
+    return int(_reject_counts.get(field, 0))
+
+
+def _note_nonfinite_reject(field: str, value: float) -> None:
+    """Rate-limited warning (once / field / 60 s) + always bump counter."""
+    _reject_counts[field] = _reject_counts.get(field, 0) + 1
+    now = time.monotonic()
+    last = _reject_warn_mono.get(field)
+    if last is not None and now - last < _REJECT_WARN_INTERVAL_S:
+        return
+    _reject_warn_mono[field] = now
+    log.warning(
+        "ignore non-finite %s payload: %r (count=%d)",
+        field,
+        value,
+        _reject_counts[field],
+    )
+
+
+def accept_finite(field: str, value: float) -> bool:
+    """True if value may update the cache. Non-finite → warn (rate-limited) and False."""
+    if isinstance(value, (int, float)) and math.isfinite(value):
+        return True
+    _note_nonfinite_reject(field, value)
+    return False
+
+
 
 def stale_ttl_s() -> float:
     """MAGNETO_STALE_TTL_S in seconds (default 30); <= 0 disables; invalid or non-finite -> 30."""
@@ -972,6 +1007,8 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         except ValueError:
                             log.warning("ignore non-numeric power_w payload: %r", raw)
                             continue
+                        if not accept_finite("power_w", value):
+                            continue
                         # v0.69: ring buffer only on live (retain=0), same rule as _live_at
                         await _set_power(value, live=not message.retain)
                         _note_raw_and_retain("power_w", raw, retain=bool(message.retain))
@@ -989,6 +1026,8 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         except ValueError:
                             log.warning("ignore non-numeric dht temperature: %r", raw)
                             continue
+                        if not accept_finite("dht_temperature_c", value):
+                            continue
                         await _set_temperature(value)
                         _note_dht_raw(temp_raw=raw, retain=bool(message.retain))
                         log.debug("cached dht temperature_c=%s", value)
@@ -997,6 +1036,8 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             value = float(raw)
                         except ValueError:
                             log.warning("ignore non-numeric dht humidity: %r", raw)
+                            continue
+                        if not accept_finite("dht_humidity_pct", value):
                             continue
                         await _set_humidity(value)
                         _note_dht_raw(hum_raw=raw, retain=bool(message.retain))
@@ -1038,6 +1079,8 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         except ValueError:
                             log.warning("ignore non-numeric voltage_v payload: %r", raw)
                             continue
+                        if not accept_finite("voltage_v", value):
+                            continue
                         await _set_voltage(value)
                         _note_raw_and_retain("voltage_v", raw, retain=bool(message.retain))
                         log.debug("cached voltage_v=%s", value)
@@ -1046,6 +1089,8 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             value = float(raw)
                         except ValueError:
                             log.warning("ignore non-numeric current_a payload: %r", raw)
+                            continue
+                        if not accept_finite("current_a", value):
                             continue
                         await _set_current(value)
                         _note_raw_and_retain("current_a", raw, retain=bool(message.retain))
@@ -1056,6 +1101,8 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         except ValueError:
                             log.warning("ignore non-numeric frequency_hz payload: %r", raw)
                             continue
+                        if not accept_finite("frequency_hz", value):
+                            continue
                         await _set_frequency(value)
                         _note_raw_and_retain("frequency_hz", raw, retain=bool(message.retain))
                         log.debug("cached frequency_hz=%s", value)
@@ -1064,6 +1111,8 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             value = float(raw)
                         except ValueError:
                             log.warning("ignore non-numeric energy_wh payload: %r", raw)
+                            continue
+                        if not accept_finite("energy_wh", value):
                             continue
                         await _set_energy(value)
                         _note_raw_and_retain("energy_wh", raw, retain=bool(message.retain))
@@ -1304,9 +1353,12 @@ def build_state_payload() -> dict:
 
 def _parse_float_raw(raw: str) -> float | None:
     try:
-        return float(raw.strip())
+        value = float(raw.strip())
     except ValueError:
         return None
+    if not math.isfinite(value):
+        return None
+    return value
 
 
 def apply_state_payload(data: dict) -> None:
@@ -1392,6 +1444,8 @@ def apply_state_payload(data: dict) -> None:
                 if not isinstance(item, (list, tuple)) or len(item) != 2:
                     continue
                 t, w = float(item[0]), float(item[1])
+                if not math.isfinite(t) or not math.isfinite(w):
+                    continue
                 if t >= cutoff:
                     _power_history.append((t, w))
             except (TypeError, ValueError):
@@ -1639,6 +1693,8 @@ def reset_for_tests() -> None:
         if task is not None and not task.done():
             task.cancel()
         _device_pending_tasks[dkey] = None
+    _reject_warn_mono.clear()
+    _reject_counts.clear()
     _boot_t = time.time()
 
 
@@ -1648,15 +1704,29 @@ def inject_live_for_tests(leaf: str, raw: str) -> None:
     global _last_energy_wh, _last_temperature_c, _last_humidity_pct
     if leaf == "dht":
         temp_s, hum_s = raw.split(chr(10), 1)
-        _last_temperature_c = float(temp_s)
-        _last_humidity_pct = float(hum_s)
+        try:
+            tv = float(temp_s)
+            hv = float(hum_s)
+        except ValueError:
+            return
+        if not accept_finite("dht_temperature_c", tv):
+            return
+        if not accept_finite("dht_humidity_pct", hv):
+            return
+        _last_temperature_c = tv
+        _last_humidity_pct = hv
         _note_dht_raw(temp_raw=temp_s, hum_raw=hum_s, retain=False)
         for topic in (DHT_TEMP_TOPIC, DHT_HUM_TOPIC):
             _live_at[topic] = _clock()
             _stamp_live_wall(topic)
         _on_leaf_live("dht")
         return
-    value = float(raw)
+    try:
+        value = float(raw)
+    except ValueError:
+        return
+    if not accept_finite(leaf, value):
+        return
     if leaf == "power_w":
         _last_power_w = value
         _power_history.append((time.time(), value))
@@ -1703,11 +1773,25 @@ def inject_retain_for_tests(leaf: str, raw: str) -> None:
     global _last_energy_wh, _last_temperature_c, _last_humidity_pct
     if leaf == "dht":
         temp_s, hum_s = raw.split(chr(10), 1)
-        _last_temperature_c = float(temp_s)
-        _last_humidity_pct = float(hum_s)
+        try:
+            tv = float(temp_s)
+            hv = float(hum_s)
+        except ValueError:
+            return
+        if not accept_finite("dht_temperature_c", tv):
+            return
+        if not accept_finite("dht_humidity_pct", hv):
+            return
+        _last_temperature_c = tv
+        _last_humidity_pct = hv
         _note_dht_raw(temp_raw=temp_s, hum_raw=hum_s, retain=True)
         return
-    value = float(raw)
+    try:
+        value = float(raw)
+    except ValueError:
+        return
+    if not accept_finite(leaf, value):
+        return
     if leaf == "power_w":
         _last_power_w = value
     elif leaf == "voltage_v":
