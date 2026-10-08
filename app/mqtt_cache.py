@@ -2,6 +2,8 @@
 
 v0.54: also tracks the API's own MQTT link state (monotonic), see link_down_for_s().
 v0.70: capped in-memory HEALTH event log (link / leaf stale / device online|offline).
+v0.72: optional JSON persistence (MAGNETO_STATE_PATH) for the six TTL leaves, power
+       history, and events. Restored leaves never stamp _live_at; see README.
 """
 from __future__ import annotations
 
@@ -227,6 +229,25 @@ _device_pending_tasks: dict[str, asyncio.Task | None] = {"sabretooth": None, "ap
 # Reset in _mark_link_up so a retained offline LWT replay (even if retain=0 on some brokers)
 # silently refreshes the baseline instead of being treated as a live flip.
 _device_seen_since_connect: dict[str, bool] = {"sabretooth": False, "apocalypse": False}
+
+# v0.72 persistence — six TTL leaves only (raw MQTT payload strings + wall time of last LIVE)
+# Restored marker: wall age for 504 "restored, last update N s ago"; never written into _live_at.
+# True age is at most the restored age, so it can only overstate staleness (equal retain keeps it).
+_TTL_LEAF_KEYS: tuple[str, ...] = (
+    "power_w",
+    "voltage_v",
+    "current_a",
+    "frequency_hz",
+    "energy_wh",
+    "dht",
+)
+_raw_by_leaf: dict[str, str | None] = {k: None for k in _TTL_LEAF_KEYS}
+# dht uses two raws joined only for save; tracked separately:
+_raw_dht_temp: str | None = None
+_raw_dht_hum: str | None = None
+_live_wall_at: dict[str, float] = {}  # topic -> wall time of last live stamp
+_restored_wall: dict[str, float | None] = {k: None for k in _TTL_LEAF_KEYS}
+_restored_raw: dict[str, str | None] = {k: None for k in _TTL_LEAF_KEYS}  # dht: "temp\0hum"
 
 
 def _leaf_topics(key: str) -> tuple[str, ...]:
@@ -640,6 +661,73 @@ def get_last_sentinel_d9() -> str | None:
     return _last_sentinel_d9
 
 
+def restored_wall_age_s(leaf: str) -> float | None:
+    """Wall age for a restored TTL leaf, or None if not restored.
+
+    Negative ages (clock stepped backwards) are clamped to 0 — restored values
+    stay 504 regardless; systemd-time-wait-sync is not required (60 s future /
+    24 h guards on load cover wild clocks).
+    """
+    t = _restored_wall.get(leaf)
+    if t is None:
+        return None
+    age = time.time() - t
+    if age < 0:
+        return 0.0
+    return age
+
+
+def clear_restored(leaf: str) -> None:
+    _restored_wall[leaf] = None
+    _restored_raw[leaf] = None
+
+
+def _note_raw_and_retain(leaf: str, raw: str, *, retain: bool) -> None:
+    """Track raw payload; on retain vs restored, compare RAW strings (not floats).
+
+    Equal → keep restored age (true age is at most the restored age, so it can
+    only overstate staleness). Different → clear restored → age unknown path.
+    dht: caller passes a sentinel; use note_dht_raw instead.
+    """
+    if leaf == "dht":
+        return
+    _raw_by_leaf[leaf] = raw
+    if not retain:
+        clear_restored(leaf)
+        return
+    if _restored_wall.get(leaf) is None:
+        return
+    prev = _restored_raw.get(leaf)
+    if prev is not None and prev == raw:
+        return  # keep restored age
+    clear_restored(leaf)
+
+
+def _note_dht_raw(*, temp_raw: str | None = None, hum_raw: str | None = None, retain: bool) -> None:
+    global _raw_dht_temp, _raw_dht_hum
+    if temp_raw is not None:
+        _raw_dht_temp = temp_raw
+    if hum_raw is not None:
+        _raw_dht_hum = hum_raw
+    if not retain:
+        clear_restored("dht")
+        return
+    if _restored_wall.get("dht") is None:
+        return
+    if _raw_dht_temp is None or _raw_dht_hum is None:
+        return
+    prev = _restored_raw.get("dht")
+    cur = f"{_raw_dht_temp}\0{_raw_dht_hum}"
+    # dht keeps restored age only if BOTH temperature and humidity match
+    if prev is not None and prev == cur:
+        return
+    clear_restored("dht")
+
+
+def _stamp_live_wall(topic: str) -> None:
+    _live_wall_at[topic] = time.time()
+
+
 async def _set_power(value: float, *, live: bool = False) -> None:
     """Cache last power_w; when live=True append (time.time(), w) to the ring buffer."""
     global _last_power_w
@@ -885,6 +973,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             continue
                         # v0.69: ring buffer only on live (retain=0), same rule as _live_at
                         await _set_power(value, live=not message.retain)
+                        _note_raw_and_retain("power_w", raw, retain=bool(message.retain))
                         log.debug("cached power_w=%s live=%s", value, not message.retain)
                     elif topic == STATUS_TOPIC:
                         if raw not in ("online", "offline"):
@@ -900,6 +989,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             log.warning("ignore non-numeric dht temperature: %r", raw)
                             continue
                         await _set_temperature(value)
+                        _note_dht_raw(temp_raw=raw, retain=bool(message.retain))
                         log.debug("cached dht temperature_c=%s", value)
                     elif topic == DHT_HUM_TOPIC:
                         try:
@@ -908,6 +998,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             log.warning("ignore non-numeric dht humidity: %r", raw)
                             continue
                         await _set_humidity(value)
+                        _note_dht_raw(hum_raw=raw, retain=bool(message.retain))
                         log.debug("cached dht humidity_pct=%s", value)
                     elif topic == SENTINEL_DOOR_TOPIC:
                         if raw not in ("OPEN", "CLOSED"):
@@ -947,6 +1038,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             log.warning("ignore non-numeric voltage_v payload: %r", raw)
                             continue
                         await _set_voltage(value)
+                        _note_raw_and_retain("voltage_v", raw, retain=bool(message.retain))
                         log.debug("cached voltage_v=%s", value)
                     elif topic == CURRENT_TOPIC:
                         try:
@@ -955,6 +1047,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             log.warning("ignore non-numeric current_a payload: %r", raw)
                             continue
                         await _set_current(value)
+                        _note_raw_and_retain("current_a", raw, retain=bool(message.retain))
                         log.debug("cached current_a=%s", value)
                     elif topic == FREQUENCY_TOPIC:
                         try:
@@ -963,6 +1056,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             log.warning("ignore non-numeric frequency_hz payload: %r", raw)
                             continue
                         await _set_frequency(value)
+                        _note_raw_and_retain("frequency_hz", raw, retain=bool(message.retain))
                         log.debug("cached frequency_hz=%s", value)
                     elif topic == ENERGY_TOPIC:
                         try:
@@ -971,6 +1065,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             log.warning("ignore non-numeric energy_wh payload: %r", raw)
                             continue
                         await _set_energy(value)
+                        _note_raw_and_retain("energy_wh", raw, retain=bool(message.retain))
                         log.debug("cached energy_wh=%s", value)
                     elif topic == SENTINEL_D1_TOPIC:
                         if raw not in ("ON", "OFF"):
@@ -1095,6 +1190,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                     # v0.50: only valid payloads reach here (bad ones `continue` above).
                     if not message.retain:
                         _live_at[topic] = _clock()
+                        _stamp_live_wall(topic)
                         leaf = _topic_to_leaf(topic)
                         if leaf is not None:
                             _on_leaf_live(leaf)
@@ -1104,7 +1200,441 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
         except Exception as exc:  # noqa: BLE001 — reconnect loop
             _mark_link_down()  # v0.54: keeps the first-failure time across retries
             log.warning("MQTT error: %s; retry in 3s", exc)
+            retry = 0.05 if os.environ.get("MAGNETO_TEST_FAST") else 3.0
             try:
-                await asyncio.wait_for(stop.wait(), timeout=3.0)
+                await asyncio.wait_for(stop.wait(), timeout=retry)
             except asyncio.TimeoutError:
                 pass
+
+
+
+# --- v0.72 state snapshot / restore -------------------------------------------------
+
+def _leaf_live_wall(leaf: str) -> float | None:
+    topics = _leaf_topics(leaf)
+    if not topics:
+        return None
+    walls = [_live_wall_at[t] for t in topics if t in _live_wall_at]
+    if len(walls) != len(topics):
+        return None
+    return min(walls)
+
+
+def build_state_payload() -> dict:
+    """Build JSON-serialisable snapshot (no secrets, no link/debounce/mono)."""
+    leaves: dict[str, object] = {}
+    # power_w
+    if _last_power_w is not None and _raw_by_leaf.get("power_w") is not None:
+        t = _leaf_live_wall("power_w") or _restored_wall.get("power_w")
+        if t is not None:
+            leaves["power_w"] = {"v": _raw_by_leaf["power_w"], "t": float(t)}
+    for leaf, getter in (
+        ("voltage_v", get_last_voltage_v),
+        ("current_a", get_last_current_a),
+        ("frequency_hz", get_last_frequency_hz),
+        ("energy_wh", get_last_energy_wh),
+    ):
+        val = getter()
+        raw = _raw_by_leaf.get(leaf)
+        if val is not None and raw is not None:
+            t = _leaf_live_wall(leaf) or _restored_wall.get(leaf)
+            if t is not None:
+                leaves[leaf] = {"v": raw, "t": float(t)}
+    if (
+        _last_temperature_c is not None
+        and _last_humidity_pct is not None
+        and _raw_dht_temp is not None
+        and _raw_dht_hum is not None
+    ):
+        t = _leaf_live_wall("dht") or _restored_wall.get("dht")
+        if t is not None:
+            leaves["dht"] = {
+                "v_temp": _raw_dht_temp,
+                "v_hum": _raw_dht_hum,
+                "t": float(t),
+            }
+    # history (copy; prune by wall window)
+    now = time.time()
+    cutoff = now - POWER_HISTORY_WINDOW_S
+    hist = [[float(t), float(w)] for t, w in _power_history if t >= cutoff]
+    if len(hist) > POWER_HISTORY_MAXLEN:
+        hist = hist[-POWER_HISTORY_MAXLEN:]
+    events = list(_events)[-EVENTS_MAXLEN:]
+    return {
+        "boot_t": float(_boot_t),
+        "leaves": leaves,
+        "power_history": hist,
+        "events": events,
+    }
+
+
+def _parse_float_raw(raw: str) -> float | None:
+    try:
+        return float(raw.strip())
+    except ValueError:
+        return None
+
+
+def apply_state_payload(data: dict) -> None:
+    """Apply a validated envelope. Restored leaves never get _live_at.
+
+    Restore never appends events (loads into the deque only). Device online/offline
+    rows are history only — baselines and device dedupe are not seeded (v0.70
+    silent baseline on first post-connect message still applies).
+    Open restored leaf 'stale' seeds logged-stale so the first LIVE closes with
+    'fresh'. Open restored mqtt 'down' seeds down-logged so first SUBACK closes
+    with 'up' (dur_s includes API downtime) — v0.72 exception to 'first connect
+    is not an up'. A restart while the broker is still down does not log a second
+    'down'.
+    """
+    global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
+    global _last_energy_wh, _last_temperature_c, _last_humidity_pct
+    global _raw_dht_temp, _raw_dht_hum
+    global _mqtt_down_logged, _mqtt_down_event_t
+
+    leaves = data.get("leaves")
+    if isinstance(leaves, dict):
+        for leaf, body in leaves.items():
+            if leaf not in _TTL_LEAF_KEYS or not isinstance(body, dict):
+                log.warning("state: skip bad leaf %r", leaf)
+                continue
+            t = body.get("t")
+            if not isinstance(t, (int, float)):
+                log.warning("state: skip leaf %s (bad t)", leaf)
+                continue
+            try:
+                if leaf == "dht":
+                    vt = body.get("v_temp")
+                    vh = body.get("v_hum")
+                    if not isinstance(vt, str) or not isinstance(vh, str):
+                        log.warning("state: skip dht (bad raw)")
+                        continue
+                    tf = _parse_float_raw(vt)
+                    hf = _parse_float_raw(vh)
+                    if tf is None or hf is None:
+                        log.warning("state: skip dht (non-numeric)")
+                        continue
+                    _last_temperature_c = tf
+                    _last_humidity_pct = hf
+                    _raw_dht_temp = vt
+                    _raw_dht_hum = vh
+                    _raw_by_leaf["dht"] = None
+                    _restored_wall["dht"] = float(t)
+                    _restored_raw["dht"] = f"{vt}\0{vh}"
+                else:
+                    v = body.get("v")
+                    if not isinstance(v, str):
+                        log.warning("state: skip leaf %s (bad v)", leaf)
+                        continue
+                    fv = _parse_float_raw(v)
+                    if fv is None:
+                        log.warning("state: skip leaf %s (non-numeric)", leaf)
+                        continue
+                    if leaf == "power_w":
+                        _last_power_w = fv
+                    elif leaf == "voltage_v":
+                        _last_voltage_v = fv
+                    elif leaf == "current_a":
+                        _last_current_a = fv
+                    elif leaf == "frequency_hz":
+                        _last_frequency_hz = fv
+                    elif leaf == "energy_wh":
+                        _last_energy_wh = fv
+                    _raw_by_leaf[leaf] = v
+                    _restored_wall[leaf] = float(t)
+                    _restored_raw[leaf] = v
+            except Exception as exc:  # noqa: BLE001
+                log.warning("state: skip leaf %s (%s)", leaf, type(exc).__name__)
+    elif leaves is not None:
+        log.warning("state: leaves section dropped (wrong type)")
+
+    hist = data.get("power_history")
+    if isinstance(hist, list):
+        now = time.time()
+        cutoff = now - POWER_HISTORY_WINDOW_S
+        _power_history.clear()
+        for item in hist:
+            try:
+                if not isinstance(item, (list, tuple)) or len(item) != 2:
+                    continue
+                t, w = float(item[0]), float(item[1])
+                if t >= cutoff:
+                    _power_history.append((t, w))
+            except (TypeError, ValueError):
+                continue
+        while len(_power_history) > POWER_HISTORY_MAXLEN:
+            _power_history.popleft()
+    elif hist is not None:
+        log.warning("state: power_history section dropped (wrong type)")
+
+    events = data.get("events")
+    if isinstance(events, list):
+        _events.clear()
+        # Do not seed device dedupe or baselines from restored rows.
+        device_keys = {"sabretooth", "apocalypse"}
+        for item in events:
+            if not isinstance(item, dict):
+                continue
+            key = item.get("key")
+            state = item.get("state")
+            t = item.get("t")
+            if not isinstance(key, str) or not isinstance(state, str):
+                continue
+            if not isinstance(t, (int, float)):
+                continue
+            ev: dict[str, object] = {"t": float(t), "key": key, "state": state}
+            dur = item.get("dur_s")
+            if isinstance(dur, (int, float)):
+                ev["dur_s"] = int(dur)
+            _events.append(ev)
+            if key in device_keys:
+                continue  # history only
+            if key == "mqtt":
+                _event_last_state[key] = state
+            elif key in _LEAF_KEYS:
+                _event_last_state[key] = state
+        while len(_events) > EVENTS_MAXLEN:
+            _events.popleft()
+        # Seed open episodes from newest-first scan
+        _seed_open_episodes_from_events()
+    elif events is not None:
+        log.warning("state: events section dropped (wrong type)")
+
+
+def _seed_open_episodes_from_events() -> None:
+    """From restored events (oldest→newest in deque), seed open mqtt down / leaf stale."""
+    global _mqtt_down_logged, _mqtt_down_event_t
+    # Walk oldest to newest
+    last_mqtt: tuple[str, float] | None = None
+    last_leaf: dict[str, tuple[str, float]] = {}
+    for ev in _events:
+        key = str(ev["key"])
+        state = str(ev["state"])
+        t = float(ev["t"])  # type: ignore[arg-type]
+        if key == "mqtt" and state in ("down", "up"):
+            last_mqtt = (state, t)
+        elif key in _LEAF_KEYS and state in ("stale", "fresh"):
+            last_leaf[key] = (state, t)
+    if last_mqtt is not None and last_mqtt[0] == "down":
+        # Open restored down: first SUBACK will log up (v0.72 exception).
+        # If broker still down after restart, _mqtt_down_logged blocks a second down.
+        _mqtt_down_logged = True
+        _mqtt_down_event_t = last_mqtt[1]
+        _event_last_state["mqtt"] = "down"
+    for key, (state, t) in last_leaf.items():
+        if state == "stale":
+            # Seed logged-stale so first LIVE closes with fresh. Do NOT seed _live_at.
+            _leaf_logged_stale[key] = True
+            _leaf_stale_since_wall[key] = t
+            _leaf_stale_suppressed[key] = False
+            _event_last_state[key] = "stale"
+
+
+async def state_worker(stop: asyncio.Event) -> None:
+    """Persist every SAVE_INTERVAL_S; skip if unchanged. Write errors are soft."""
+    from app.state_persist import SAVE_INTERVAL_S, save_payload, state_path
+
+    interval = 0.05 if os.environ.get("MAGNETO_TEST_FAST") else SAVE_INTERVAL_S
+    while not stop.is_set():
+        try:
+            try:
+                await asyncio.wait_for(stop.wait(), timeout=interval)
+            except asyncio.TimeoutError:
+                pass
+            if stop.is_set():
+                break
+            path = state_path()
+            if path is None:
+                continue
+            async with _lock:
+                payload = build_state_payload()
+            await save_payload(path, payload)
+        except asyncio.CancelledError:
+            raise
+        except Exception as exc:  # noqa: BLE001
+            log.warning("state_worker error: %s", exc)
+
+
+async def save_state_now() -> None:
+    """Final flush (clean shutdown)."""
+    from app.state_persist import save_payload, state_path
+
+    path = state_path()
+    if path is None:
+        return
+    async with _lock:
+        payload = build_state_payload()
+    await save_payload(path, payload)
+
+
+def save_state_now_sync() -> bool:
+    """Sync flush for pytest (no running event loop required)."""
+    import asyncio
+    from app.state_persist import _atomic_write_sync, fingerprint, SCHEMA_VERSION
+    from app.state_persist import state_path
+    import app.state_persist as sp
+
+    path = state_path()
+    if path is None:
+        return False
+    payload = build_state_payload()
+    payload = dict(payload)
+    payload["schema_version"] = SCHEMA_VERSION
+    payload["saved_at"] = time.time()
+    fp = fingerprint(payload)
+    if fp == sp._last_saved_fingerprint:
+        return False
+    text = __import__("json").dumps(payload, separators=(",", ":"))
+    try:
+        _atomic_write_sync(path, text)
+    except Exception as exc:  # noqa: BLE001
+        sp._warn_write("state save failed: %s (keeping previous file)", exc)
+        return False
+    sp._last_saved_fingerprint = fp
+    return True
+
+
+def power_history_snapshot_sync() -> list[tuple[float, float]]:
+    now = time.time()
+    cutoff = now - POWER_HISTORY_WINDOW_S
+    while _power_history and _power_history[0][0] < cutoff:
+        _power_history.popleft()
+    return list(_power_history)
+
+
+
+def load_state_at_boot() -> None:
+    """Synchronously load MAGNETO_STATE_PATH before the MQTT worker starts."""
+    from app.state_persist import load_raw, state_path
+
+    path = state_path()
+    if path is None:
+        log.info("state persistence disabled (MAGNETO_STATE_PATH unset)")
+        return
+    data = load_raw(path)
+    if data is None:
+        return
+    apply_state_payload(data)
+    log.info(
+        "state restored from %s (leaves=%d history=%d events=%d)",
+        path,
+        len(data.get("leaves") or {}),
+        len(data.get("power_history") or []),
+        len(data.get("events") or []),
+    )
+
+
+def reset_for_tests() -> None:
+    """Clear in-memory caches (pytest only)."""
+    global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
+    global _last_energy_wh, _last_temperature_c, _last_humidity_pct
+    global _last_status, _last_apocalypse_status
+    global _raw_dht_temp, _raw_dht_hum
+    global _mqtt_down_logged, _mqtt_down_event_t, _link_down_wall, _link_down_since
+    global _boot_t
+    _last_power_w = None
+    _last_voltage_v = None
+    _last_current_a = None
+    _last_frequency_hz = None
+    _last_energy_wh = None
+    _last_temperature_c = None
+    _last_humidity_pct = None
+    _last_status = None
+    _last_apocalypse_status = None
+    _raw_dht_temp = None
+    _raw_dht_hum = None
+    _power_history.clear()
+    _events.clear()
+    _event_last_state.clear()
+    _live_at.clear()
+    _live_wall_at.clear()
+    for k in _TTL_LEAF_KEYS:
+        _raw_by_leaf[k] = None
+        _restored_wall[k] = None
+        _restored_raw[k] = None
+    for k in _LEAF_KEYS:
+        _leaf_logged_stale[k] = False
+        _leaf_stale_since_wall[k] = None
+        _leaf_stale_suppressed[k] = False
+        _leaf_ttl_anchor_mono[k] = None
+    _mqtt_down_logged = False
+    _mqtt_down_event_t = None
+    _link_down_wall = None
+    _link_down_since = _clock()  # down until connect (same as import)
+    for dkey in ("sabretooth", "apocalypse"):
+        _device_baseline[dkey] = None
+        _device_pending[dkey] = None
+        _device_seen_since_connect[dkey] = False
+        task = _device_pending_tasks.get(dkey)
+        if task is not None and not task.done():
+            task.cancel()
+        _device_pending_tasks[dkey] = None
+    _boot_t = time.time()
+
+
+def inject_live_for_tests(leaf: str, raw: str) -> None:
+    """pytest: simulate a live (retain=0) valid MQTT payload for a TTL leaf (sync)."""
+    global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
+    global _last_energy_wh, _last_temperature_c, _last_humidity_pct
+    if leaf == "dht":
+        temp_s, hum_s = raw.split(chr(10), 1)
+        _last_temperature_c = float(temp_s)
+        _last_humidity_pct = float(hum_s)
+        _note_dht_raw(temp_raw=temp_s, hum_raw=hum_s, retain=False)
+        for topic in (DHT_TEMP_TOPIC, DHT_HUM_TOPIC):
+            _live_at[topic] = _clock()
+            _stamp_live_wall(topic)
+        _on_leaf_live("dht")
+        return
+    value = float(raw)
+    if leaf == "power_w":
+        _last_power_w = value
+        _power_history.append((time.time(), value))
+    elif leaf == "voltage_v":
+        _last_voltage_v = value
+    elif leaf == "current_a":
+        _last_current_a = value
+    elif leaf == "frequency_hz":
+        _last_frequency_hz = value
+    elif leaf == "energy_wh":
+        _last_energy_wh = value
+    else:
+        raise ValueError(leaf)
+    _note_raw_and_retain(leaf, raw, retain=False)
+    topic = _leaf_topics(leaf)[0]
+    _live_at[topic] = _clock()
+    _stamp_live_wall(topic)
+    _on_leaf_live(leaf)
+
+
+def inject_retain_for_tests(leaf: str, raw: str) -> None:
+    """pytest: simulate a retained replay for a TTL leaf (no _live_at)."""
+    global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
+    global _last_energy_wh, _last_temperature_c, _last_humidity_pct
+    if leaf == "dht":
+        temp_s, hum_s = raw.split(chr(10), 1)
+        _last_temperature_c = float(temp_s)
+        _last_humidity_pct = float(hum_s)
+        _note_dht_raw(temp_raw=temp_s, hum_raw=hum_s, retain=True)
+        return
+    value = float(raw)
+    if leaf == "power_w":
+        _last_power_w = value
+    elif leaf == "voltage_v":
+        _last_voltage_v = value
+    elif leaf == "current_a":
+        _last_current_a = value
+    elif leaf == "frequency_hz":
+        _last_frequency_hz = value
+    elif leaf == "energy_wh":
+        _last_energy_wh = value
+    _note_raw_and_retain(leaf, raw, retain=True)
+
+
+def mark_link_up_for_tests() -> None:
+    """pytest: pretend SUBACKs done (may log mqtt up if open down was seeded)."""
+    _mark_link_up()
+
+
+def events_list_for_tests() -> list[dict[str, object]]:
+    return list(_events)

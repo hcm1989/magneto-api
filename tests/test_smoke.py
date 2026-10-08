@@ -12,6 +12,7 @@ os.environ["MQTT_HOST"] = os.environ.get("MQTT_HOST", "127.0.0.1")
 os.environ["MQTT_PORT"] = os.environ.get("MQTT_PORT", "1")
 os.environ.setdefault("MAGNETO_LINK_GRACE_S", "15")
 os.environ.setdefault("MAGNETO_STALE_TTL_S", "30")
+os.environ.setdefault("MAGNETO_TEST_FAST", "1")
 
 from fastapi.testclient import TestClient
 

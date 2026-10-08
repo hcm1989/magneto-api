@@ -1,7 +1,7 @@
 [Unit]
 Description=Magneto FastAPI gateway (QE CyberHome)
-After=network-online.target
-Wants=network-online.target
+After=network-online.target time-sync.target
+Wants=network-online.target time-sync.target
 
 [Service]
 Type=simple
@@ -9,6 +9,8 @@ User=homeassistant
 Group=homeassistant
 WorkingDirectory=/opt/magneto-api
 EnvironmentFile=-/etc/magneto-api.env
+Environment=MAGNETO_STATE_PATH=/var/lib/magneto-api/state.json
+StateDirectory=magneto-api
 ExecStart=/opt/magneto-api/.venv/bin/uvicorn app.main:app --host 192.168.68.109 --port 8000
 Restart=on-failure
 RestartSec=3
