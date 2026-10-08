@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import logging
 from dataclasses import dataclass
-from datetime import datetime, timezone
+from datetime import date, datetime, timedelta, timezone
 from typing import Any
 
 from app.energy_today import (
@@ -67,6 +67,9 @@ def get_snapshots() -> dict[str, Snap]:
 
 
 def get_snap(day_iso: str) -> Snap | None:
+    today = _today_iso()
+    if today is not None and day_iso > today:
+        return None
     return _snapshots.get(day_iso)
 
 
@@ -80,13 +83,17 @@ def consume_persist_request() -> bool:
 
 
 def export_for_persist() -> dict[str, Any] | None:
+    _trim()
     if not _snapshots:
         return None
     tz_name = magneto_tz_name()
+    today = _today_iso()
     out: dict[str, Any] = {}
     for day in sorted(_snapshots.keys()):
+        if today is not None and day > today:
+            continue
         out[day] = _snapshots[day].to_dict(tz_name)
-    return out
+    return out or None
 
 
 def import_from_persist(data: object) -> None:
@@ -131,6 +138,13 @@ def import_from_persist(data: object) -> None:
         loaded[key] = Snap(wh=int(wh), t=t_epoch, late=bool(late))
     if dropped_entry:
         log.warning("state: energy_snapshots dropped one or more bad entries")
+    # Ignore future-dated entries on load
+    today = _today_iso()
+    if today is not None:
+        before = len(loaded)
+        loaded = {k: v for k, v in loaded.items() if k <= today}
+        if len(loaded) < before:
+            log.warning("state: energy_snapshots dropped future-dated entries")
     _snapshots = loaded
     _trim()
 
@@ -155,12 +169,25 @@ def _parse_t(t_raw: object) -> float | None:
         return None
 
 
+def _today_iso() -> str | None:
+    tz = load_zone()
+    if tz is None:
+        return None
+    _s, _n, day_iso = local_day_bounds(tz)
+    return day_iso
+
+
 def _trim() -> None:
+    """Drop dates older than RETENTION_DAYS before today; ignore future dates."""
     global _snapshots
-    if len(_snapshots) <= RETENTION_DAYS:
+    today = _today_iso()
+    if today is None:
         return
-    keep = sorted(_snapshots.keys())[-RETENTION_DAYS:]
-    _snapshots = {k: _snapshots[k] for k in keep}
+    today_d = date.fromisoformat(today)
+    cutoff = (today_d - timedelta(days=RETENTION_DAYS)).isoformat()
+    _snapshots = {
+        k: v for k, v in _snapshots.items() if cutoff <= k <= today
+    }
 
 
 def on_live_energy(raw_wh: float, when: float | None = None) -> bool:
