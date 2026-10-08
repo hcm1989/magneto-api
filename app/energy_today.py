@@ -169,7 +169,8 @@ class EnergyDayState:
 
 _state: EnergyDayState | None = None
 # Confirm-before-accept (v0.75): one pending candidate; last_live unchanged until OK.
-_pending_wh: int | None = None
+_pending_base_wh: int | None = None  # first candidate value (re-baseline target)
+_pending_wh: int | None = None  # latest candidate value (consistency check)
 _pending_first_t: float | None = None
 _pending_last_t: float | None = None
 _pending_count: int = 0
@@ -184,11 +185,12 @@ def get_state() -> EnergyDayState | None:
 
 def reset_for_tests() -> None:
     global _state, _tz_warned_mono, _hook_warned_mono
-    global _pending_wh, _pending_first_t, _pending_last_t, _pending_count
-    global _reject_warned_mono
+    global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
+    global _pending_count, _reject_warned_mono
     _state = None
     _tz_warned_mono = None
     _hook_warned_mono = None
+    _pending_base_wh = None
     _pending_wh = None
     _pending_first_t = None
     _pending_last_t = None
@@ -272,7 +274,9 @@ def _warn_reject(msg: str, *args: object) -> None:
 
 
 def _clear_pending() -> None:
-    global _pending_wh, _pending_first_t, _pending_last_t, _pending_count
+    global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
+    global _pending_count
+    _pending_base_wh = None
     _pending_wh = None
     _pending_first_t = None
     _pending_last_t = None
@@ -307,8 +311,13 @@ def _old_gate_same_day(st: EnergyDayState, q: int, t: float, max_kw: float) -> b
 
 
 def _hold_pending(q: int, t: float, day_iso: str, baseline_wh: int | None) -> bool:
-    """Update pending candidate; confirm if ≥3 consistent over ≥10 min. Else False."""
-    global _pending_wh, _pending_first_t, _pending_last_t, _pending_count
+    """Update pending candidate; confirm if ≥3 consistent over ≥10 min. Else False.
+
+    `_pending_base_wh` is the first candidate value (re-baseline target on confirm).
+    `_pending_wh` is the latest (consistency/cap check); may climb without moving base.
+    """
+    global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
+    global _pending_count
     max_kw = energy_max_kw()
     if (
         _pending_wh is not None
@@ -318,12 +327,12 @@ def _hold_pending(q: int, t: float, day_iso: str, baseline_wh: int | None) -> bo
         _pending_count += 1
         _pending_last_t = t
         if q > _pending_wh:
-            _pending_wh = q  # climb after reset level
+            _pending_wh = q  # climb latest only; base stays
         if (
             _pending_count >= CONFIRM_MIN_COUNT
             and (t - _pending_first_t) >= CONFIRM_MIN_SPAN_S
         ):
-            return True  # caller confirms/rebaselines
+            return True  # caller confirms/rebaselines to _pending_base_wh
         _warn_reject(
             "energy today: hold pending (count=%s) day=%s baseline_wh=%s reading_wh=%s",
             _pending_count,
@@ -333,6 +342,7 @@ def _hold_pending(q: int, t: float, day_iso: str, baseline_wh: int | None) -> bo
         )
         return False
     # Replace / start candidate
+    _pending_base_wh = q
     _pending_wh = q
     _pending_first_t = t
     _pending_last_t = t
@@ -356,8 +366,14 @@ def _apply_accepted(
     *,
     rebaseline: bool,
 ) -> bool:
-    """Apply an accepted reading to day state. Always returns True."""
+    """Apply an accepted reading to day state. Always returns True.
+
+    On confirmed re-baseline: start_wh/since from the candidate's *first* value
+    and timestamp; last_live is the confirming reading ``q``.
+    """
     global _state
+    confirm_base = _pending_base_wh
+    confirm_first_t = _pending_first_t
     _clear_pending()
     day_start_epoch = day_start.timestamp()
     st = _state
@@ -390,10 +406,10 @@ def _apply_accepted(
                 yesterday_partial = False
 
         if rebaseline:
-            start_wh = q
-            start_t = t
+            start_wh = int(confirm_base) if confirm_base is not None else q
+            start_t = float(confirm_first_t) if confirm_first_t is not None else t
             partial = True
-            since = _hhmm_local(tz, t)
+            since = _hhmm_local(tz, start_t)
 
         _state = EnergyDayState(
             tz=tz_name,
@@ -413,16 +429,18 @@ def _apply_accepted(
 
     assert st is not None
     if rebaseline:
+        base = int(confirm_base) if confirm_base is not None else q
+        first_t = float(confirm_first_t) if confirm_first_t is not None else t
         log.warning(
             "energy today: re-baseline (confirmed) day=%s start_wh=%s reading_wh=%s",
             st.day,
-            st.start_wh,
+            base,
             q,
         )
-        st.start_wh = q
-        st.start_t = t
+        st.start_wh = base
+        st.start_t = first_t
         st.partial = True
-        st.since = _hhmm_local(tz, t)
+        st.since = _hhmm_local(tz, first_t)
         st.last_distinct_wh = q
         st.last_distinct_t = t
         st.last_live_wh = q

@@ -1043,3 +1043,61 @@ def test_as_decimal_rejects_numeric_strings(client, bills_file, monkeypatch):
     b = client.get("/telemetry/mystique/energy/bill-check", headers=_AUTH).json()["bills"][0]
     assert b["status"] == "invalid"
     et.set_wall_time_for_tests(None)
+
+
+
+def test_confirm_rebaseline_keeps_first_base(client, monkeypatch):
+    """Confirm must re-baseline to first candidate (0), not climbed latest.
+
+    Benje s3: 8000000, 0, 0, 1000 (+1h), 2000 (+2h) → today_kwh == 2.
+    """
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
+    mc.reset_for_tests()
+    t0 = _lisbon_epoch(2026, 10, 8, 12, 0, 0)
+    clock = _Clock(t0)
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    mc.inject_live_for_tests("energy_wh", "8000000")
+    clock.set(t0 + 60)
+    mc.inject_live_for_tests("energy_wh", "0")
+    clock.set(t0 + 120)
+    mc.inject_live_for_tests("energy_wh", "0")
+    assert et.get_state().start_wh == 8000000
+    clock.set(t0 + 3600)
+    mc.inject_live_for_tests("energy_wh", "1000")
+    assert et.get_state().start_wh == 0
+    assert et.get_state().last_live_wh == 1000
+    assert et.get_state().partial is True
+    assert et.get_state().since == "12:01"
+    clock.set(t0 + 7200)
+    mc.inject_live_for_tests("energy_wh", "2000")
+    r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
+    assert r.status_code == 200
+    assert r.json()["today_kwh"] == 2
+    assert r.json()["partial"] is True
+    et.set_wall_time_for_tests(None)
+
+
+def test_climbing_reset_confirms_start_zero(monkeypatch):
+    """8000000 then 0, 1000, 1000 over 12 min → start_wh==0, today==1."""
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    mc.inject_live_for_tests("energy_wh", "8000000")
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 1, 0))
+    assert et.on_live_energy(0.0) is False
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 6, 0))
+    assert et.on_live_energy(1000.0) is False  # climb latest; base stays 0
+    assert et._pending_base_wh == 0
+    assert et._pending_wh == 1000
+    clock.set(_lisbon_epoch(2026, 10, 8, 12, 12, 0))
+    assert et.on_live_energy(1000.0) is True
+    assert et.get_state().start_wh == 0
+    assert et.get_state().last_live_wh == 1000
+    assert et.get_state().since == "12:01"
+    assert (et.get_state().last_live_wh - et.get_state().start_wh) // 1000 == 1
+    et.set_wall_time_for_tests(None)
