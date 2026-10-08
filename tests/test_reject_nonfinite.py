@@ -143,7 +143,10 @@ def test_reject_rate_limit_and_counter(caplog):
     assert len(msgs) == 1, msgs
     assert mc.nonfinite_reject_count("power_w") == 5
 
-# --- Benje follow-up:class _Msg:
+
+# --- Benje follow-up: worker save path, restore t/dur, warning text --------------
+
+class _Msg:
     def __init__(self, topic: str, payload: str, retain: bool = False):
         self.topic = topic
         self.payload = payload.encode()
@@ -239,6 +242,7 @@ def test_worker_energy_snapshot_save_does_not_block_loop(monkeypatch, tmp_path):
     assert lags, "ticker must have sampled"
     assert max(lags) < 0.1, f"event loop blocked {max(lags):.3f}s by state save in worker"
 
+
 def test_restore_skips_nonfinite_leaf_t_and_event_t(tmp_path, monkeypatch):
     """NaN/inf leaf t or event t must not poison age or the next save."""
     now = time.time()
@@ -287,6 +291,7 @@ def test_restore_skips_nonfinite_leaf_t_and_event_t(tmp_path, monkeypatch):
     assert "mqtt" in keys
     text = json.dumps(mc.build_state_payload(), allow_nan=False)  # must be JSON-safe
     assert "NaN" not in text and "Infinity" not in text
+
 
 @pytest.mark.parametrize("dur", [float("inf"), float("nan")])
 def test_restore_event_dur_nonfinite_from_disk(tmp_path, monkeypatch, dur):
@@ -406,6 +411,7 @@ def test_uvicorn_survives_nonfinite_event_dur(tmp_path, monkeypatch):
             pr.wait(5)
         except subprocess.TimeoutExpired:
             pr.kill()
+
 
 def test_non_numeric_warning_texts_match_base(caplog):
     """Log greps rely on base 3fde9e2 wording (DHT has no 'payload' word)."""
