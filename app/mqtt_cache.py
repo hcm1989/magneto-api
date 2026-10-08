@@ -1551,8 +1551,13 @@ def power_history_snapshot_sync() -> list[tuple[float, float]]:
 
 
 def load_state_at_boot() -> None:
-    """Synchronously load MAGNETO_STATE_PATH before the MQTT worker starts."""
-    from app.state_persist import load_raw, state_path
+    """Synchronously load MAGNETO_STATE_PATH before the MQTT worker starts.
+
+    v0.75: if the envelope is rejected (stale saved_at, bad section, …) but the
+    file still parses as JSON, restore energy_snapshots alone so bill history
+    is not wiped on the next save.
+    """
+    from app.state_persist import load_raw, peek_json, state_path
 
     path = state_path()
     if path is None:
@@ -1560,6 +1565,17 @@ def load_state_at_boot() -> None:
         return
     data = load_raw(path)
     if data is None:
+        raw = peek_json(path)
+        if raw is not None:
+            snaps = raw.get("energy_snapshots")
+            if snaps is not None:
+                from app import energy_snapshots as esnap
+
+                esnap.import_from_persist(snaps)
+                log.warning(
+                    "state envelope discarded but energy_snapshots salvaged from %s",
+                    path,
+                )
         return
     apply_state_payload(data)
     log.info(
