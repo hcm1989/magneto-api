@@ -286,18 +286,29 @@ def test_write_failure_readonly_dir(tmp_path, monkeypatch, caplog):
     # file path inside read-only directory
     target = ro / "state.json"
     monkeypatch.setenv("MAGNETO_STATE_PATH", str(target))
+    import app.state_persist as sp
     from app.state_persist import reset_fingerprint
 
     reset_fingerprint()
+    # Test isolation only (product None-sentinel lives on #17 / v0.72.1):
+    # cold-start 0.0 mono still rate-limits when time.monotonic() < 60.
+    sp._last_write_warn_mono = time.monotonic() - sp._WRITE_WARN_INTERVAL_S
     mc.reset_for_tests()
     mc.inject_live_for_tests("power_w", "1")
+
+    def _boom(path, text):
+        raise PermissionError("read-only test inject")
+
+    monkeypatch.setattr(sp, "_atomic_write_sync", _boom)
     os.chmod(ro, 0o550)
     try:
         with caplog.at_level(logging.WARNING, logger="magneto_api.state"):
-            mc.save_state_now_sync()
+            saved = mc.save_state_now_sync()
+        assert saved is False
         assert any("save failed" in r.message for r in caplog.records)
         # still serving from memory
         assert mc.get_last_power_w() == pytest.approx(1.0)
+        assert not target.exists()
     finally:
         os.chmod(ro, 0o755)
 
