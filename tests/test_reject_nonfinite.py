@@ -287,3 +287,122 @@ def test_restore_skips_nonfinite_leaf_t_and_event_t(tmp_path, monkeypatch):
     assert "mqtt" in keys
     text = json.dumps(mc.build_state_payload(), allow_nan=False)  # must be JSON-safe
     assert "NaN" not in text and "Infinity" not in text
+
+@pytest.mark.parametrize("dur", [float("inf"), float("nan")])
+def test_restore_event_dur_nonfinite_from_disk(tmp_path, monkeypatch, dur):
+    """Non-finite dur_s must not crash boot; drop dur, keep the event."""
+    now = time.time()
+    path = tmp_path / "state.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "saved_at": now,
+                "leaves": {},
+                "power_history": [],
+                "events": [
+                    {
+                        "t": now - 5,
+                        "key": "power_w",
+                        "state": "fresh",
+                        "dur_s": dur,
+                    }
+                ],
+            },
+            separators=(",", ":"),
+        ),
+        encoding="utf-8",
+    )
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(path))
+    mc.load_state_at_boot()  # must not raise
+    assert len(mc._events) == 1
+    assert mc._events[0]["key"] == "power_w"
+    assert "dur_s" not in mc._events[0]
+
+
+def test_uvicorn_survives_nonfinite_event_dur(tmp_path, monkeypatch):
+    """Real uvicorn lifespan must stay up when state.json has dur_s=Infinity."""
+    import subprocess
+    import sys
+    import urllib.request
+
+    now = time.time()
+    path = tmp_path / "state.json"
+    path.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "saved_at": now,
+                "leaves": {},
+                "power_history": [],
+                "events": [
+                    {
+                        "t": now - 5,
+                        "key": "power_w",
+                        "state": "fresh",
+                        "dur_s": float("inf"),
+                    }
+                ],
+            },
+            separators=(",", ":"),
+        ),
+        encoding="utf-8",
+    )
+    env = {
+        **os.environ,
+        "MAGNETO_API_TOKEN": "ci-dummy-token-not-a-secret",
+        "MAGNETO_STATE_PATH": str(path),
+        "MAGNETO_TEST_FAST": "1",
+        "MQTT_HOST": "127.0.0.1",
+        "MQTT_PORT": "1",  # closed — worker retries, no broker needed
+        "PYTHONPATH": str(Path(__file__).resolve().parents[1]),
+    }
+    # pick a free port
+    import socket
+
+    s = socket.socket()
+    s.bind(("127.0.0.1", 0))
+    port = s.getsockname()[1]
+    s.close()
+    logf = tmp_path / "uv.log"
+    with open(logf, "w") as lf:
+        pr = subprocess.Popen(
+            [
+                sys.executable,
+                "-m",
+                "uvicorn",
+                "app.main:app",
+                "--host",
+                "127.0.0.1",
+                "--port",
+                str(port),
+                "--log-level",
+                "warning",
+            ],
+            cwd=str(Path(__file__).resolve().parents[1]),
+            env=env,
+            stdout=lf,
+            stderr=subprocess.STDOUT,
+        )
+    try:
+        ok = False
+        for _ in range(50):
+            if pr.poll() is not None:
+                break
+            try:
+                with urllib.request.urlopen(
+                    f"http://127.0.0.1:{port}/health", timeout=0.5
+                ) as r:
+                    if r.status == 200:
+                        ok = True
+                        break
+            except Exception:
+                time.sleep(0.1)
+        assert pr.poll() is None, f"uvicorn exited early: {logf.read_text()[-800:]}"
+        assert ok, f"health never 200: {logf.read_text()[-800:]}"
+    finally:
+        pr.terminate()
+        try:
+            pr.wait(5)
+        except subprocess.TimeoutExpired:
+            pr.kill()
