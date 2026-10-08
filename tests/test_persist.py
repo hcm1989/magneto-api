@@ -289,13 +289,13 @@ def test_write_failure_readonly_dir(tmp_path, monkeypatch, caplog):
     import app.state_persist as sp
     from app.state_persist import reset_fingerprint
 
+    # Isolation: reset_fingerprint clears fingerprint + write-warn rate limit
+    # (_last_write_warn_mono → None so the next failure always logs).
     reset_fingerprint()
-    # Test isolation only (product None-sentinel lives on #17 / v0.72.1):
-    # cold-start 0.0 mono still rate-limits when time.monotonic() < 60.
-    sp._last_write_warn_mono = time.monotonic() - sp._WRITE_WARN_INTERVAL_S
     mc.reset_for_tests()
     mc.inject_live_for_tests("power_w", "1")
-
+    # Deterministic IO failure (chmod alone is OS-dependent). Still exercises
+    # save_state_now_sync → _warn_write("state save failed: ...").
     def _boom(path, text):
         raise PermissionError("read-only test inject")
 
@@ -305,12 +305,52 @@ def test_write_failure_readonly_dir(tmp_path, monkeypatch, caplog):
         with caplog.at_level(logging.WARNING, logger="magneto_api.state"):
             saved = mc.save_state_now_sync()
         assert saved is False
-        assert any("save failed" in r.message for r in caplog.records)
+        assert any(
+            "save failed" in r.message for r in caplog.records
+        ), [r.message for r in caplog.records]
         # still serving from memory
         assert mc.get_last_power_w() == pytest.approx(1.0)
         assert not target.exists()
     finally:
         os.chmod(ro, 0o755)
+
+
+def test_first_save_failure_warns_under_young_monotonic(tmp_path, monkeypatch, caplog):
+    """Product fix: None sentinel — first failure logs even when monotonic < 60.
+
+    Does NOT call reset_fingerprint; starts from module default (None after fix,
+    was 0.0 which swallowed the warn when monotonic()==5.0).
+    """
+    import app.state_persist as sp
+
+    # Fresh module-level state as after import (no reset helper).
+    sp._last_write_warn_mono = None
+    sp._last_saved_fingerprint = None
+    monkeypatch.setattr(sp.time, "monotonic", lambda: 5.0)
+
+    target = tmp_path / "state.json"
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(target))
+    mc.reset_for_tests()
+    mc.inject_live_for_tests("power_w", "1")
+
+    def _boom(path, text):
+        raise PermissionError("read-only test inject")
+
+    monkeypatch.setattr(sp, "_atomic_write_sync", _boom)
+    with caplog.at_level(logging.WARNING, logger="magneto_api.state"):
+        saved = mc.save_state_now_sync()
+    assert saved is False
+    assert any(
+        "save failed" in r.message for r in caplog.records
+    ), [r.message for r in caplog.records]
+    # Second failure within 60s (same mono 5.0) is rate-limited
+    caplog.clear()
+    sp._last_saved_fingerprint = None
+    with caplog.at_level(logging.WARNING, logger="magneto_api.state"):
+        assert mc.save_state_now_sync() is False
+    assert not any("save failed" in r.message for r in caplog.records)
+    # Restore module warn state for later tests (monkeypatch undoes monotonic).
+    sp._last_write_warn_mono = None
 
 
 def test_negative_age_clamped(state_dir, client):
@@ -388,3 +428,52 @@ def test_restored_open_stale_closes_fresh_on_live(state_dir):
     states = [e["state"] for e in mc.events_list_for_tests() if e["key"] == "power_w"]
     assert "stale" in states
     assert "fresh" in states
+
+
+def test_now_w_null_after_restore_no_live(state_dir, client):
+    now = time.time()
+    state_dir.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "saved_at": now,
+                "leaves": {"power_w": {"v": "10", "t": now - 60}},
+                "power_history": [[now - 100, 9.0], [now - 60, 10.0]],
+                "events": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    mc.reset_for_tests()
+    mc.load_state_at_boot()
+    r = client.get("/telemetry/mystique/power/history", headers=_AUTH)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["now_w"] is None
+    assert len(body["samples"]) >= 1
+    assert body["min_w"] == pytest.approx(9.0)
+    assert body["max_w"] == pytest.approx(10.0)
+
+
+def test_now_w_number_after_live(state_dir, client):
+    now = time.time()
+    state_dir.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "saved_at": now,
+                "leaves": {"power_w": {"v": "10", "t": now - 60}},
+                "power_history": [[now - 100, 9.0], [now - 60, 10.0]],
+                "events": [],
+            }
+        ),
+        encoding="utf-8",
+    )
+    mc.reset_for_tests()
+    mc.load_state_at_boot()
+    mc.inject_live_for_tests("power_w", "12.5")
+    r = client.get("/telemetry/mystique/power/history", headers=_AUTH)
+    assert r.status_code == 200
+    body = r.json()
+    assert body["now_w"] == pytest.approx(12.5)
+    assert any(abs(w - 12.5) < 1e-6 for _, w in body["samples"])

@@ -20,7 +20,7 @@ STATE_MAX_AGE_S = 86400.0  # 24 h
 FUTURE_SLOP_S = 60.0
 SAVE_INTERVAL_S = 60.0
 _WRITE_WARN_INTERVAL_S = 60.0
-_last_write_warn_mono: float = 0.0
+_last_write_warn_mono: float | None = None
 _last_saved_fingerprint: str | None = None
 
 
@@ -34,7 +34,10 @@ def state_path() -> Path | None:
 def _warn_write(msg: str, *args: object) -> None:
     global _last_write_warn_mono
     now = time.monotonic()
-    if now - _last_write_warn_mono < _WRITE_WARN_INTERVAL_S:
+    if (
+        _last_write_warn_mono is not None
+        and now - _last_write_warn_mono < _WRITE_WARN_INTERVAL_S
+    ):
         return
     _last_write_warn_mono = now
     log.warning(msg, *args)
@@ -128,8 +131,10 @@ async def save_payload(path: Path, payload: dict[str, Any]) -> bool:
 
 
 def reset_fingerprint() -> None:
-    global _last_saved_fingerprint
+    """pytest helper: clear skip-fingerprint and write-warn rate limit."""
+    global _last_saved_fingerprint, _last_write_warn_mono
     _last_saved_fingerprint = None
+    _last_write_warn_mono = None
 
 
 def note_loaded_fingerprint(payload: dict[str, Any]) -> None:

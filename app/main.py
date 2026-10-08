@@ -35,6 +35,7 @@ v0.54: MQTT link-down marking on all 32 telemetry routes. Once the API's own MQT
        /health stays 200 "ok" and adds mqtt / mqtt_down_for_s (plain {"status":"ok"} when grace <= 0).
 v0.70: GET /events — capped in-memory HEALTH transition log (mqtt link, leaf stale/fresh,
        sabretooth/apocalypse online|offline). No new MQTT topics. Sentinel excluded.
+v0.72.1: power/history now_w is null until first LIVE power_w after start.
 v0.72: optional MAGNETO_STATE_PATH JSON persistence for the six TTL leaves, power history,
        and events. Restored TTL leaves → 504 "{leaf} stale: restored, last update N s ago"
        (never 200, never fake _live_at). Load before MQTT connect. See README.
@@ -179,7 +180,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.73.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.73.1", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -219,12 +220,14 @@ async def mystique_power_history(
             detail="no power_w history yet",
         )
     ws = [w for _, w in samples]
+    # v0.72.1: now_w null until first LIVE (retain=0) power_w after process start
+    now_w = None if live_age_s(POWER_TOPIC) is None else ws[-1]
     return {
         "window_s": int(POWER_HISTORY_WINDOW_S),
         "samples": [[t, w] for t, w in samples],
         "min_w": min(ws),
         "max_w": max(ws),
-        "now_w": ws[-1],
+        "now_w": now_w,
     }
 
 
