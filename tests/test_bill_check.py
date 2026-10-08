@@ -73,6 +73,9 @@ class _Clock:
     def set(self, epoch: float) -> None:
         self.t = epoch
 
+    def add(self, seconds: float) -> None:
+        self.t += seconds
+
 
 def _lisbon_epoch(y, m, d, hh=0, mm=0, ss=0) -> float:
     tz = ZoneInfo("Europe/Lisbon")
@@ -486,3 +489,107 @@ def test_hook_isolation_does_not_break_energy_today(monkeypatch):
     mc.inject_live_for_tests("energy_wh", "5000000")
     assert et.get_state() is not None
     monkeypatch.setattr(es, "on_live_energy", real)
+
+
+def test_spike_after_midnight_ignored_then_plausible_wins(monkeypatch):
+    """+50 kWh glitch just after midnight must not become the snapshot.
+
+    energy_today rejects day-open implausible upward jumps (MAGNETO_ENERGY_MAX_KW
+    / _plausible). Only the next accepted reading creates the snap.
+    """
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 10, 7, 23, 55, 0))
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    mc.inject_live_for_tests("energy_wh", "5000000")
+    assert es.get_snap("2026-10-07") is not None
+    assert et.on_live_energy is not None
+
+    # Spike +50 kWh at 00:05 — must not create Oct 8 snap (mqtt path)
+    clock.set(_lisbon_epoch(2026, 10, 8, 0, 5, 0))
+    mc.inject_live_for_tests("energy_wh", "5050000")
+    assert es.get_snap("2026-10-08") is None, (
+        f"spike poisoned snap: {es.get_snap('2026-10-08')}"
+    )
+    # energy_today must not have opened the day on the spike
+    st = et.get_state()
+    assert st is not None
+    assert st.day == "2026-10-07"
+    # Hook reports rejection
+    assert et.on_live_energy(5_050_000.0) is False
+
+    # Next plausible reading within carry window → snapshot
+    clock.set(_lisbon_epoch(2026, 10, 8, 0, 10, 0))
+    mc.inject_live_for_tests("energy_wh", "5001000")
+    snap = es.get_snap("2026-10-08")
+    assert snap is not None
+    assert snap.wh == 5001000
+    assert snap.late is False
+    assert et.get_state().day == "2026-10-08"
+    et.set_wall_time_for_tests(None)
+
+
+def test_downward_reset_accepted_like_energy_today(monkeypatch):
+    """energy_today re-baselines on decreases (does not reject); snapshots follow.
+
+    A downward reading is accepted (return True) and updates snapshot last_live /
+    may become the day's snap if none yet.
+    """
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    mc.inject_live_for_tests("energy_wh", "8000000")
+    assert es.get_snap("2026-10-08") is not None
+    assert es.get_snap("2026-10-08").wh == 8000000
+
+    clock.add(60.0)
+    # Same-day decrease: energy_today re-baselines and returns True
+    assert et.on_live_energy(1_000_000.0) is True
+    # Via inject: snapshots _last_live updates (snap for day already exists — unchanged)
+    mc.inject_live_for_tests("energy_wh", "1000000")
+    assert es.get_snap("2026-10-08").wh == 8000000  # first snap kept
+    # But carry chain / last live for next day follows the accepted decrease:
+    # seed next day
+    clock.set(_lisbon_epoch(2026, 10, 9, 0, 5, 0))
+    mc.inject_live_for_tests("energy_wh", "1000000")
+    snap9 = es.get_snap("2026-10-09")
+    assert snap9 is not None
+    # Within window → current wh
+    assert snap9.wh == 1000000
+    et.set_wall_time_for_tests(None)
+
+
+def test_same_day_implausible_jump_not_fed_to_snapshots(monkeypatch):
+    """Same-day +50 kWh re-baselines energy_today but must not update snapshot last_live."""
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
+    mc.reset_for_tests()
+    clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    mc.inject_live_for_tests("energy_wh", "9000000")
+    assert es.get_snap("2026-10-08").wh == 9000000
+
+    clock.add(60.0)
+    assert et.on_live_energy(9_050_000.0) is False
+    mc.inject_live_for_tests("energy_wh", "9050000")
+    # Snap unchanged; energy_today rebaselined
+    assert es.get_snap("2026-10-08").wh == 9000000
+    assert et.get_state().start_wh == 9050000
+
+    # Next day carry must use last *accepted* snapshot live (9_000_000), not the spike.
+    # Accept a small reading first so last_live for snapshots is still 9000000…
+    # (spike was not fed). Open Oct 9 from 9000000.
+    clock.set(_lisbon_epoch(2026, 10, 9, 0, 5, 0))
+    # 9001000 vs snapshot last_live 9000000 — plausible; et day-open vs et last_live
+    # which is 9050000 after rebaseline — jump down → accepted as decrease day-open.
+    mc.inject_live_for_tests("energy_wh", "9001000")
+    snap = es.get_snap("2026-10-09")
+    assert snap is not None
+    assert snap.wh == 9001000
+    et.set_wall_time_for_tests(None)
+

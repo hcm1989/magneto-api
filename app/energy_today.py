@@ -214,13 +214,19 @@ def _finite_wh(raw_wh: float) -> bool:
     return isinstance(raw_wh, (int, float)) and math.isfinite(float(raw_wh))
 
 
-def on_live_energy(raw_wh: float, when: float | None = None) -> None:
-    """Update day baseline from a LIVE energy_wh. Never raises."""
-    global _state
+def on_live_energy(raw_wh: float, when: float | None = None) -> bool:
+    """Update day baseline from a LIVE energy_wh. Never raises.
+
+    Returns True if the reading is accepted for downstream consumers (v0.75
+    snapshots). False for non-finite / bad tz / day-open implausible upward
+    jump vs prior last_live / same-day implausible re-baseline. Decreases
+    still re-baseline (accepted) — energy_today does not reject resets.
+    """
     try:
-        _on_live_energy_inner(raw_wh, when)
+        return _on_live_energy_inner(raw_wh, when)
     except Exception as exc:  # noqa: BLE001
         _warn_hook_once(exc)
+        return False
 
 
 def _warn_hook_once(exc: BaseException) -> None:
@@ -234,23 +240,43 @@ def _warn_hook_once(exc: BaseException) -> None:
     )
 
 
-def _on_live_energy_inner(raw_wh: float, when: float | None) -> None:
+def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
+    """Return True if the reading is accepted for snapshots / last_live chain."""
     global _state
     if not _finite_wh(raw_wh):
         log.warning("energy today: ignore non-finite energy_wh %r", raw_wh)
-        return
+        return False
     t = wall_time() if when is None else when
     q = quantize_wh(float(raw_wh))
     max_kw = energy_max_kw()
     tz = load_zone()
     if tz is None:
-        return
+        return False
     tz_name = magneto_tz_name()
     day_start, _nxt, day_iso = local_day_bounds(tz, t)
     day_start_epoch = day_start.timestamp()
 
     st = _state
     if st is None or st.day != day_iso or st.tz != tz_name:
+        # Reject day-open upward glitch vs prior last_live (same MAGNETO_ENERGY_MAX_KW
+        # gate as same-day path). Do not update state — next plausible reading opens.
+        # Decreases are allowed (meter reset/swap); energy_today never rejects them.
+        if (
+            st is not None
+            and st.last_live_wh is not None
+            and st.last_live_t is not None
+            and q > st.last_live_wh
+            and not _plausible(q - st.last_live_wh, t - st.last_live_t, max_kw)
+        ):
+            log.warning(
+                "energy today: ignore day-open implausible jump day=%s "
+                "prior_wh=%s reading_wh=%s",
+                day_iso,
+                st.last_live_wh,
+                q,
+            )
+            return False
+
         # Yesterday only if stored day is exactly the previous local calendar day
         yesterday_start: int | None = None
         yesterday_partial: bool | None = None
@@ -294,7 +320,7 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> None:
             last_distinct_wh=q,
             last_distinct_t=t,
         )
-        return
+        return True
 
     assert st is not None
 
@@ -317,14 +343,14 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> None:
 
     if q < st.start_wh:
         _rebaseline("reset")
-        return
+        return True  # decreases accepted (re-baseline); not rejected
     if st.last_distinct_wh is not None and q < st.last_distinct_wh:
         _rebaseline("reset")
-        return
+        return True
 
     if not _plausible(q - st.start_wh, t - st.start_t, max_kw):
         _rebaseline("implausible from baseline")
-        return
+        return False  # applied to energy_today state, not for snapshots
 
     if (
         st.last_distinct_wh is not None
@@ -333,13 +359,14 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> None:
         and not _plausible(q - st.last_distinct_wh, t - st.last_distinct_t, max_kw)
     ):
         _rebaseline("implausible distinct jump")
-        return
+        return False
 
     if st.last_distinct_wh is None or q != st.last_distinct_wh:
         st.last_distinct_wh = q
         st.last_distinct_t = t
     st.last_live_wh = q
     st.last_live_t = t
+    return True
 
 
 def snapshot_today(current_raw_wh: float | None) -> dict[str, Any] | None:

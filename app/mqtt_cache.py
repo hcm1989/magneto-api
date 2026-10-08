@@ -1068,25 +1068,27 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         await _set_energy(value)
                         _note_raw_and_retain("energy_wh", raw, retain=bool(message.retain))
                         if not message.retain:
+                            accepted = False
                             try:
                                 from app import energy_today as et
 
-                                et.on_live_energy(value)
+                                accepted = bool(et.on_live_energy(value))
                             except Exception as exc:  # noqa: BLE001
                                 log.warning(
                                     "energy today hook isolated: %s",
                                     type(exc).__name__,
                                 )
-                            try:
-                                from app import energy_snapshots as esnap
+                            if accepted:
+                                try:
+                                    from app import energy_snapshots as esnap
 
-                                if esnap.on_live_energy(value):
-                                    await save_state_now()
-                            except Exception as exc:  # noqa: BLE001
-                                log.warning(
-                                    "energy snapshots hook isolated: %s",
-                                    type(exc).__name__,
-                                )
+                                    if esnap.on_live_energy(value):
+                                        await save_state_now()
+                                except Exception as exc:  # noqa: BLE001
+                                    log.warning(
+                                        "energy snapshots hook isolated: %s",
+                                        type(exc).__name__,
+                                    )
                         log.debug("cached energy_wh=%s", value)
                     elif topic == SENTINEL_D1_TOPIC:
                         if raw not in ("ON", "OFF"):
@@ -1658,23 +1660,25 @@ def inject_live_for_tests(leaf: str, raw: str) -> None:
     _stamp_live_wall(topic)
     _on_leaf_live(leaf)
     if leaf == "energy_wh":
+        accepted = False
         try:
             from app import energy_today as et
 
-            et.on_live_energy(value)
+            accepted = bool(et.on_live_energy(value))
         except Exception as exc:  # noqa: BLE001
             log.warning(
                 "energy today hook isolated: %s", type(exc).__name__
             )
-        try:
-            from app import energy_snapshots as esnap
+        if accepted:
+            try:
+                from app import energy_snapshots as esnap
 
-            if esnap.on_live_energy(value):
-                save_state_now_sync()
-        except Exception as exc:  # noqa: BLE001
-            log.warning(
-                "energy snapshots hook isolated: %s", type(exc).__name__
-            )
+                if esnap.on_live_energy(value):
+                    save_state_now_sync()
+            except Exception as exc:  # noqa: BLE001
+                log.warning(
+                    "energy snapshots hook isolated: %s", type(exc).__name__
+                )
 
 
 def inject_retain_for_tests(leaf: str, raw: str) -> None:
