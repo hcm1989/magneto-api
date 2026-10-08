@@ -178,31 +178,39 @@ def test_one_kwh_step_10s_does_not_trip(client, monkeypatch):
     et.set_wall_time_for_tests(None)
 
 
-def test_sustained_345_kw_worst_case_baseline_24h_never_trips(monkeypatch):
-    """Baseline just before a tick; 3.45 kW across a long same-day run never re-baselines.
+def test_sustained_345_kw_worst_case_baseline_10s_steps_never_trips(monkeypatch):
+    """Worst-case baseline just before a 1 kWh tick; 3.45 kW at 10 s steps for 8 h.
 
-    Stay inside one civil day (23 h) so midnight rollover is not confused with a trip.
+    Without the +1000 Wh quantum slack this trips around ~1050–1500 s; with slack it
+    must never re-baseline inside the same civil day.
     """
     monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
     monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
     clock = _Clock(_lisbon_epoch(2026, 6, 1, 0, 30, 0))
     mc.reset_for_tests()
     et.set_wall_time_for_tests(clock)
-    # Worst case: reading just below a quantum boundary, then steps up
-    start_raw = 1_000_499.0  # quantize → 1_000_000
-    mc.inject_live_for_tests("energy_wh", str(start_raw))
-    baseline = et.get_state().start_wh
-    assert baseline == 1_000_000
+    # Baseline at a whole-kWh boundary (as the meter publishes after quantize)
+    baseline_wh = 1_000_000
+    mc.inject_live_for_tests("energy_wh", str(baseline_wh))
+    assert et.get_state().start_wh == baseline_wh
+    # Immediate next tick (+1 kWh) — worst case right after baseline
+    clock.add(10.0)
+    mc.inject_live_for_tests("energy_wh", str(baseline_wh + 1000))
+    assert et.get_state().start_wh == baseline_wh
     rate_wh_per_s = 3.45 * 1000.0 / 3600.0
     t0 = clock.t
-    # 23 hours of samples (still 2026-06-01 in Lisbon)
-    for step in range(1, 24):
-        clock.set(t0 + step * 3600)
-        wh = start_raw + rate_wh_per_s * (clock.t - t0)
-        mc.inject_live_for_tests("energy_wh", str(wh))
+    # 8 hours @ 10 s → 2880 steps (stays on 2026-06-01)
+    steps = int(8 * 3600 / 10)
+    for step in range(1, steps + 1):
+        elapsed = step * 10.0
+        clock.set(t0 + elapsed)
+        # Continuous 3.45 kW from the post-tick instant, quantized to whole kWh
+        cont = (baseline_wh + 1000) + rate_wh_per_s * elapsed
+        q = int(round(cont / 1000.0) * 1000)
+        mc.inject_live_for_tests("energy_wh", str(q))
         assert et.get_state().day == "2026-06-01"
-        assert et.get_state().start_wh == baseline, (
-            f"re-baselined at step={step} start={et.get_state().start_wh}"
+        assert et.get_state().start_wh == baseline_wh, (
+            f"re-baselined at t=+{elapsed:.0f}s q={q} start={et.get_state().start_wh}"
         )
     et.set_wall_time_for_tests(None)
 
@@ -569,3 +577,41 @@ def test_504_beats_no_baseline_waiting(client, state_dir, monkeypatch):
     assert et.get_state() is None  # would be 503 if we got past 504
     r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
     assert r.status_code == 504
+
+def test_tz_valueerror_etc_localtime_503_once(client, monkeypatch, caplog):
+    monkeypatch.setenv("MAGNETO_TZ", "/etc/localtime")
+    clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
+    mc.reset_for_tests()
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    with caplog.at_level(logging.ERROR, logger="magneto_api.energy_today"):
+        # inject sets the leaf; on_live hook must not raise (tz ValueError logged)
+        mc.inject_live_for_tests("energy_wh", "1000000")
+        assert et.get_state() is None
+        r1 = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
+        r2 = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
+    assert r1.status_code == 503
+    assert r2.status_code == 503
+    assert r1.json()["detail"] == "no energy today yet"
+    errs = [r for r in caplog.records if "timezone" in r.message]
+    assert len(errs) >= 1
+    assert len(errs) <= 2  # rate-limited, not per request
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    et.set_wall_time_for_tests(None)
+
+
+def test_tz_valueerror_europe_dotdot_503_once(client, monkeypatch, caplog):
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/../x")
+    clock = _Clock(_lisbon_epoch(2026, 10, 8, 12, 0, 0))
+    mc.reset_for_tests()
+    et.set_wall_time_for_tests(clock)
+    mc.mark_link_up_for_tests()
+    with caplog.at_level(logging.ERROR, logger="magneto_api.energy_today"):
+        mc.inject_live_for_tests("energy_wh", "1000000")  # hook must not raise
+        assert et.get_state() is None
+        r = client.get("/telemetry/mystique/energy/today", headers=_AUTH)
+    assert r.status_code == 503
+    assert r.json()["detail"] == "no energy today yet"
+    assert any("timezone" in r.message and "ValueError" in r.message for r in caplog.records)
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    et.set_wall_time_for_tests(None)

@@ -27,7 +27,6 @@ _HOOK_WARN_INTERVAL_S = 60.0
 _wall_time: Callable[[], float] = time.time
 _tz_warned_mono: float | None = None
 _hook_warned_mono: float | None = None
-_tz_ok_logged: bool = False
 
 
 def wall_time() -> float:
