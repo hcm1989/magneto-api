@@ -87,13 +87,10 @@ def export_for_persist() -> dict[str, Any] | None:
     if not _snapshots:
         return None
     tz_name = magneto_tz_name()
-    today = _today_iso()
     out: dict[str, Any] = {}
     for day in sorted(_snapshots.keys()):
-        if today is not None and day > today:
-            continue
         out[day] = _snapshots[day].to_dict(tz_name)
-    return out or None
+    return out
 
 
 def import_from_persist(data: object) -> None:
@@ -138,13 +135,7 @@ def import_from_persist(data: object) -> None:
         loaded[key] = Snap(wh=int(wh), t=t_epoch, late=bool(late))
     if dropped_entry:
         log.warning("state: energy_snapshots dropped one or more bad entries")
-    # Ignore future-dated entries on load
-    today = _today_iso()
-    if today is not None:
-        before = len(loaded)
-        loaded = {k: v for k, v in loaded.items() if k <= today}
-        if len(loaded) < before:
-            log.warning("state: energy_snapshots dropped future-dated entries")
+    # Keep future-dated entries in storage (clock may be behind); get_snap hides them.
     _snapshots = loaded
     _trim()
 
@@ -178,16 +169,22 @@ def _today_iso() -> str | None:
 
 
 def _trim() -> None:
-    """Drop dates older than RETENTION_DAYS before today; ignore future dates."""
+    """Age-prune relative to the *newest* stored date (not wall clock).
+
+    Never delete future-dated keys (clock-behind / NTP). Ignore them in
+    get_snap / served results only. Also enforce a count cap of RETENTION_DAYS.
+    """
     global _snapshots
-    today = _today_iso()
-    if today is None:
+    if not _snapshots:
         return
-    today_d = date.fromisoformat(today)
-    cutoff = (today_d - timedelta(days=RETENTION_DAYS)).isoformat()
-    _snapshots = {
-        k: v for k, v in _snapshots.items() if cutoff <= k <= today
-    }
+    newest = max(_snapshots.keys())
+    newest_d = date.fromisoformat(newest)
+    cutoff = (newest_d - timedelta(days=RETENTION_DAYS)).isoformat()
+    # Keep future-dated entries; only drop those older than newest−400d
+    _snapshots = {k: v for k, v in _snapshots.items() if k >= cutoff}
+    if len(_snapshots) > RETENTION_DAYS:
+        keep = sorted(_snapshots.keys())[-RETENTION_DAYS:]
+        _snapshots = {k: _snapshots[k] for k in keep}
 
 
 def on_live_energy(raw_wh: float, when: float | None = None) -> bool:
@@ -233,12 +230,14 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
 
     created = False
     if day_iso not in _snapshots:
-        # Rule for date D when first live on D arrives at t
+        # Rule for date D when first accepted live on D arrives at t.
+        # Never carry a pre-midnight value across a confirmed decrease/reset.
         if t - m_epoch <= CARRY_OVER_S:
             snap = Snap(wh=q, t=t, late=False)
         elif (
             _last_live_t is not None
             and _last_live_wh is not None
+            and q >= _last_live_wh
             and m_epoch - CARRY_OVER_S <= _last_live_t < m_epoch
         ):
             snap = Snap(wh=_last_live_wh, t=_last_live_t, late=False)
