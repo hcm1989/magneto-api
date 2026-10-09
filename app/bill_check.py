@@ -333,7 +333,10 @@ def _evaluate_bill_inner(raw: object, today: date | None) -> dict[str, Any]:
         out["reason"] = "counter decreased"
         return out
 
-    our_kwh = Decimal((wh1 - wh0) // 1000)
+    # v0.79: exact Wh delta → kWh to 0.1 (was whole-kWh floor)
+    our_kwh = (Decimal(wh1 - wh0) / Decimal(1000)).quantize(
+        Decimal("0.1"), rounding=ROUND_HALF_UP
+    )
     late = bool(snap_start["late"]) or bool(snap_end["late"])
     our_eur = eur_for(our_kwh, days)
     delta_kwh = our_kwh - billed_kwh
