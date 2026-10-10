@@ -64,8 +64,17 @@ def quantize_wh(raw_wh: float) -> int:
 
 
 def kwh_tenths(delta_wh: int) -> float:
-    """Non-negative Wh delta → kWh rounded to 0.1."""
-    return round(max(0, int(delta_wh)) / 1000.0, 1)
+    """Non-negative Wh delta → kWh at 0.1 with ROUND_HALF_UP (same as bill_check).
+
+    Python ``round`` on floats is half-even *and* float-noisy (150 Wh → 0.1).
+    Use Decimal half-up so today/yesterday match bill our_kwh tenths.
+    """
+    from decimal import Decimal, ROUND_HALF_UP
+
+    d = (Decimal(max(0, int(delta_wh))) / Decimal(1000)).quantize(
+        Decimal("0.1"), rounding=ROUND_HALF_UP
+    )
+    return float(d)
 
 
 def _warn_tz_once(exc: BaseException) -> None:

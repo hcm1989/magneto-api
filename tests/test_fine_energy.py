@@ -240,3 +240,60 @@ def test_bill_our_kwh_uses_wh_delta(tmp_path, monkeypatch, client):
 def test_openapi_version_079(client):
     r = client.get("/openapi.json")
     assert r.json()["info"]["version"] == "0.79.0"
+
+
+def test_kwh_tenths_half_up_matches_bill():
+    """0.1 kWh rounding is Decimal ROUND_HALF_UP (not float round / banker's).
+
+    Fails at 20c51bc where kwh_tenths used round(wh/1000, 1):
+      150 Wh → 0.1 (float), 250 Wh → 0.2 (float/banker-ish).
+    Half-up: 50→0.1, 150→0.2, 250→0.3. Same mode as bill_check our_kwh.
+    """
+    assert et.kwh_tenths(0) == 0.0
+    assert et.kwh_tenths(49) == 0.0
+    assert et.kwh_tenths(50) == 0.1  # exactly halfway → up
+    assert et.kwh_tenths(100) == 0.1
+    assert et.kwh_tenths(150) == 0.2
+    assert et.kwh_tenths(231) == 0.2
+    assert et.kwh_tenths(250) == 0.3
+    assert et.kwh_tenths(300) == 0.3
+    # bill path agreement on +100 Wh
+    from decimal import Decimal, ROUND_HALF_UP
+    bill = float(
+        (Decimal(100) / Decimal(1000)).quantize(Decimal("0.1"), rounding=ROUND_HALF_UP)
+    )
+    assert et.kwh_tenths(100) == bill == 0.1
+
+
+def test_today_after_absorb_sequence_100_then_300(client):
+    """Deterministic: absorb, +100 → 0.1, +300 from baseline → 0.3."""
+    t0 = 1_700_000_000.0
+    et.set_wall_time_for_tests(lambda: t0)
+    mc.inject_live_for_tests("energy_wh", ONGRID)
+    et.set_wall_time_for_tests(lambda: t0 + 10)
+    mc.inject_live_for_tests("energy_wh", OFFGRID)
+    assert et.get_state().start_wh == int(OFFGRID)
+    r = client.get("/telemetry/mystique/energy/today", headers=_auth())
+    assert r.json()["today_kwh"] == 0.0
+    et.set_wall_time_for_tests(lambda: t0 + 70)
+    mc.inject_live_for_tests("energy_wh", str(int(OFFGRID) + 100))  # 6288331
+    r = client.get("/telemetry/mystique/energy/today", headers=_auth())
+    assert r.json()["today_kwh"] == 0.1
+    et.set_wall_time_for_tests(lambda: t0 + 130)
+    mc.inject_live_for_tests("energy_wh", str(int(OFFGRID) + 300))  # 6288531
+    r = client.get("/telemetry/mystique/energy/today", headers=_auth())
+    assert r.json()["today_kwh"] == 0.3
+
+
+def test_today_plus_50_wh_after_absorb_half_up(client):
+    """6288281 = absorb +50 Wh → 0.05 → 0.1 kWh (half-up)."""
+    t0 = 1_700_000_000.0
+    et.set_wall_time_for_tests(lambda: t0)
+    mc.inject_live_for_tests("energy_wh", ONGRID)
+    et.set_wall_time_for_tests(lambda: t0 + 10)
+    mc.inject_live_for_tests("energy_wh", OFFGRID)
+    et.set_wall_time_for_tests(lambda: t0 + 40)
+    mc.inject_live_for_tests("energy_wh", "6288281")
+    r = client.get("/telemetry/mystique/energy/today", headers=_auth())
+    assert r.status_code == 200
+    assert r.json()["today_kwh"] == 0.1
