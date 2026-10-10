@@ -441,3 +441,273 @@ def test_hours_save_does_not_block_loop(monkeypatch, tmp_path):
     assert "energy_hours" in data or "energy_day" in data
     assert lags
     assert max(lags) < 0.1, f"event loop blocked {max(lags):.3f}s"
+
+
+# --- Benje must-fix: re-baseline Σ == today; Infinity restore; nits ---
+
+
+def _today_exact_wh() -> int | None:
+    st = et.get_state()
+    if st is None or st.last_live_wh is None:
+        return None
+    return int(st.last_live_wh) - int(st.start_wh)
+
+
+def _sum_today_hours_wh() -> int:
+    eh = _eh()
+    st = et.get_state()
+    if st is None:
+        return 0
+    return sum(int(b["wh"]) for b in eh._days.get(st.day, {}).values())
+
+
+def test_rebaseline_decrease_hours_sum_equals_today():
+    """Confirmed meter decrease: Σ hour wh == today Wh (not leftover pre-confirm)."""
+    t0 = _epoch(2026, 10, 9, 6, 0, 0)
+    et.set_wall_time_for_tests(lambda: t0)
+    # Force fine_seen so absorb does not swallow climbs
+    et._fine_seen = True  # type: ignore[attr-defined]
+    base = 6_280_000
+    assert et.on_live_energy(float(base), when=t0)
+    # ~2 h @ 1 kW
+    for i in range(1, 721):
+        ti = t0 + 10 * i
+        et.set_wall_time_for_tests(lambda ti=ti: ti)
+        assert et.on_live_energy(float(base + i * 1000 * 10 / 3600), when=ti)
+    # Consistent low series → confirm re-baseline
+    low0 = 1000
+    for i in range(0, 80):
+        ti = t0 + 10 * 721 + 10 * i
+        et.set_wall_time_for_tests(lambda ti=ti: ti)
+        et.on_live_energy(float(low0 + i), when=ti)
+    tw = _today_exact_wh()
+    sw = _sum_today_hours_wh()
+    assert tw is not None
+    assert sw == tw, f"Σhours={sw} today={tw}"
+
+
+def test_rebaseline_jump_hours_sum_equals_today():
+    t0 = _epoch(2026, 10, 9, 6, 0, 0)
+    et.set_wall_time_for_tests(lambda: t0)
+    et._fine_seen = True  # type: ignore[attr-defined]
+    base = 6_280_000
+    assert et.on_live_energy(float(base), when=t0)
+    wh = base
+    for i in range(1, 361):
+        ti = t0 + 10 * i
+        wh = base + int(i * 1000 * 10 / 3600)
+        et.set_wall_time_for_tests(lambda ti=ti: ti)
+        assert et.on_live_energy(float(wh), when=ti)
+    for i in range(0, 80):
+        ti = t0 + 10 * 361 + 10 * i
+        et.set_wall_time_for_tests(lambda ti=ti: ti)
+        et.on_live_energy(float(wh + 20000 + 3 * i), when=ti)
+    tw = _today_exact_wh()
+    sw = _sum_today_hours_wh()
+    assert tw is not None
+    assert sw == tw, f"Σhours={sw} today={tw}"
+
+
+def test_get_total_is_kwh_tenths_of_sum_wh_not_today_kwh_overwrite(client):
+    """After re-baseline, GET total must equal kwh_tenths(Σ wh), not a hidden today_kwh."""
+    t0 = _epoch(2026, 10, 9, 6, 0, 0)
+    et.set_wall_time_for_tests(lambda: t0)
+    et._fine_seen = True  # type: ignore[attr-defined]
+    mc.inject_live_for_tests("energy_wh", "6280000")
+    for i in range(1, 100):
+        ti = t0 + 10 * i
+        et.set_wall_time_for_tests(lambda ti=ti: ti)
+        mc.inject_live_for_tests("energy_wh", str(6280000 + i * 3))
+    for i in range(0, 80):
+        ti = t0 + 10 * 100 + 10 * i
+        et.set_wall_time_for_tests(lambda ti=ti: ti)
+        mc.inject_live_for_tests("energy_wh", str(1000 + i))
+    r = _get_hours(client)
+    assert r.status_code == 200, r.text
+    body = r.json()["today"]
+    eh = _eh()
+    s = eh.kwh_tenths(sum(b["wh"] for b in body["buckets"]))
+    assert body["total"] == s
+
+
+@pytest.mark.parametrize("seed", [0, 1, 2, 7, 13, 42, 99, 128, 200, 299])
+def test_randomized_hours_equal_today_invariant(seed):
+    """Seeded multi-step invariant: Σ hour wh == today wh (absorb/coarse/gap/jump/decrease)."""
+    import random
+
+    eh = _eh()
+    r = random.Random(seed)
+    t0 = _epoch(2026, 10, 9, r.randint(0, 20), r.randint(0, 59))
+    clock = {"t": t0}
+    et.set_wall_time_for_tests(lambda: clock["t"])
+    true = 6_280_000 + r.randint(0, 999)
+    fine = False
+    coarse = False
+    viol = []
+
+    def pub():
+        return int(true // 1000) * 1000 if (not fine or coarse) else int(true)
+
+    mc.inject_live_for_tests("energy_wh", str(pub()))
+    for _ in range(r.randint(80, 400)):
+        k = r.random()
+        dt = 10
+        if k < 0.008:
+            dt = r.randint(16 * 60, 2 * 3600)
+        elif k < 0.012 and not fine:
+            fine = True
+        elif k < 0.016 and fine:
+            coarse = not coarse
+        elif k < 0.020:
+            true = max(0, true - r.randint(1000, 500000))
+        elif k < 0.024:
+            true += r.randint(3000, 50000)
+        clock["t"] += dt
+        true += r.uniform(0, 3.45) * 1000 * dt / 3600
+        mc.inject_live_for_tests("energy_wh", str(pub()))
+        st = et.get_state()
+        if st is None or getattr(et, "_pending_wh", None) is not None:
+            continue
+        tw = int(st.last_live_wh) - int(st.start_wh)
+        sw = sum(int(b["wh"]) for b in eh._days.get(st.day, {}).values())
+        if sw != tw:
+            viol.append((sw, tw))
+    assert viol == [], f"breaks={len(viol)} first={viol[0]}"
+
+
+@pytest.mark.parametrize("mut", ["meter_inf", "meter_nan", "wh_inf", "wh_nan"])
+def test_restore_nonfinite_energy_hours_never_raises(mut, tmp_path, monkeypatch):
+    eh = _eh()
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(tmp_path / "state.json"))
+    t0 = _epoch(2026, 10, 9, 10, 0, 0)
+    et.set_wall_time_for_tests(lambda: t0)
+    et._fine_seen = True  # type: ignore[attr-defined]
+    mc.inject_live_for_tests("energy_wh", "6280000")
+    et.set_wall_time_for_tests(lambda: t0 + 10)
+    mc.inject_live_for_tests("energy_wh", "6280050")
+    mc.save_state_now_sync()
+    p = Path(os.environ["MAGNETO_STATE_PATH"])
+    d = json.loads(p.read_text())
+    h = d["energy_hours"]
+    b0 = next(iter(h["days"].values()))["buckets"]
+    if mut == "meter_inf":
+        h["meter_wh"] = float("inf")
+    elif mut == "meter_nan":
+        h["meter_wh"] = float("nan")
+    elif mut == "wh_inf":
+        b0[0]["wh"] = float("inf")
+    elif mut == "wh_nan":
+        b0[0]["wh"] = float("nan")
+    p.write_text(json.dumps(d))
+    mc.reset_for_tests()
+    et.reset_for_tests()
+    eh.reset_for_tests()
+    mc.load_state_at_boot()  # must never raise
+    for v in eh._days.values():
+        for b in v.values():
+            assert isinstance(b["wh"], int) and b["wh"] >= 0
+
+
+def test_uvicorn_survives_energy_hours_infinity(tmp_path, monkeypatch):
+    """Real process start: Infinity in energy_hours must not exit uvicorn (code 3)."""
+    import subprocess
+    import sys
+    import textwrap
+
+    state = tmp_path / "state.json"
+    state.write_text(
+        json.dumps(
+            {
+                "schema_version": 1,
+                "saved_at": time.time(),
+                "leaves": {},
+                "power_history": [],
+                "events": [],
+                "energy_hours": {
+                    "tz": "Europe/Lisbon",
+                    "meter_wh": float("inf"),
+                    "meter_t": time.time(),
+                    "days": {
+                        "2026-10-09": {
+                            "buckets": [
+                                {
+                                    "start": "2026-10-09T10:00:00+01:00",
+                                    "wh": float("inf"),
+                                    "partial": False,
+                                }
+                            ]
+                        }
+                    },
+                },
+            }
+        )
+    )
+    env = os.environ.copy()
+    env["MAGNETO_STATE_PATH"] = str(state)
+    env["MAGNETO_API_TOKEN"] = "ci-dummy-token-not-a-secret"
+    env["MQTT_HOST"] = "127.0.0.1"
+    env["MQTT_PORT"] = "1"
+    env["MAGNETO_LINK_GRACE_S"] = "0"
+    env["PYTHONPATH"] = str(Path(__file__).resolve().parents[1])
+    script = textwrap.dedent(
+        """
+        import os
+        from app.mqtt_cache import load_state_at_boot, reset_for_tests
+        from app import energy_hours as eh, energy_today as et, state_persist as sp
+        reset_for_tests(); et.reset_for_tests(); eh.reset_for_tests(); sp.reset_fingerprint()
+        load_state_at_boot()  # lifespan calls this — must not raise
+        print("BOOT_OK")
+        """
+    )
+    proc = subprocess.run(
+        [sys.executable, "-c", script],
+        env=env,
+        capture_output=True,
+        text=True,
+        timeout=15,
+        cwd=str(Path(__file__).resolve().parents[1]),
+    )
+    assert proc.returncode == 0, proc.stderr
+    assert "BOOT_OK" in proc.stdout
+
+
+def test_new_hour_in_progress_not_partial_without_gap(client):
+    t0 = _epoch(2026, 10, 10, 10, 59, 50)
+    off = _inject_prime(t0 - 600, 5_000_000)
+    et.set_wall_time_for_tests(lambda: t0)
+    mc.inject_live_for_tests("energy_wh", str(off + 20))
+    t1 = _epoch(2026, 10, 10, 11, 0, 5)  # 15 s gap < CARRY
+    et.set_wall_time_for_tests(lambda: t1)
+    mc.inject_live_for_tests("energy_wh", str(off + 40))
+    r = _get_hours(client)
+    assert r.status_code == 200
+    cur = [b for b in r.json()["today"]["buckets"] if b["in_progress"]]
+    assert len(cur) == 1
+    assert cur[0]["start"] == "2026-10-10T11:00:00+01:00"
+    assert cur[0]["partial"] is False
+
+
+def test_coarse_hold_restores_meter_t_so_resume_not_partial():
+    """Long coarse hold must refresh _meter_t; fine resume must not mark gap partial."""
+    eh = _eh()
+    # Establish in 09:xx, then continuous fine into 10:xx (bucket not boot-partial)
+    t0 = _epoch(2026, 10, 10, 9, 50, 0)
+    off = _inject_prime(t0, 6_288_000)
+    t_h = _epoch(2026, 10, 10, 10, 5, 0)
+    et.set_wall_time_for_tests(lambda: t_h)
+    mc.inject_live_for_tests("energy_wh", str(off + 100))
+    start = "2026-10-10T10:00:00+01:00"
+    assert eh._days["2026-10-10"][start]["partial"] is False
+    meter_before = eh._meter_t
+    # Coarse floor holds for >15 min inside the same hour
+    for i in range(100):
+        ti = t_h + 10 + 10 * i
+        et.set_wall_time_for_tests(lambda ti=ti: ti)
+        assert et.on_live_energy(float((off // 1000) * 1000), when=ti) is True
+    assert eh._meter_t is not None and eh._meter_t > meter_before
+    # Resume fine 30 s after last coarse (< CARRY_OVER_S)
+    t_resume = t_h + 10 + 10 * 100 + 30
+    et.set_wall_time_for_tests(lambda: t_resume)
+    mc.inject_live_for_tests("energy_wh", str(off + 250))
+    b = eh._days["2026-10-10"][start]
+    assert b["partial"] is False
