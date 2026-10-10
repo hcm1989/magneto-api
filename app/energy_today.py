@@ -674,6 +674,15 @@ def snapshot_today(current_raw_wh: float | None) -> dict[str, Any] | None:
     # While a glitch candidate is pending, keep serving from last accepted.
     if _pending_wh is not None and st.last_live_wh is not None:
         q = int(st.last_live_wh)
+    # Coarse floor in the MQTT leaf cache must not under-report today after rEa+.
+    elif (
+        _fine_seen
+        and st.last_live_wh is not None
+        and int(q) % OLD_GRID_WH == 0
+        and int(q) == (int(st.last_live_wh) // OLD_GRID_WH) * OLD_GRID_WH
+        and int(q) < int(st.last_live_wh)
+    ):
+        q = int(st.last_live_wh)
     today_kwh = kwh_tenths(q - st.start_wh)
     yesterday_kwh: float | None = None
     yesterday_partial: bool | None = None

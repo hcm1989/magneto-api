@@ -422,3 +422,16 @@ def _lisbon(y, m, d, hh=0, mm=0, ss=0):
     from zoneinfo import ZoneInfo
 
     return datetime(y, m, d, hh, mm, ss, tzinfo=ZoneInfo("Europe/Lisbon")).timestamp()
+
+
+def test_snapshot_today_ignores_coarse_leaf_cache():
+    """GET /today passes mqtt leaf cache; coarse floor must not under-report."""
+    t0 = _lisbon(2026, 10, 9, 12)
+    et.set_wall_time_for_tests(lambda: t0)
+    et.on_live_energy(6288000.0, when=t0)
+    et.on_live_energy(6288231.0, when=t0 + 10)
+    et.on_live_energy(6288731.0, when=t0 + 70)
+    assert et.snapshot_today(6288731.0)["today_kwh"] == 0.5
+    # Leaf cache shows coarse floor (as mqtt ingest would)
+    body = et.snapshot_today(6288000.0)
+    assert body["today_kwh"] == 0.5, body
