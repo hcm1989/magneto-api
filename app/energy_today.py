@@ -1,6 +1,7 @@
-"""v0.73/v0.79 — energy today from Mystique energy_wh (read-only, no new MQTT topics).
+"""v0.73/v0.79/v0.80 — energy today from Mystique energy_wh (read-only, no new MQTT topics).
 
 v0.79: QUANTUM_WH=1 (wire round); SLACK_WH=1000 (jump gate); today/yesterday 0.1 kWh; rEa+ absorb.
+v0.80: accepted-live hourly buckets via energy_hours (sibling state key; schema_version 1).
 Day baselines in optional state.json key energy_day (schema_version stays 1).
 """
 from __future__ import annotations
@@ -224,6 +225,12 @@ def reset_for_tests() -> None:
     _pending_last_t = None
     _pending_count = 0
     _reject_warned_mono = None
+    try:
+        from app import energy_hours as eh
+
+        eh.reset_for_tests()
+    except Exception:  # noqa: BLE001
+        pass
 
 
 def export_for_persist() -> dict[str, Any] | None:
@@ -456,6 +463,42 @@ def _maybe_absorb_transition(st: EnergyDayState, q: int, t: float) -> int:
     return step
 
 
+
+def _notify_hours(
+    *,
+    day_iso: str,
+    tz_name: str,
+    tz: ZoneInfo,
+    q: int,
+    t: float,
+    absorbed: int,
+    rebaseline: bool,
+    prev_day_iso: str | None,
+    day_open: bool = False,
+    baseline_wh: int | None = None,
+    day_partial: bool = False,
+) -> None:
+    """Best-effort hour bucket update (isolated; never affects accept)."""
+    try:
+        from app import energy_hours as eh
+
+        eh.on_accepted(
+            day_iso=day_iso,
+            tz_name=tz_name,
+            tz=tz,
+            q=q,
+            t=t,
+            absorbed=absorbed,
+            rebaseline=rebaseline,
+            prev_day_iso=prev_day_iso,
+            day_open=day_open,
+            baseline_wh=baseline_wh,
+            day_partial=day_partial,
+        )
+    except Exception as exc:  # noqa: BLE001
+        log.warning("energy hours hook isolated: %s", type(exc).__name__)
+
+
 def _apply_accepted(
     q: int,
     t: float,
@@ -543,6 +586,21 @@ def _apply_accepted(
         _state.last_live_t = t
         _state.last_distinct_wh = q
         _state.last_distinct_t = t
+        _notify_hours(
+            day_iso=day_iso,
+            tz_name=tz_name,
+            tz=tz,
+            q=q,
+            t=t,
+            absorbed=int(absorbed),
+            rebaseline=rebaseline,
+            prev_day_iso=(
+                st.day if st is not None and st.tz == tz_name else None
+            ),
+            day_open=True,
+            baseline_wh=int(_state.start_wh),
+            day_partial=bool(_state.partial),
+        )
         return True
 
     assert st is not None
@@ -565,14 +623,34 @@ def _apply_accepted(
         st.last_distinct_t = t
         st.last_live_wh = q
         st.last_live_t = t
+        _notify_hours(
+            day_iso=day_iso,
+            tz_name=tz_name,
+            tz=tz,
+            q=q,
+            t=t,
+            absorbed=0,
+            rebaseline=True,
+            prev_day_iso=None,
+        )
         return True
 
-    _maybe_absorb_transition(st, q, t)
+    absorbed = _maybe_absorb_transition(st, q, t)
     if st.last_distinct_wh is None or q != st.last_distinct_wh:
         st.last_distinct_wh = q
         st.last_distinct_t = t
     st.last_live_wh = q
     st.last_live_t = t
+    _notify_hours(
+        day_iso=day_iso,
+        tz_name=tz_name,
+        tz=tz,
+        q=q,
+        t=t,
+        absorbed=int(absorbed),
+        rebaseline=False,
+        prev_day_iso=None,
+    )
     return True
 
 
