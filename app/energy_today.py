@@ -1,6 +1,6 @@
-"""v0.73 — energy today from Mystique energy_wh (read-only, no new MQTT topics).
+"""v0.73/v0.79 — energy today from Mystique energy_wh (read-only, no new MQTT topics).
 
-Whole-kWh display; quantize to nearest 1000 Wh before math (float exact to 2^24 Wh).
+v0.79: QUANTUM_WH=1 (wire round); SLACK_WH=1000 (jump gate); today/yesterday 0.1 kWh; rEa+ absorb.
 Day baselines in optional state.json key energy_day (schema_version stays 1).
 """
 from __future__ import annotations
@@ -18,7 +18,10 @@ log = logging.getLogger("magneto_api.energy_today")
 
 CARRY_OVER_S = 15 * 60.0
 MIN_PLAUSIBILITY_WINDOW_S = 15 * 60.0
-QUANTUM_WH = 1000  # one Ea+ step; added on top of MAX_KW×window everywhere
+QUANTUM_WH = 1  # v0.79 whole-Wh wire rounding
+SLACK_WH = 1000  # jump-gate slack: coarse 1000 Wh ticks still arrive pre-flash / fallback
+OLD_GRID_WH = 1000  # pre-rEa+ publish grid (detect first off-grid live)
+TRANSITION_GAP_S = 5 * 60.0  # absorb only if gap since last accepted ≤ this
 DEFAULT_TZ = "Europe/Lisbon"
 DEFAULT_MAX_KW = 5.0
 _TZ_WARN_INTERVAL_S = 60.0
@@ -57,8 +60,22 @@ def energy_max_kw() -> float:
 
 
 def quantize_wh(raw_wh: float) -> int:
-    """Nearest 1000 Wh (Ea+ 1 kWh steps; float safe only to 2^24 Wh)."""
+    """Nearest QUANTUM_WH (v0.79: 1 Wh)."""
     return int(round(raw_wh / float(QUANTUM_WH)) * QUANTUM_WH)
+
+
+def kwh_tenths(delta_wh: int) -> float:
+    """Non-negative Wh delta → kWh at 0.1 with ROUND_HALF_UP (same as bill_check).
+
+    Python ``round`` on floats is half-even *and* float-noisy (150 Wh → 0.1).
+    Use Decimal half-up so today/yesterday match bill our_kwh tenths.
+    """
+    from decimal import Decimal, ROUND_HALF_UP
+
+    d = (Decimal(max(0, int(delta_wh))) / Decimal(1000)).quantize(
+        Decimal("0.1"), rounding=ROUND_HALF_UP
+    )
+    return float(d)
 
 
 def _warn_tz_once(exc: BaseException) -> None:
@@ -124,7 +141,7 @@ class EnergyDayState:
     last_distinct_t: float | None = None
 
     def to_dict(self) -> dict[str, Any]:
-        return {
+        out: dict[str, Any] = {
             "tz": self.tz,
             "day": self.day,
             "start_wh": self.start_wh,
@@ -138,6 +155,9 @@ class EnergyDayState:
             "last_distinct_wh": self.last_distinct_wh,
             "last_distinct_t": self.last_distinct_t,
         }
+        if _fine_seen:
+            out["fine_seen"] = True
+        return out
 
     @classmethod
     def from_dict(cls, d: dict[str, Any]) -> EnergyDayState | None:
@@ -149,6 +169,9 @@ class EnergyDayState:
             yp = d.get("yesterday_partial")
             llw, llt = d.get("last_live_wh"), d.get("last_live_t")
             ldw, ldt = d.get("last_distinct_wh"), d.get("last_distinct_t")
+            global _fine_seen
+            if d.get("fine_seen") is True:
+                _fine_seen = True
             return cls(
                 tz=str(d["tz"]),
                 day=str(d["day"]),
@@ -168,6 +191,8 @@ class EnergyDayState:
 
 
 _state: EnergyDayState | None = None
+_fine_seen: bool = False  # sticky rEa+ transition; persisted as energy_day.fine_seen
+_transition_logged: bool = False
 # Confirm-before-accept (v0.75): one pending candidate; last_live unchanged until OK.
 _pending_base_wh: int | None = None  # first candidate value (re-baseline target)
 _pending_wh: int | None = None  # latest candidate value (consistency check)
@@ -187,7 +212,10 @@ def reset_for_tests() -> None:
     global _state, _tz_warned_mono, _hook_warned_mono
     global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
     global _pending_count, _reject_warned_mono
+    global _fine_seen, _transition_logged
     _state = None
+    _fine_seen = False
+    _transition_logged = False
     _tz_warned_mono = None
     _hook_warned_mono = None
     _pending_base_wh = None
@@ -219,11 +247,16 @@ def _hhmm_local(tz: ZoneInfo, when: float) -> str:
 
 
 def _plausible(delta_wh: int, elapsed_s: float, max_kw: float) -> bool:
-    """True if delta_wh could occur given max_kw, min window, and ±1 kWh quantum."""
+    """True if delta_wh could occur given max_kw, min window, and ±SLACK_WH slack.
+
+    QUANTUM_WH (1) is for wire rounding only. Jump-gate slack stays 1000 Wh so
+    whole-kWh ticks (pre-flash / coarse fallback) do not trip the 5 kW / 15 min
+    confirm path. The 5 kW×window term still dominates real jumps.
+    """
     if delta_wh < 0:
         return False
     window_s = max(elapsed_s, MIN_PLAUSIBILITY_WINDOW_S)
-    allowed = max_kw * 1000.0 * (window_s / 3600.0) + float(QUANTUM_WH)
+    allowed = max_kw * 1000.0 * (window_s / 3600.0) + float(SLACK_WH)
     return float(delta_wh) <= allowed + 1e-6
 
 
@@ -288,7 +321,7 @@ def _consistent_with_candidate(
 ) -> bool:
     """Cumulative rise from the *first* candidate value over (t − first_t).
 
-    Same cap formula as the 513ae76 gate (max_kw × window + QUANTUM_WH).
+    Same cap formula as the 513ae76 gate (max_kw × window + SLACK_WH).
     Readings below the candidate base are inconsistent.
     """
     if q < base_wh:
@@ -370,6 +403,59 @@ def _hold_pending(q: int, t: float, day_iso: str, baseline_wh: int | None) -> bo
     return False
 
 
+
+def fine_seen() -> bool:
+    """Sticky rEa+ transition flag (tests / diagnostics)."""
+    return _fine_seen
+
+
+def _log_rea_transition_once() -> None:
+    global _transition_logged
+    if _transition_logged:
+        return
+    _transition_logged = True
+    log.warning("energy today: rEa+ transition")
+
+
+def _maybe_absorb_transition(st: EnergyDayState, q: int, t: float) -> int:
+    """One-shot: first off-grid accepted live after on-grid history.
+
+    If gap ≤ TRANSITION_GAP_S, raise start_wh by exact step so today is unchanged.
+    Always sets fine_seen + partial; never re-arms.
+    Returns absorbed step Wh (0 if none).
+    """
+    global _fine_seen
+    if _fine_seen:
+        return 0
+    if int(q) % OLD_GRID_WH == 0:
+        return 0
+    # First off-grid accepted value
+    last_wh = st.last_live_wh
+    last_t = st.last_live_t
+    step = 0
+    if (
+        last_wh is not None
+        and last_t is not None
+        and q >= last_wh
+        and (t - last_t) <= TRANSITION_GAP_S
+    ):
+        cand = int(q) - int(last_wh)
+        if cand > 0:
+            st.start_wh = int(st.start_wh) + cand
+            step = cand
+    _fine_seen = True
+    st.partial = True
+    _log_rea_transition_once()
+    if step:
+        log.info(
+            "energy today: rEa+ absorb step=%s start_wh=%s reading_wh=%s",
+            step,
+            st.start_wh,
+            q,
+        )
+    return step
+
+
 def _apply_accepted(
     q: int,
     t: float,
@@ -428,6 +514,8 @@ def _apply_accepted(
             partial = True
             since = _hhmm_local(tz, start_t)
 
+        prior_last_wh = st.last_live_wh if st is not None else None
+        prior_last_t = st.last_live_t if st is not None else None
         _state = EnergyDayState(
             tz=tz_name,
             day=day_iso,
@@ -437,11 +525,24 @@ def _apply_accepted(
             since=since,
             yesterday_start_wh=yesterday_start,
             yesterday_partial=yesterday_partial,
-            last_live_wh=q,
-            last_live_t=t,
+            last_live_wh=prior_last_wh,
+            last_live_t=prior_last_t,
             last_distinct_wh=q,
             last_distinct_t=t,
         )
+        absorbed = _maybe_absorb_transition(_state, q, t)
+        # First fine on day-open with carry: absorb raises start_wh; keep yesterday
+        # kWh stable and mark yesterday partial (step must not inflate yesterday).
+        if absorbed and use_carry:
+            _state.yesterday_partial = True
+            if _state.yesterday_start_wh is not None:
+                _state.yesterday_start_wh = int(_state.yesterday_start_wh) + int(
+                    absorbed
+                )
+        _state.last_live_wh = q
+        _state.last_live_t = t
+        _state.last_distinct_wh = q
+        _state.last_distinct_t = t
         return True
 
     assert st is not None
@@ -466,12 +567,30 @@ def _apply_accepted(
         st.last_live_t = t
         return True
 
+    _maybe_absorb_transition(st, q, t)
     if st.last_distinct_wh is None or q != st.last_distinct_wh:
         st.last_distinct_wh = q
         st.last_distinct_t = t
     st.last_live_wh = q
     st.last_live_t = t
     return True
+
+
+
+def _is_coarse_floor_fallback(st: EnergyDayState, q: int) -> bool:
+    """True when fine_seen and q is the on-grid floor of last_distinct.
+
+    ESP reboot with failed fine-verify republishes floor(last/1000)*1000; that
+    must not look like a decrease / re-baseline candidate.
+    """
+    if not _fine_seen:
+        return False
+    if st.last_distinct_wh is None:
+        return False
+    if int(q) % OLD_GRID_WH != 0:
+        return False
+    floor_wh = (int(st.last_distinct_wh) // OLD_GRID_WH) * OLD_GRID_WH
+    return int(q) == floor_wh
 
 
 def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
@@ -514,6 +633,11 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
 
     # --- Same day: v0.73 cumulative gate first ---
     assert st is not None
+    # Coarse fallback after rEa+: on-grid floor of last_distinct is unchanged.
+    if _is_coarse_floor_fallback(st, q):
+        st.last_live_t = t
+        _clear_pending()
+        return True
     if _old_gate_same_day(st, q, t, max_kw):
         return _apply_accepted(
             q, t, tz, tz_name, day_start, day_iso, rebaseline=False
@@ -550,11 +674,20 @@ def snapshot_today(current_raw_wh: float | None) -> dict[str, Any] | None:
     # While a glitch candidate is pending, keep serving from last accepted.
     if _pending_wh is not None and st.last_live_wh is not None:
         q = int(st.last_live_wh)
-    today_kwh = max(0, (q - st.start_wh) // QUANTUM_WH)
-    yesterday_kwh: int | None = None
+    # Coarse floor in the MQTT leaf cache must not under-report today after rEa+.
+    elif (
+        _fine_seen
+        and st.last_live_wh is not None
+        and int(q) % OLD_GRID_WH == 0
+        and int(q) == (int(st.last_live_wh) // OLD_GRID_WH) * OLD_GRID_WH
+        and int(q) < int(st.last_live_wh)
+    ):
+        q = int(st.last_live_wh)
+    today_kwh = kwh_tenths(q - st.start_wh)
+    yesterday_kwh: float | None = None
     yesterday_partial: bool | None = None
     if st.yesterday_start_wh is not None:
-        yesterday_kwh = max(0, (st.start_wh - st.yesterday_start_wh) // QUANTUM_WH)
+        yesterday_kwh = kwh_tenths(st.start_wh - st.yesterday_start_wh)
         yesterday_partial = (
             bool(st.yesterday_partial) if st.yesterday_partial is not None else False
         )
@@ -562,7 +695,7 @@ def snapshot_today(current_raw_wh: float | None) -> dict[str, Any] | None:
     return {
         "tz": tz_name,
         "day_start": iso_offset(day_start),
-        "today_kwh": int(today_kwh),
+        "today_kwh": float(today_kwh),
         "partial": bool(st.partial),
         "since": st.since,
         "yesterday_kwh": yesterday_kwh,

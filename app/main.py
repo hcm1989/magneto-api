@@ -180,7 +180,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.78.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.79.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -303,7 +303,7 @@ async def mystique_energy(_: None = Depends(require_bearer_token)) -> dict[str, 
 async def mystique_energy_today(
     _: None = Depends(require_bearer_token),
 ) -> dict[str, object]:
-    """v0.73: whole-kWh today (+ yesterday) from LIVE energy_wh baselines.
+    """v0.73/v0.79: today (+ yesterday) at 0.1 kWh from LIVE energy_wh baselines.
 
     Error order (same family as /energy): 401 → 503 no energy_wh yet →
     504 link / TTL / restored (energy_wh stale:…) → 503 no energy today yet.

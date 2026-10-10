@@ -12,6 +12,7 @@ from typing import Any
 
 from app.energy_today import (
     CARRY_OVER_S,
+    OLD_GRID_WH,
     _finite_wh,
     iso_offset,
     load_zone,
@@ -319,6 +320,17 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
         return False
     t = wall_time() if when is None else float(when)
     q = quantize_wh(float(raw_wh))
+    # Coarse fallback after a finer last: on-grid floor must not lower last_live
+    # (would poison midnight carry / bill snaps). Heartbeat only.
+    if (
+        _last_live_wh is not None
+        and int(q) % OLD_GRID_WH == 0
+        and int(q) == (int(_last_live_wh) // OLD_GRID_WH) * OLD_GRID_WH
+        and int(q) < int(_last_live_wh)
+    ):
+        _last_live_t = t
+        return False
+
     tz = load_zone()
     if tz is None:
         # Still track last live for future once TZ recovers? Skip — no date.

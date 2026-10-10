@@ -72,8 +72,10 @@ def _lisbon_epoch(y, m, d, hh=0, mm=0, ss=0) -> float:
 
 
 def test_quantize_nearest_1000():
-    assert et.quantize_wh(6120800.0) == 6121000
-    assert et.quantize_wh(6120400.0) == 6120000
+    """v0.79: QUANTUM_WH=1 — nearest Wh (legacy name kept)."""
+    assert et.quantize_wh(6120800.4) == 6120800
+    assert et.quantize_wh(6120800.6) == 6120801
+    assert et.QUANTUM_WH == 1
 
 
 def test_midnight_rollover_yesterday_kwh_equals_4(client, monkeypatch):
