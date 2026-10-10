@@ -181,28 +181,34 @@ def test_one_kwh_step_10s_does_not_trip(client, monkeypatch):
 
 
 def test_sustained_345_kw_worst_case_baseline_10s_steps_never_trips(monkeypatch):
-    """v0.79: 3.45 kW at 10 s whole-Wh steps for 8 h never re-baselines.
+    """Worst-case baseline just before a 1 kWh tick; 3.45 kW at 10 s steps for 8 h.
 
-    Pre-rEa+ needed +1000 Wh quantum slack for whole-kWh ticks; with QUANTUM_WH=1
-    the wire moves ~10 Wh / 10 s at 3.45 kW — well under the 5 kW / 15 min cap.
+    Without the +1000 Wh quantum slack this trips around ~1050–1500 s; with slack it
+    must never re-baseline inside the same civil day.
     """
     monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
     monkeypatch.setenv("MAGNETO_ENERGY_MAX_KW", "5")
     clock = _Clock(_lisbon_epoch(2026, 6, 1, 0, 30, 0))
     mc.reset_for_tests()
     et.set_wall_time_for_tests(clock)
+    # Baseline at a whole-kWh boundary (as the meter publishes after quantize)
     baseline_wh = 1_000_000
     mc.inject_live_for_tests("energy_wh", str(baseline_wh))
     assert et.get_state().start_wh == baseline_wh
-    # Mark fine_seen so mid-run off-grid values are not absorbed as transition
-    et._fine_seen = True
+    # Immediate next tick (+1 kWh) — worst case right after baseline
+    clock.add(10.0)
+    mc.inject_live_for_tests("energy_wh", str(baseline_wh + 1000))
+    assert et.get_state().start_wh == baseline_wh
     rate_wh_per_s = 3.45 * 1000.0 / 3600.0
     t0 = clock.t
+    # 8 hours @ 10 s → 2880 steps (stays on 2026-06-01)
     steps = int(8 * 3600 / 10)
     for step in range(1, steps + 1):
         elapsed = step * 10.0
         clock.set(t0 + elapsed)
-        q = baseline_wh + int(round(rate_wh_per_s * elapsed))
+        # Continuous 3.45 kW from the post-tick instant, quantized to whole kWh
+        cont = (baseline_wh + 1000) + rate_wh_per_s * elapsed
+        q = int(round(cont / 1000.0) * 1000)
         mc.inject_live_for_tests("energy_wh", str(q))
         assert et.get_state().day == "2026-06-01"
         assert et.get_state().start_wh == baseline_wh, (

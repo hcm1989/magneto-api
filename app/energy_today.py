@@ -1,6 +1,6 @@
 """v0.73/v0.79 — energy today from Mystique energy_wh (read-only, no new MQTT topics).
 
-v0.79: QUANTUM_WH=1 (whole-Wh wire); today/yesterday at 0.1 kWh; one-shot rEa+ absorb.
+v0.79: QUANTUM_WH=1 (wire round); SLACK_WH=1000 (jump gate); today/yesterday 0.1 kWh; rEa+ absorb.
 Day baselines in optional state.json key energy_day (schema_version stays 1).
 """
 from __future__ import annotations
@@ -18,7 +18,8 @@ log = logging.getLogger("magneto_api.energy_today")
 
 CARRY_OVER_S = 15 * 60.0
 MIN_PLAUSIBILITY_WINDOW_S = 15 * 60.0
-QUANTUM_WH = 1  # v0.79 whole-Wh payloads; slack on jump gate
+QUANTUM_WH = 1  # v0.79 whole-Wh wire rounding
+SLACK_WH = 1000  # jump-gate slack: coarse 1000 Wh ticks still arrive pre-flash / fallback
 OLD_GRID_WH = 1000  # pre-rEa+ publish grid (detect first off-grid live)
 TRANSITION_GAP_S = 5 * 60.0  # absorb only if gap since last accepted ≤ this
 DEFAULT_TZ = "Europe/Lisbon"
@@ -246,11 +247,16 @@ def _hhmm_local(tz: ZoneInfo, when: float) -> str:
 
 
 def _plausible(delta_wh: int, elapsed_s: float, max_kw: float) -> bool:
-    """True if delta_wh could occur given max_kw, min window, and ±QUANTUM_WH slack."""
+    """True if delta_wh could occur given max_kw, min window, and ±SLACK_WH slack.
+
+    QUANTUM_WH (1) is for wire rounding only. Jump-gate slack stays 1000 Wh so
+    whole-kWh ticks (pre-flash / coarse fallback) do not trip the 5 kW / 15 min
+    confirm path. The 5 kW×window term still dominates real jumps.
+    """
     if delta_wh < 0:
         return False
     window_s = max(elapsed_s, MIN_PLAUSIBILITY_WINDOW_S)
-    allowed = max_kw * 1000.0 * (window_s / 3600.0) + float(QUANTUM_WH)
+    allowed = max_kw * 1000.0 * (window_s / 3600.0) + float(SLACK_WH)
     return float(delta_wh) <= allowed + 1e-6
 
 
@@ -315,7 +321,7 @@ def _consistent_with_candidate(
 ) -> bool:
     """Cumulative rise from the *first* candidate value over (t − first_t).
 
-    Same cap formula as the 513ae76 gate (max_kw × window + QUANTUM_WH).
+    Same cap formula as the 513ae76 gate (max_kw × window + SLACK_WH).
     Readings below the candidate base are inconsistent.
     """
     if q < base_wh:
@@ -411,44 +417,43 @@ def _log_rea_transition_once() -> None:
     log.warning("energy today: rEa+ transition")
 
 
-def _maybe_absorb_transition(st: EnergyDayState, q: int, t: float) -> None:
+def _maybe_absorb_transition(st: EnergyDayState, q: int, t: float) -> int:
     """One-shot: first off-grid accepted live after on-grid history.
 
     If gap ≤ TRANSITION_GAP_S, raise start_wh by exact step so today is unchanged.
     Always sets fine_seen + partial; never re-arms.
+    Returns absorbed step Wh (0 if none).
     """
     global _fine_seen
     if _fine_seen:
-        return
+        return 0
     if int(q) % OLD_GRID_WH == 0:
-        return
+        return 0
     # First off-grid accepted value
     last_wh = st.last_live_wh
     last_t = st.last_live_t
-    absorbed = False
+    step = 0
     if (
         last_wh is not None
         and last_t is not None
         and q >= last_wh
         and (t - last_t) <= TRANSITION_GAP_S
     ):
-        step = int(q) - int(last_wh)
-        if step > 0:
-            st.start_wh = int(st.start_wh) + step
-            absorbed = True
+        cand = int(q) - int(last_wh)
+        if cand > 0:
+            st.start_wh = int(st.start_wh) + cand
+            step = cand
     _fine_seen = True
     st.partial = True
-    if st.since is None:
-        # keep existing since if already partial-from-late; else leave
-        pass
     _log_rea_transition_once()
-    if absorbed:
+    if step:
         log.info(
             "energy today: rEa+ absorb step=%s start_wh=%s reading_wh=%s",
             step,
             st.start_wh,
             q,
         )
+    return step
 
 
 def _apply_accepted(
@@ -525,7 +530,15 @@ def _apply_accepted(
             last_distinct_wh=q,
             last_distinct_t=t,
         )
-        _maybe_absorb_transition(_state, q, t)
+        absorbed = _maybe_absorb_transition(_state, q, t)
+        # First fine on day-open with carry: absorb raises start_wh; keep yesterday
+        # kWh stable and mark yesterday partial (step must not inflate yesterday).
+        if absorbed and use_carry:
+            _state.yesterday_partial = True
+            if _state.yesterday_start_wh is not None:
+                _state.yesterday_start_wh = int(_state.yesterday_start_wh) + int(
+                    absorbed
+                )
         _state.last_live_wh = q
         _state.last_live_t = t
         _state.last_distinct_wh = q
@@ -561,6 +574,23 @@ def _apply_accepted(
     st.last_live_wh = q
     st.last_live_t = t
     return True
+
+
+
+def _is_coarse_floor_fallback(st: EnergyDayState, q: int) -> bool:
+    """True when fine_seen and q is the on-grid floor of last_distinct.
+
+    ESP reboot with failed fine-verify republishes floor(last/1000)*1000; that
+    must not look like a decrease / re-baseline candidate.
+    """
+    if not _fine_seen:
+        return False
+    if st.last_distinct_wh is None:
+        return False
+    if int(q) % OLD_GRID_WH != 0:
+        return False
+    floor_wh = (int(st.last_distinct_wh) // OLD_GRID_WH) * OLD_GRID_WH
+    return int(q) == floor_wh
 
 
 def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
@@ -603,6 +633,11 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
 
     # --- Same day: v0.73 cumulative gate first ---
     assert st is not None
+    # Coarse fallback after rEa+: on-grid floor of last_distinct is unchanged.
+    if _is_coarse_floor_fallback(st, q):
+        st.last_live_t = t
+        _clear_pending()
+        return True
     if _old_gate_same_day(st, q, t, max_kw):
         return _apply_accepted(
             q, t, tz, tz_name, day_start, day_iso, rebaseline=False

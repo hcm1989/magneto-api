@@ -297,3 +297,128 @@ def test_today_plus_50_wh_after_absorb_half_up(client):
     r = client.get("/telemetry/mystique/energy/today", headers=_auth())
     assert r.status_code == 200
     assert r.json()["today_kwh"] == 0.1
+
+
+def test_jump_gate_keeps_1000wh_slack():
+    """SLACK_WH stays 1000; QUANTUM_WH is wire rounding only."""
+    assert et.QUANTUM_WH == 1
+    assert et.SLACK_WH == 1000
+    # 1000 Wh in a 15 min window at 5 kW: energy term = 1250 Wh; +slack always ok
+    assert et._plausible(1000, 10.0, 5.0) is True
+    # Without slack, 1000 Wh in 10 s at 5 kW would fail (cap ≈ 13.9+1)
+    # With slack: allowed = 13.9+1000 → ok for a single kWh tick after short gap
+    assert et._plausible(1000, 10.0, 5.0) is True
+
+
+@pytest.mark.parametrize("load_w", [200, 3000])
+def test_coarse_fallback_after_fine_does_not_wipe_today(load_w):
+    """After fine 6288731, coarse floor 6288000 must not re-baseline today.
+
+    Exact Benje sequence: absorb, fine to 6288731 (today 8.5), then 1 h of
+    coarse floor ticks at load_w, then fine returns. today must stay ≥ 8.5 and
+    must not drop to 0.0. Coarse ABOVE last (6289000) still accepted.
+    Fails at 48aea10 (~20 min re-baseline → today 0.0, phantom +0.9).
+    """
+    t0 = _lisbon(2026, 10, 9, 0, 2)
+    clock = {"t": t0}
+
+    def now():
+        return clock["t"]
+
+    et.set_wall_time_for_tests(now)
+    et.on_live_energy(6280000.0, when=clock["t"])
+    clock["t"] = _lisbon(2026, 10, 9, 12)
+    et.on_live_energy(6288000.0, when=clock["t"])
+    clock["t"] = _lisbon(2026, 10, 9, 12, 0, 10)
+    et.on_live_energy(6288231.0, when=clock["t"])
+    clock["t"] = _lisbon(2026, 10, 9, 13)
+    et.on_live_energy(6288731.0, when=clock["t"])
+    before = et.snapshot_today(6288731.0)["today_kwh"]
+    assert before == 8.5, before
+    start_before = et.get_state().start_wh
+    true = 6288731.0
+    saw_floor = False
+    for _ in range(6 * 60):  # 1 h @ 10 s
+        clock["t"] += 10
+        true += load_w * 10 / 3600.0
+        coarse = int(true // 1000) * 1000
+        if coarse == 6288000:
+            saw_floor = True
+        et.on_live_energy(float(coarse), when=clock["t"])
+        body = et.snapshot_today(float(et.get_state().last_live_wh))
+        assert body["today_kwh"] >= 8.5, (
+            f"wiped today={body['today_kwh']} start={et.get_state().start_wh}"
+        )
+        assert et.get_state().start_wh == start_before
+        # Must never re-baseline onto the coarse floor
+        assert et.get_state().start_wh != 6288000
+        assert et.get_state().last_distinct_wh >= 6288731
+    assert saw_floor or load_w >= 3000  # 200 W stays on floor; 3 kW climbs
+    # fine returns
+    clock["t"] += 10
+    true += load_w * 10 / 3600.0
+    et.on_live_energy(float(int(true)), when=clock["t"])
+    after = et.snapshot_today(float(et.get_state().last_live_wh))["today_kwh"]
+    assert after >= 8.5, after
+    assert et.get_state().start_wh == start_before
+    # Coarse ABOVE last still accepted (6289000 after a finer last)
+    # Reset distinct down via a fresh fine below 6289000 then jump coarse up —
+    # use current last; if already ≥6289000 from 3 kW climb, publish 6290000.
+    last = int(et.get_state().last_distinct_wh)
+    above = ((last // 1000) + 1) * 1000
+    clock["t"] += 60
+    assert et.on_live_energy(float(above), when=clock["t"]) is True
+    assert et.get_state().last_distinct_wh == above
+    assert et.get_state().start_wh == start_before
+
+
+def test_first_fine_day_open_marks_yesterday_partial_no_step_in_yesterday():
+    """First fine as first reading after midnight (carry ≤5 min): absorb today=0,
+    yesterday stays 8.0 and is marked partial (step must not land in yesterday).
+    """
+    clock = {"t": _lisbon(2026, 10, 9, 0, 1)}
+
+    def now():
+        return clock["t"]
+
+    et.set_wall_time_for_tests(now)
+    et.on_live_energy(6280000.0, when=clock["t"])
+    clock["t"] = _lisbon(2026, 10, 9, 23, 58)
+    et.on_live_energy(6288000.0, when=clock["t"])
+    clock["t"] = _lisbon(2026, 10, 10, 0, 0, 30)
+    et.on_live_energy(6288231.0, when=clock["t"])
+    body = et.snapshot_today(6288231.0)
+    assert body["today_kwh"] == 0.0, body
+    assert body["yesterday_kwh"] == 8.0, body
+    assert body["yesterday_partial"] is True, body
+    assert et.get_state().yesterday_partial is True
+
+
+def test_snapshot_midnight_ignores_coarse_floor_after_fine(tmp_path, monkeypatch):
+    """After fine last, coarse floor must not poison midnight carry into bill snaps.
+
+    First live >15 min after midnight uses pre-midnight last_live when in the
+    carry window; that last_live must stay at the finer value, not 6288000.
+    """
+    from app import energy_snapshots as es
+
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    es.reset_for_tests()
+    t_eve = _lisbon(2026, 10, 9, 23, 50)
+    assert es.on_live_energy(6288731.0, when=t_eve) is True
+    assert es.on_live_energy(6288000.0, when=t_eve + 60) is False
+    assert es._last_live_wh == 6288731
+    # First live of Oct 10 after the 15 min post-midnight window → carry path
+    t_late = _lisbon(2026, 10, 10, 0, 20, 0)
+    created = es.on_live_energy(6288900.0, when=t_late)
+    assert created is True
+    snap = es.get_snap("2026-10-10")
+    assert snap is not None
+    assert snap.wh == 6288731, snap  # not coarse 6288000
+
+
+def _lisbon(y, m, d, hh=0, mm=0, ss=0):
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    return datetime(y, m, d, hh, mm, ss, tzinfo=ZoneInfo("Europe/Lisbon")).timestamp()
