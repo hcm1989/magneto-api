@@ -32,6 +32,33 @@ _meter_wh: int | None = None
 _meter_t: float | None = None
 _tz_name: str | None = None
 
+def _as_nonneg_int(x: object) -> int | None:
+    """Persist int: reject bool/non-numeric/non-finite before int() (OverflowError-safe)."""
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return None
+    if not math.isfinite(float(x)):
+        return None
+    try:
+        i = int(x)
+    except (OverflowError, ValueError, TypeError):
+        return None
+    if i < 0:
+        return None
+    return i
+
+
+def _as_finite_float(x: object) -> float | None:
+    if isinstance(x, bool) or not isinstance(x, (int, float)):
+        return None
+    try:
+        f = float(x)
+    except (OverflowError, ValueError, TypeError):
+        return None
+    if not math.isfinite(f):
+        return None
+    return f
+
+
 
 def reset_for_tests() -> None:
     global _days, _meter_wh, _meter_t, _tz_name
@@ -39,6 +66,17 @@ def reset_for_tests() -> None:
     _meter_wh = None
     _meter_t = None
     _tz_name = None
+
+def touch_meter_on_hold(t: float) -> None:
+    """Coarse/pending hold: refresh meter time like energy_today last_live_t (no Wh)."""
+    global _meter_t
+    if _meter_wh is None:
+        return
+    try:
+        _meter_t = float(t)
+    except (TypeError, ValueError):
+        return
+
 
 
 def list_hour_starts(day_iso: str, tz: ZoneInfo) -> list[str]:
@@ -174,7 +212,15 @@ def _on_accepted_inner(
     b = _ensure_bucket(day_iso, start)
 
     if rebaseline:
-        _mark_day_partial(day_iso)
+        # Zero today's prior hours (keep keys, mark partial); attribute q − start_wh
+        # into the confirming hour so Σ hours == today Wh after confirm.
+        day_map = _days.setdefault(day_iso, {})
+        for k in list(day_map.keys()):
+            day_map[k] = {"wh": 0, "partial": True}
+        base = int(baseline_wh) if baseline_wh is not None else int(q)
+        add = max(0, int(q) - base)
+        b = _ensure_bucket(day_iso, start)
+        b["wh"] = add
         b["partial"] = True
         _meter_wh = int(q)
         _meter_t = float(t)
@@ -250,16 +296,22 @@ def import_from_persist(data: object) -> None:
         tz_name = data.get("tz")
         if tz_name is not None:
             tz_name = str(tz_name)
-        mw = data.get("meter_wh")
-        mt = data.get("meter_t")
-        if mw is not None:
-            mw = int(mw)
-            if mw < 0:
-                raise ValueError("meter_wh negative")
-        if mt is not None:
-            mt = float(mt)
-            if not math.isfinite(mt):
-                raise ValueError("meter_t non-finite")
+        mw_raw = data.get("meter_wh")
+        mt_raw = data.get("meter_t")
+        mw: int | None
+        mt: float | None
+        if mw_raw is None:
+            mw = None
+        else:
+            mw = _as_nonneg_int(mw_raw)
+            if mw is None:
+                raise ValueError("meter_wh invalid")
+        if mt_raw is None:
+            mt = None
+        else:
+            mt = _as_finite_float(mt_raw)
+            if mt is None:
+                raise ValueError("meter_t invalid")
         days_in = data.get("days")
         if days_in is None:
             days_in = {}
@@ -282,14 +334,17 @@ def import_from_persist(data: object) -> None:
                 if not isinstance(item, dict):
                     continue
                 start = item.get("start")
-                wh = item.get("wh")
                 if not isinstance(start, str):
                     continue
-                try:
-                    wh_i = int(wh)
-                except (TypeError, ValueError):
-                    continue
-                if wh_i < 0 or not math.isfinite(float(wh_i)):
+                # Accept digit strings (legacy); reject non-finite before int().
+                wh_raw = item.get("wh")
+                if isinstance(wh_raw, str):
+                    try:
+                        wh_raw = float(wh_raw.strip())
+                    except ValueError:
+                        continue
+                wh_i = _as_nonneg_int(wh_raw)
+                if wh_i is None:
                     continue
                 day_map[start] = {
                     "wh": wh_i,
@@ -302,7 +357,7 @@ def import_from_persist(data: object) -> None:
         _meter_wh = mw
         _meter_t = mt
         _tz_name = tz_name
-    except (KeyError, TypeError, ValueError) as exc:
+    except (KeyError, TypeError, ValueError, OverflowError) as exc:
         log.warning("state: energy_hours section dropped (%s)", type(exc).__name__)
         _days = {}
         _meter_wh = None
@@ -353,16 +408,17 @@ def snapshot_hours(current_raw_wh: float | None) -> dict[str, Any] | None:
         total_wh = 0
         buckets = []
         for s in starts:
+            in_progress = bool(through_current and s == cur_start)
             b = stored.get(s)
             if b is None:
                 wh_i = 0
-                partial = True  # boot / gap / empty slot
+                # Past empty hour → partial (gap/boot). Current hour empty →
+                # in_progress only (not partial merely for rolling into the hour).
+                partial = not in_progress
             else:
                 wh_i = int(b["wh"])
                 partial = bool(b["partial"])
             total_wh += wh_i
-            in_progress = bool(through_current and s == cur_start)
-            # in_progress alone does not force partial (Benje / Helder).
             buckets.append(
                 {
                     "start": s,
@@ -396,18 +452,16 @@ def snapshot_hours(current_raw_wh: float | None) -> dict[str, Any] | None:
         }
 
     today_body = build_day(day_iso, through_current=True)
-    # Align total with today_kwh when possible (same q/hold rules).
+    # total stays kwh_tenths(Σ wh) — do not overwrite with today_kwh (hides drift).
     snap = et.snapshot_today(current_raw_wh)
     if snap is not None:
-        today_body["total"] = float(snap["today_kwh"])
         today_body["partial"] = bool(snap["partial"])
         today_body["since"] = snap.get("since")
 
     yesterday_body: dict[str, Any] | None = None
     if st.yesterday_start_wh is not None or yday_iso in _days:
         yesterday_body = build_day(yday_iso, through_current=False)
-        if snap is not None and snap.get("yesterday_kwh") is not None:
-            yesterday_body["total"] = float(snap["yesterday_kwh"])
+        if snap is not None and snap.get("yesterday_partial") is not None:
             yesterday_body["partial"] = bool(snap.get("yesterday_partial") or False)
 
     as_of = datetime.fromtimestamp(now, tz=timezone.utc).astimezone(tz)

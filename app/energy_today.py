@@ -632,6 +632,8 @@ def _apply_accepted(
             absorbed=0,
             rebaseline=True,
             prev_day_iso=None,
+            baseline_wh=int(st.start_wh),
+            day_partial=True,
         )
         return True
 
@@ -715,6 +717,12 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
     if _is_coarse_floor_fallback(st, q):
         st.last_live_t = t
         _clear_pending()
+        try:
+            from app import energy_hours as eh
+
+            eh.touch_meter_on_hold(t)
+        except Exception:  # noqa: BLE001
+            pass
         return True
     if _old_gate_same_day(st, q, t, max_kw):
         return _apply_accepted(
