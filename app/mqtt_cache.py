@@ -5,6 +5,7 @@ v0.70: capped in-memory HEALTH event log (link / leaf stale / device online|offl
 v0.72: optional JSON persistence (MAGNETO_STATE_PATH) for the six TTL leaves, power
        history, and events. Restored leaves never stamp _live_at; see README.
 v0.73: energy today baselines (optional energy_day in state.json; schema_version 1).
+v0.80: optional energy_hours sibling (today+yesterday buckets; schema_version 1).
 """
 from __future__ import annotations
 
@@ -1370,6 +1371,11 @@ def build_state_payload() -> dict:
     ed = et.export_for_persist()
     if ed is not None:
         out["energy_day"] = ed
+    from app import energy_hours as eh
+
+    hours = eh.export_for_persist()
+    if hours is not None:
+        out["energy_hours"] = hours
     from app import energy_snapshots as esnap
 
     snaps = esnap.export_for_persist()
@@ -1524,6 +1530,12 @@ def apply_state_payload(data: dict) -> None:
 
         et.import_from_persist(ed)
 
+    ehours = data.get("energy_hours")
+    if ehours is not None:
+        from app import energy_hours as eh
+
+        eh.import_from_persist(ehours)
+
     snaps = data.get("energy_snapshots")
     if snaps is not None:
         from app import energy_snapshots as esnap
@@ -1673,10 +1685,12 @@ def load_state_at_boot() -> None:
 def reset_for_tests() -> None:
     """Clear in-memory caches (pytest only)."""
     from app import energy_today as et
+    from app import energy_hours as eh
     from app import energy_snapshots as esnap
     from app import bill_check as bc
 
     et.reset_for_tests()
+    eh.reset_for_tests()
     esnap.reset_for_tests()
     bc.reset_for_tests()
     global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
