@@ -204,6 +204,13 @@ _reject_warned_mono: float | None = None
 CONFIRM_MIN_COUNT = 3
 CONFIRM_MIN_SPAN_S = 600.0  # 10 minutes
 
+# v0.82 ingest health (memory-only; fine_seen stays the only persisted flag)
+_last_absorb: dict[str, object] | None = None  # {t, step_wh, gap_s}
+_coarse_hold_count: int = 0
+_coarse_hold_last_t: float | None = None
+_rebaseline_count: int = 0
+_last_rebaseline: dict[str, object] | None = None  # {t, reason, delta_wh, from_wh, to_wh}
+
 
 def get_state() -> EnergyDayState | None:
     return _state
@@ -214,6 +221,8 @@ def reset_for_tests() -> None:
     global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
     global _pending_count, _reject_warned_mono
     global _fine_seen, _transition_logged
+    global _last_absorb, _coarse_hold_count, _coarse_hold_last_t
+    global _rebaseline_count, _last_rebaseline
     _state = None
     _fine_seen = False
     _transition_logged = False
@@ -225,6 +234,11 @@ def reset_for_tests() -> None:
     _pending_last_t = None
     _pending_count = 0
     _reject_warned_mono = None
+    _last_absorb = None
+    _coarse_hold_count = 0
+    _coarse_hold_last_t = None
+    _rebaseline_count = 0
+    _last_rebaseline = None
     try:
         from app import energy_hours as eh
 
@@ -416,6 +430,22 @@ def fine_seen() -> bool:
     return _fine_seen
 
 
+def ingest_health_energy() -> dict[str, object]:
+    """v0.82: memory-only energy-ingest counters for GET /telemetry/mystique/ingest."""
+    return {
+        "fine_seen": bool(_fine_seen),
+        "last_absorb": None if _last_absorb is None else dict(_last_absorb),
+        "coarse_hold": {
+            "count": int(_coarse_hold_count),
+            "last_t": _coarse_hold_last_t,
+        },
+        "rebaseline": {
+            "count": int(_rebaseline_count),
+            "last": None if _last_rebaseline is None else dict(_last_rebaseline),
+        },
+    }
+
+
 def _log_rea_transition_once() -> None:
     global _transition_logged
     if _transition_logged:
@@ -431,7 +461,7 @@ def _maybe_absorb_transition(st: EnergyDayState, q: int, t: float) -> int:
     Always sets fine_seen + partial; never re-arms.
     Returns absorbed step Wh (0 if none).
     """
-    global _fine_seen
+    global _fine_seen, _last_absorb
     if _fine_seen:
         return 0
     if int(q) % OLD_GRID_WH == 0:
@@ -440,6 +470,9 @@ def _maybe_absorb_transition(st: EnergyDayState, q: int, t: float) -> int:
     last_wh = st.last_live_wh
     last_t = st.last_live_t
     step = 0
+    gap_s = None
+    if last_t is not None:
+        gap_s = float(t) - float(last_t)
     if (
         last_wh is not None
         and last_t is not None
@@ -453,6 +486,11 @@ def _maybe_absorb_transition(st: EnergyDayState, q: int, t: float) -> int:
     _fine_seen = True
     st.partial = True
     _log_rea_transition_once()
+    _last_absorb = {
+        "t": float(t),
+        "step_wh": int(step),
+        "gap_s": None if gap_s is None else float(gap_s),
+    }
     if step:
         log.info(
             "energy today: rEa+ absorb step=%s start_wh=%s reading_wh=%s",
@@ -497,6 +535,23 @@ def _notify_hours(
         )
     except Exception as exc:  # noqa: BLE001
         log.warning("energy hours hook isolated: %s", type(exc).__name__)
+
+
+def _note_rebaseline(prior_wh: int | None, to_wh: int, t: float) -> None:
+    """v0.82: lifetime confirm counter + last event (decrease|jump, signed delta)."""
+    global _rebaseline_count, _last_rebaseline
+    from_wh = int(prior_wh) if prior_wh is not None else int(to_wh)
+    to_i = int(to_wh)
+    delta = to_i - from_wh
+    reason = "decrease" if to_i < from_wh else "jump"
+    _rebaseline_count += 1
+    _last_rebaseline = {
+        "t": float(t),
+        "reason": reason,
+        "delta_wh": int(delta),
+        "from_wh": from_wh,
+        "to_wh": to_i,
+    }
 
 
 def _apply_accepted(
@@ -586,6 +641,9 @@ def _apply_accepted(
         _state.last_live_t = t
         _state.last_distinct_wh = q
         _state.last_distinct_t = t
+        if rebaseline:
+            # confirm_base is the new baseline; prior is last accepted before confirm
+            _note_rebaseline(prior_last_wh, int(confirm_base) if confirm_base is not None else q, t)
         _notify_hours(
             day_iso=day_iso,
             tz_name=tz_name,
@@ -609,6 +667,8 @@ def _apply_accepted(
         first_t = float(confirm_first_t) if confirm_first_t is not None else t
         if first_t < day_start_epoch:
             first_t = day_start_epoch
+        prior_wh = st.last_live_wh
+        _note_rebaseline(prior_wh, base, t)
         log.warning(
             "energy today: re-baseline (confirmed) day=%s start_wh=%s reading_wh=%s",
             st.day,
@@ -675,7 +735,7 @@ def _is_coarse_floor_fallback(st: EnergyDayState, q: int) -> bool:
 
 def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
     """Return True if the reading is accepted for snapshots / last_live chain."""
-    global _state
+    global _state, _coarse_hold_count, _coarse_hold_last_t
     if not _finite_wh(raw_wh):
         log.warning("energy today: ignore non-finite energy_wh %r", raw_wh)
         return False
@@ -717,6 +777,8 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
     if _is_coarse_floor_fallback(st, q):
         st.last_live_t = t
         _clear_pending()
+        _coarse_hold_count += 1
+        _coarse_hold_last_t = float(t)
         try:
             from app import energy_hours as eh
 

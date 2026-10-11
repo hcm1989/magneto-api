@@ -180,7 +180,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.80.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.82.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -355,6 +355,20 @@ async def mystique_energy_hours(
             detail="no energy hours yet",
         )
     return body
+
+
+@app.get("/telemetry/mystique/ingest")
+async def mystique_ingest(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v0.82: read-only ingest health (nonfinite / absorb / coarse / rebaseline / live ages).
+
+    Always 200 when authorized. Memory counters reset on process restart;
+    fine_seen may remain true from persisted energy_day.
+    """
+    from app.mqtt_cache import get_ingest_health_snapshot
+
+    return await get_ingest_health_snapshot()
 
 
 @app.get("/telemetry/mystique/energy/bill-check")

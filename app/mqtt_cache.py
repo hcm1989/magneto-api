@@ -150,6 +150,17 @@ _REJECT_WARN_INTERVAL_S = 60.0
 _reject_warn_mono: dict[str, float] = {}
 _reject_counts: dict[str, int] = {}
 
+# v0.82: stable key list for GET /telemetry/mystique/ingest (zeros when unseen)
+NONFINITE_REJECT_FIELDS: tuple[str, ...] = (
+    "power_w",
+    "voltage_v",
+    "current_a",
+    "frequency_hz",
+    "energy_wh",
+    "dht_temperature_c",
+    "dht_humidity_pct",
+)
+
 
 def nonfinite_reject_count(field: str) -> int:
     """pytest / ops: how many non-finite payloads were skipped for *field*."""
@@ -441,6 +452,36 @@ def _append_event(key: str, state: str, t: float | None = None, dur_s: int | Non
         ev["dur_s"] = int(dur_s)
     _events.append(ev)
     log.info("event %s %s%s", key, state, f" dur_s={dur_s}" if dur_s is not None else "")
+
+
+
+async def get_ingest_health_snapshot() -> dict[str, object]:
+    """v0.82: lock-safe copy of ingest counters + live ages (no I/O, no await inside lock)."""
+    from app import energy_today as et
+
+    now_wall = time.time()
+    now_mono = _clock()
+    async with _lock:
+        boot = float(_boot_t)
+        rejects = {k: int(_reject_counts.get(k, 0)) for k in NONFINITE_REJECT_FIELDS}
+        ages: dict[str, float | None] = {}
+        for leaf in _LEAF_KEYS:
+            topics = _leaf_topics(leaf)
+            if not topics or not all(tp in _live_at for tp in topics):
+                ages[leaf] = None
+            else:
+                ages[leaf] = float(max(now_mono - _live_at[tp] for tp in topics))
+    energy = et.ingest_health_energy()
+    return {
+        "boot_t": boot,
+        "uptime_s": float(now_wall - boot),
+        "nonfinite_rejects": rejects,
+        "fine_seen": energy["fine_seen"],
+        "last_absorb": energy["last_absorb"],
+        "coarse_hold": energy["coarse_hold"],
+        "rebaseline": energy["rebaseline"],
+        "live_age_s": ages,
+    }
 
 
 async def get_events_snapshot(limit: int = 200) -> tuple[float, list[dict[str, object]]]:

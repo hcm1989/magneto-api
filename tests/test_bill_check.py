@@ -497,7 +497,7 @@ def test_401_and_503s(client, bills_file, tmp_path, monkeypatch):
 def test_openapi_version(client):
     r = client.get("/openapi.json")
     assert r.status_code == 200
-    assert r.json()["info"]["version"] == "0.80.0"
+    assert r.json()["info"]["version"] == "0.82.0"
 
 
 def test_hook_isolation_does_not_break_energy_today(monkeypatch):
