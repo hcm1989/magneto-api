@@ -506,7 +506,7 @@ def test_worker_live_age(monkeypatch, client):
     assert body["live_age_s"]["voltage_v"] is not None
 
 
-def test_worker_ingest_get_does_not_stall_loop(monkeypatch, client):
+def test_worker_ingest_get_does_not_stall_loop(monkeypatch, client, tmp_path):
     """GET snapshot must not block the event loop (lock held without await)."""
     lags = _run_worker(
         monkeypatch,
@@ -517,9 +517,6 @@ def test_worker_ingest_get_does_not_stall_loop(monkeypatch, client):
     )
     assert lags
     stall = max(lags)
-    # expose for prove
-    Path = __import__("pathlib").Path
-    out = Path("/workspace/v082-ingest/prove")
-    out.mkdir(parents=True, exist_ok=True)
-    (out / "loop-stall.txt").write_text(f"{stall:.6f}\n")
+    # Optional local artifact (tmp only — CI has no /workspace)
+    (tmp_path / "loop-stall.txt").write_text(f"{stall:.6f}\n")
     assert stall < 0.15, f"loop stall {stall:.3f}s"
