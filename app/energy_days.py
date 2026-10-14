@@ -37,18 +37,29 @@ def reset_for_tests() -> None:
     _tz_name = None
 
 
+# Hard cap for a sealed day / meter reading Wh (rejects junk / OverflowError paths).
+MAX_WH = 1_000_000_000_000_000  # 1e15 Wh
+
+
 def _as_nonneg_int(x: object) -> int | None:
-    if isinstance(x, bool) or not isinstance(x, (int, float)):
+    """Accept plain int/float only; never str. Per-entry safe (no section drop)."""
+    if isinstance(x, bool):
         return None
-    if not math.isfinite(float(x)):
-        return None
-    try:
-        i = int(x)
-    except (OverflowError, ValueError, TypeError):
-        return None
-    if i < 0:
-        return None
-    return i
+    if isinstance(x, int):
+        if x < 0 or x > MAX_WH:
+            return None
+        return x
+    if isinstance(x, float):
+        try:
+            if not math.isfinite(x):
+                return None
+            i = int(x)
+        except (OverflowError, ValueError, TypeError):
+            return None
+        if i < 0 or i > MAX_WH:
+            return None
+        return i
+    return None  # reject str and other types
 
 
 def _valid_day_iso(s: object) -> str | None:
@@ -75,7 +86,7 @@ def seal_day(day_iso: str, wh: int, partial: bool) -> None:
     d = _valid_day_iso(day_iso)
     if d is None:
         return
-    _days[d] = {"wh": max(0, int(wh)), "partial": bool(partial)}
+    _days[d] = {"wh": max(0, min(int(wh), MAX_WH)), "partial": bool(partial)}
     if _tz_name is None:
         _tz_name = magneto_tz_name()
     _trim()
@@ -174,35 +185,34 @@ def import_from_persist(data: object) -> None:
         new_days: dict[str, dict[str, Any]] = {}
         # Last-wins for duplicate keys (dict iteration order)
         for raw_key, body in days_in.items():
-            day_iso = _valid_day_iso(raw_key)
-            if day_iso is None:
-                continue
-            if today is not None and day_iso > today:
-                continue  # skip future
-            if not isinstance(body, dict):
-                continue
-            wh_raw = body.get("wh")
-            if isinstance(wh_raw, str):
-                try:
-                    wh_raw = float(wh_raw.strip())
-                except ValueError:
+            try:
+                day_iso = _valid_day_iso(raw_key)
+                if day_iso is None:
                     continue
-            wh_i = _as_nonneg_int(wh_raw)
-            if wh_i is None:
-                continue
-            # Missing partial → true (never claim complete)
-            if "partial" not in body:
-                partial = True
-            else:
-                p = body.get("partial")
-                if not isinstance(p, bool):
+                if today is not None and day_iso > today:
+                    continue  # skip future
+                if not isinstance(body, dict):
                     continue
-                partial = p
-            new_days[day_iso] = {"wh": wh_i, "partial": partial}
+                wh_raw = body.get("wh")
+                # Reject numeric strings (and all non int/float)
+                wh_i = _as_nonneg_int(wh_raw)
+                if wh_i is None:
+                    continue
+                # Missing partial → true (never claim complete)
+                if "partial" not in body:
+                    partial = True
+                else:
+                    p = body.get("partial")
+                    if not isinstance(p, bool):
+                        continue
+                    partial = p
+                new_days[day_iso] = {"wh": wh_i, "partial": partial}
+            except (OverflowError, ValueError, TypeError):
+                continue  # per-entry; never drop the whole section
         _days = new_days
         _tz_name = tz_name
         _trim()
-    except (KeyError, TypeError, ValueError, OverflowError) as exc:
+    except (KeyError, TypeError, ValueError) as exc:
         log.warning("state: energy_days section dropped (%s)", type(exc).__name__)
         _days = {}
         _tz_name = None
@@ -245,27 +255,13 @@ def snapshot_days(
 
     n = max(1, min(int(days_n), 31))
     today_d = date.fromisoformat(today_iso)
-    # Live today via same path as snapshot_today (pending/coarse masks)
     live = et.snapshot_today(current_raw_wh)
     if live is None:
         return None
-    # Recover integer wh for today: prefer last_live after masks
-    snap_q = et.quantize_wh(float(current_raw_wh))
-    pending = et._pending_wh  # noqa: SLF001 — intentional for exact Wh
-    if pending is not None and st.last_live_wh is not None:
-        today_wh = max(0, int(st.last_live_wh) - int(st.start_wh))
-    else:
-        # coarse mask same as snapshot_today
-        qq = int(snap_q)
-        if (
-            et.fine_seen()
-            and st.last_live_wh is not None
-            and qq % et.OLD_GRID_WH == 0
-            and qq == (int(st.last_live_wh) // et.OLD_GRID_WH) * et.OLD_GRID_WH
-            and qq < int(st.last_live_wh)
-        ):
-            qq = int(st.last_live_wh)
-        today_wh = max(0, int(qq) - int(st.start_wh))
+    em = et.effective_meter_wh(float(current_raw_wh))
+    if em is None:
+        return None
+    today_wh = max(0, int(em) - int(st.start_wh))
 
     yday_iso = (today_d - timedelta(days=1)).isoformat()
     rows: list[dict[str, Any]] = []
