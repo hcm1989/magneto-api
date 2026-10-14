@@ -205,7 +205,7 @@ CONFIRM_MIN_COUNT = 3
 CONFIRM_MIN_SPAN_S = 600.0  # 10 minutes
 
 # v0.82 ingest health (memory-only; fine_seen stays the only persisted flag)
-_last_absorb: dict[str, object] | None = None  # {t, step_wh, gap_s}
+_last_absorb: dict[str, object] | None = None  # {t, step_wh, gap_s, absorbed}
 _coarse_hold_messages: int = 0
 _coarse_hold_episodes: int = 0
 _coarse_hold_last_t: float | None = None
@@ -476,9 +476,13 @@ def _maybe_absorb_transition(st: EnergyDayState, q: int, t: float) -> int:
     last_wh = st.last_live_wh
     last_t = st.last_live_t
     step = 0
+    absorbed = False
     gap_s = None
     if last_t is not None:
         gap_s = float(t) - float(last_t)
+    delta = None
+    if last_wh is not None and q >= last_wh:
+        delta = int(q) - int(last_wh)
     if (
         last_wh is not None
         and last_t is not None
@@ -489,15 +493,19 @@ def _maybe_absorb_transition(st: EnergyDayState, q: int, t: float) -> int:
         if cand > 0:
             st.start_wh = int(st.start_wh) + cand
             step = cand
+            absorbed = True
     _fine_seen = True
     st.partial = True
     _log_rea_transition_once()
+    # When not absorbed, record the real Wh step accepted as consumption (not 0).
+    step_wh = int(step) if absorbed else int(delta or 0)
     _last_absorb = {
         "t": float(t),
-        "step_wh": int(step),
+        "step_wh": step_wh,
         "gap_s": None if gap_s is None else float(gap_s),
+        "absorbed": bool(absorbed),
     }
-    if step:
+    if absorbed:
         log.info(
             "energy today: rEa+ absorb step=%s start_wh=%s reading_wh=%s",
             step,

@@ -213,9 +213,25 @@ def test_absorb_recorded_via_inject(client):
     assert body["fine_seen"] is True
     absb = body["last_absorb"]
     assert absb is not None
+    assert absb["absorbed"] is True
     assert absb["step_wh"] == 231
     assert absb["gap_s"] == pytest.approx(30.0)
     assert absb["t"] == pytest.approx(t0 + 30)
+
+
+def test_absorb_gap_over_5min_records_real_step_not_absorbed(client):
+    """Finding: pre-fix recorded step_wh=0 when gap>5min; must record real Δ as consumption."""
+    t0 = 1_700_000_000.0
+    et.set_wall_time_for_tests(lambda: t0)
+    mc.inject_live_for_tests("energy_wh", ONGRID)
+    et.set_wall_time_for_tests(lambda: t0 + 5 * 60 + 1)
+    mc.inject_live_for_tests("energy_wh", OFFGRID)
+    body = _get(client)
+    absb = body["last_absorb"]
+    assert absb is not None
+    assert absb["absorbed"] is False
+    assert absb["step_wh"] == 231  # real consumption step, not 0
+    assert absb["gap_s"] == pytest.approx(5 * 60 + 1)
 
 
 def test_coarse_hold_messages_and_episodes_via_inject(client):
@@ -544,6 +560,8 @@ def test_worker_live_age(monkeypatch, client):
 
 def test_worker_ingest_get_does_not_stall_loop(monkeypatch, client, tmp_path):
     """GET snapshot must not block the event loop (lock held without await)."""
+    # Behavioural fail-on-main: route must exist (404 at d11aa1d).
+    assert client.get("/telemetry/mystique/ingest", headers=_AUTH).status_code == 200
     lags = _run_worker(
         monkeypatch,
         [_Msg(P + "power_w", "1")] * 5
