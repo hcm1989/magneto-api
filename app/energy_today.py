@@ -206,8 +206,10 @@ CONFIRM_MIN_SPAN_S = 600.0  # 10 minutes
 
 # v0.82 ingest health (memory-only; fine_seen stays the only persisted flag)
 _last_absorb: dict[str, object] | None = None  # {t, step_wh, gap_s}
-_coarse_hold_count: int = 0
+_coarse_hold_messages: int = 0
+_coarse_hold_episodes: int = 0
 _coarse_hold_last_t: float | None = None
+_last_accept_was_coarse_hold: bool = False
 _rebaseline_count: int = 0
 _last_rebaseline: dict[str, object] | None = None  # {t, reason, delta_wh, from_wh, to_wh}
 
@@ -221,7 +223,8 @@ def reset_for_tests() -> None:
     global _pending_base_wh, _pending_wh, _pending_first_t, _pending_last_t
     global _pending_count, _reject_warned_mono
     global _fine_seen, _transition_logged
-    global _last_absorb, _coarse_hold_count, _coarse_hold_last_t
+    global _last_absorb, _coarse_hold_messages, _coarse_hold_episodes, _coarse_hold_last_t
+    global _last_accept_was_coarse_hold
     global _rebaseline_count, _last_rebaseline
     _state = None
     _fine_seen = False
@@ -235,8 +238,10 @@ def reset_for_tests() -> None:
     _pending_count = 0
     _reject_warned_mono = None
     _last_absorb = None
-    _coarse_hold_count = 0
+    _coarse_hold_messages = 0
+    _coarse_hold_episodes = 0
     _coarse_hold_last_t = None
+    _last_accept_was_coarse_hold = False
     _rebaseline_count = 0
     _last_rebaseline = None
     try:
@@ -436,7 +441,8 @@ def ingest_health_energy() -> dict[str, object]:
         "fine_seen": bool(_fine_seen),
         "last_absorb": None if _last_absorb is None else dict(_last_absorb),
         "coarse_hold": {
-            "count": int(_coarse_hold_count),
+            "messages": int(_coarse_hold_messages),
+            "episodes": int(_coarse_hold_episodes),
             "last_t": _coarse_hold_last_t,
         },
         "rebaseline": {
@@ -569,7 +575,8 @@ def _apply_accepted(
     On confirmed re-baseline: start_wh/since from the candidate's *first* value
     and timestamp; last_live is the confirming reading ``q``.
     """
-    global _state
+    global _state, _last_accept_was_coarse_hold
+    _last_accept_was_coarse_hold = False
     confirm_base = _pending_base_wh
     confirm_first_t = _pending_first_t
     _clear_pending()
@@ -735,7 +742,8 @@ def _is_coarse_floor_fallback(st: EnergyDayState, q: int) -> bool:
 
 def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
     """Return True if the reading is accepted for snapshots / last_live chain."""
-    global _state, _coarse_hold_count, _coarse_hold_last_t
+    global _state, _coarse_hold_messages, _coarse_hold_episodes, _coarse_hold_last_t
+    global _last_accept_was_coarse_hold
     if not _finite_wh(raw_wh):
         log.warning("energy today: ignore non-finite energy_wh %r", raw_wh)
         return False
@@ -777,7 +785,10 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
     if _is_coarse_floor_fallback(st, q):
         st.last_live_t = t
         _clear_pending()
-        _coarse_hold_count += 1
+        _coarse_hold_messages += 1
+        if not _last_accept_was_coarse_hold:
+            _coarse_hold_episodes += 1
+        _last_accept_was_coarse_hold = True
         _coarse_hold_last_t = float(t)
         try:
             from app import energy_hours as eh

@@ -218,7 +218,7 @@ def test_absorb_recorded_via_inject(client):
     assert absb["t"] == pytest.approx(t0 + 30)
 
 
-def test_coarse_hold_increments_via_inject(client):
+def test_coarse_hold_messages_and_episodes_via_inject(client):
     t0 = 1_700_000_000.0
     clock = _Clock(t0)
     et.set_wall_time_for_tests(clock)
@@ -227,13 +227,22 @@ def test_coarse_hold_increments_via_inject(client):
     mc.inject_live_for_tests("energy_wh", OFFGRID)
     clock.add(60)
     mc.inject_live_for_tests("energy_wh", str(int(OFFGRID) + 500))  # fine climb
-    before = _get(client)["coarse_hold"]["count"]
-    clock.add(10)
-    mc.inject_live_for_tests("energy_wh", ONGRID)  # coarse floor of last_distinct
-    # last_distinct may be OFFGRID+500; floor = 6288000 == ONGRID
+    # N held coarse messages → messages=N, episodes=1
+    for _ in range(5):
+        clock.add(10)
+        mc.inject_live_for_tests("energy_wh", ONGRID)
     body = _get(client)
-    assert body["coarse_hold"]["count"] == before + 1
+    assert body["coarse_hold"]["messages"] == 5
+    assert body["coarse_hold"]["episodes"] == 1
     assert body["coarse_hold"]["last_t"] == pytest.approx(clock.t)
+    # fine breaks streak, then hold again → episodes=2
+    clock.add(10)
+    mc.inject_live_for_tests("energy_wh", str(int(OFFGRID) + 600))
+    clock.add(10)
+    mc.inject_live_for_tests("energy_wh", ONGRID)
+    body = _get(client)
+    assert body["coarse_hold"]["messages"] == 6
+    assert body["coarse_hold"]["episodes"] == 2
 
 
 def test_rebaseline_decrease_via_inject(client):
@@ -406,16 +415,25 @@ def test_worker_absorb(monkeypatch, client):
 def test_worker_coarse_hold(monkeypatch, client):
     clock = _Clock(1_700_000_000.0)
     et.set_wall_time_for_tests(clock)
-    # seed via inject then coarse via worker
     mc.inject_live_for_tests("energy_wh", ONGRID)
     clock.add(30)
     mc.inject_live_for_tests("energy_wh", OFFGRID)
     clock.add(60)
     mc.inject_live_for_tests("energy_wh", str(int(OFFGRID) + 500))
     clock.add(10)
-    before = _get(client)["coarse_hold"]["count"]
+    # worker: 3 coarse holds → messages=3 episodes=1
+    _run_worker(monkeypatch, [_Msg(P + "energy_wh", ONGRID)] * 3)
+    body = _get(client)
+    assert body["coarse_hold"]["messages"] == 3
+    assert body["coarse_hold"]["episodes"] == 1
+    # fine via inject, then worker hold → episodes=2
+    clock.add(10)
+    mc.inject_live_for_tests("energy_wh", str(int(OFFGRID) + 700))
+    clock.add(10)
     _run_worker(monkeypatch, [_Msg(P + "energy_wh", ONGRID)])
-    assert _get(client)["coarse_hold"]["count"] == before + 1
+    body = _get(client)
+    assert body["coarse_hold"]["messages"] == 4
+    assert body["coarse_hold"]["episodes"] == 2
 
 
 def test_worker_rebaseline_decrease(monkeypatch, client):
