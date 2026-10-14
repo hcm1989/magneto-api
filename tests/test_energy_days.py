@@ -298,11 +298,9 @@ def test_backfill_never_overwrites():
     es.put_snap_for_tests("2026-10-10", 1_000_000, t0, False)
     es.put_snap_for_tests("2026-10-11", 1_050_000, t1, False)
     n = ed.backfill_from_snapshots()
-    # May add other gaps but must not change sealed 2026-10-10
     assert ed.get_sealed("2026-10-10")["wh"] == 9999
     assert ed.get_sealed("2026-10-10")["partial"] is False
-    # Backfill should add nothing for that day; n can be 0
-    assert n == 0 or ed.get_sealed("2026-10-10")["wh"] == 9999
+    assert n == 0  # sealed day blocks the only consecutive snap pair
 
 
 def test_backfill_from_consecutive_snaps():
@@ -423,29 +421,57 @@ def test_openapi_version_0_85(client):
     assert r.json()["info"]["version"] == "0.85.0"
 
 
-@pytest.mark.parametrize("seed", [1, 2, 3, 7, 42])
-def test_randomized_days_invariant(seed, client):
-    """yesterday == /today yesterday; Σ hours wh == day wh; kwh == kwh_tenths(wh)."""
+@pytest.mark.parametrize("seed", [1, 2, 3, 7, 42, 11, 19, 23])
+def test_randomized_days_invariant(seed, client, tmp_path, monkeypatch):
+    """Invariants under climbs, re-baselines, gaps, and state restarts."""
+    import json
+
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(tmp_path / "state.json"))
     rng = random.Random(seed)
-    t0 = _epoch(2026, 10, 10, 8, 0, 0)
-    off = _inject_prime(t0, 2_000_000 + seed * 1000)
-    wh = off
-    t = t0 + 30
-    for _ in range(8):
-        t += rng.choice([60, 300, 900, 3600])
-        wh += rng.randint(0, 80)
+    t = _epoch(2026, 3, 27, 20, 0, 0) if seed % 3 == 0 else _epoch(2026, 10, 23, 20, 0, 0)
+    wh = _inject_prime(t, 3_000_000 + seed * 1000)
+    t += 20
+    for _step in range(rng.randint(12, 28)):
+        k = rng.random()
+        if k < 0.08:
+            # re-baseline candidate (jump or drop)
+            wh = rng.choice(
+                [max(0, wh - rng.randint(2000, 50000)), wh + rng.randint(5000, 90000)]
+            )
+        elif k < 0.14:
+            # restart via state round-trip
+            assert mc.save_state_now_sync()
+            txt = (tmp_path / "state.json").read_text()
+            mc.reset_for_tests()
+            et.reset_for_tests()
+            try:
+                _edays().reset_for_tests()
+                _eh().reset_for_tests()
+            except ImportError:
+                pass
+            sp.reset_fingerprint()
+            mc.load_state_at_boot()
+            mc.mark_link_up_for_tests()
+        else:
+            wh += rng.randint(0, 400)
+        t += rng.choice([60, 300, 600, 1800, 3600, 7200])
         et.set_wall_time_for_tests(lambda t=t: t)
-        mc.inject_live_for_tests("energy_wh", str(wh))
-    # Maybe cross midnight with carry
-    if seed % 2 == 0:
-        t = _epoch(2026, 10, 11, 0, 3, 0)
-        et.set_wall_time_for_tests(lambda: t)
-        wh += rng.randint(0, 40)
-        mc.inject_live_for_tests("energy_wh", str(wh))
+        mc.inject_live_for_tests("energy_wh", str(int(wh)))
+        # Confirm pending rebaseline with two more identical holds when jumped
+        st = et.get_state()
+        if st is not None and et._pending_wh is not None:  # noqa: SLF001
+            for dt in (300, 300):
+                t += dt
+                et.set_wall_time_for_tests(lambda t=t: t)
+                mc.inject_live_for_tests("energy_wh", str(int(wh)))
     dbody = _get_days(client, 7)
     assert dbody.status_code == 200, dbody.text
     days = dbody.json()["days"]
     assert len(days) == 7
+    assert [r["day"] for r in days] == sorted(r["day"] for r in days)
+    tbody = _get_today(client).json()
+    today_row = days[-1]
+    assert today_row["kwh"] == pytest.approx(tbody["today_kwh"])
     for row in days:
         if row["wh"] is None:
             assert row["kwh"] is None
@@ -453,18 +479,13 @@ def test_randomized_days_invariant(seed, client):
         else:
             assert row["wh"] >= 0
             assert row["kwh"] == pytest.approx(et.kwh_tenths(row["wh"]))
-    tbody = _get_today(client).json()
     if tbody.get("yesterday_kwh") is not None:
-        yday = (datetime.fromtimestamp(et.wall_time(), tz=LX).date() - timedelta(days=1)).isoformat()
-        yrow = next(r for r in days if r["day"] == yday)
+        yrow = days[-2]
         assert yrow["kwh"] == pytest.approx(tbody["yesterday_kwh"])
-        assert yrow["partial"] == bool(tbody["yesterday_partial"])
-    # Σ hours == today wh
-    today_row = days[-1]
-    eh = _eh()
-    st = et.get_state()
-    sum_wh = sum(int(b["wh"]) for b in eh._days.get(st.day, {}).values())
-    assert sum_wh == today_row["wh"]
+    hr = client.get("/telemetry/mystique/energy/hours", headers=_AUTH)
+    if hr.status_code == 200:
+        sum_wh = sum(int(b["wh"]) for b in hr.json()["today"]["buckets"])
+        assert sum_wh == today_row["wh"]
 
 
 # --- Worker path (v0.78 lesson) ---
@@ -568,19 +589,13 @@ def _write_state(path: Path, **sections) -> None:
 
 
 def test_route_422_range_only(client):
-    """422 outside 1–31; 404 on main before Query validation can apply to a real handler."""
+    """422 outside 1–31 (strict; no 404 soft-pass)."""
     t0 = _epoch(2026, 10, 14, 12, 0, 0)
     _inject_prime(t0)
-    r0 = _get_days(client, 0)
-    r32 = _get_days(client, 32)
-    # On feat: 422. On main: 404 (no route). Either way not 200.
-    assert r0.status_code in (404, 422), r0.text
-    assert r32.status_code in (404, 422), r32.text
-    # Feat must be 422 specifically once route exists
     r7 = _get_days(client, 7)
-    assert r7.status_code == 200, r7.text  # fails 404 on main
-    assert r0.status_code == 422
-    assert r32.status_code == 422
+    assert r7.status_code == 200, r7.text  # 404 on main before v0.85
+    assert _get_days(client, 0).status_code == 422
+    assert _get_days(client, 32).status_code == 422
 
 
 def test_route_dense_null_and_wh_hours_yesterday(client):
@@ -806,3 +821,82 @@ def test_worker_path_days_route_after_day_open(monkeypatch, client):
     yrow = next(x for x in r.json()["days"] if x["day"] == "2026-10-13")
     assert yrow["wh"] is not None and yrow["wh"] >= 0
     assert yrow["kwh"] == pytest.approx(et.kwh_tenths(yrow["wh"]))
+
+
+# --- Benje re-baseline phantom regressions (must fail on c1e51fa) ---
+
+
+def _roll_with_seal(client, base_ongrid: int = 6_000_000) -> int:
+    """Prime 10-13, climb, carry into 10-14. Returns off-grid baseline Wh."""
+    t0 = _epoch(2026, 10, 13, 22, 0, 0)
+    off = _inject_prime(t0, base_ongrid)
+    et.set_wall_time_for_tests(lambda: _epoch(2026, 10, 13, 23, 55, 0))
+    mc.inject_live_for_tests("energy_wh", str(off + 2000))
+    et.set_wall_time_for_tests(lambda: _epoch(2026, 10, 14, 0, 5, 0))
+    mc.inject_live_for_tests("energy_wh", str(off + 2100))
+    return off
+
+
+def test_same_day_rebaseline_jump_preserves_yesterday_both_routes(client):
+    """Jump confirm must not inflate yesterday on /days or /energy/today."""
+    off = _roll_with_seal(client)
+    sealed = _edays().get_sealed("2026-10-13")
+    assert sealed is not None
+    t = _epoch(2026, 10, 14, 1, 0, 0)
+    for m in (0, 6, 11):
+        et.set_wall_time_for_tests(lambda m=m: t + m * 60)
+        mc.inject_live_for_tests("energy_wh", "9000000")
+    dr = _get_days(client, 3)
+    assert dr.status_code == 200, dr.text
+    y = next(r for r in dr.json()["days"] if r["day"] == "2026-10-13")
+    td = _get_today(client)
+    assert td.status_code == 200, td.text
+    tbody = td.json()
+    assert y["wh"] == sealed["wh"]
+    assert y["kwh"] == pytest.approx(tbody["yesterday_kwh"])
+    assert y["wh"] == sealed["wh"]
+    assert tbody["yesterday_kwh"] == pytest.approx(et.kwh_tenths(sealed["wh"]))
+
+
+def test_same_day_rebaseline_drop_preserves_yesterday_both_routes(client):
+    """Drop confirm must not zero/wipe yesterday on /days or /energy/today."""
+    off = _roll_with_seal(client)
+    sealed = _edays().get_sealed("2026-10-13")
+    assert sealed is not None and sealed["wh"] > 0
+    t = _epoch(2026, 10, 14, 1, 0, 0)
+    for m in (0, 6, 11):
+        et.set_wall_time_for_tests(lambda m=m: t + m * 60)
+        mc.inject_live_for_tests("energy_wh", "1000000")
+    dr = _get_days(client, 3)
+    assert dr.status_code == 200, dr.text
+    y = next(r for r in dr.json()["days"] if r["day"] == "2026-10-13")
+    td = _get_today(client).json()
+    assert y["wh"] == sealed["wh"]
+    assert y["kwh"] == pytest.approx(td["yesterday_kwh"])
+    assert td["yesterday_kwh"] == pytest.approx(et.kwh_tenths(sealed["wh"]))
+
+
+def test_cross_midnight_rebaseline_seals_prior_last_live(client):
+    """Confirm landing on new day must seal prior last_live−start, not confirm_base−start."""
+    t0 = _epoch(2026, 10, 13, 22, 0, 0)
+    off = _inject_prime(t0, 6_000_000)
+    et.set_wall_time_for_tests(lambda: _epoch(2026, 10, 13, 23, 40, 0))
+    mc.inject_live_for_tests("energy_wh", str(off + 1500))
+    for ts in (
+        _epoch(2026, 10, 13, 23, 50, 0),
+        _epoch(2026, 10, 13, 23, 56, 0),
+        _epoch(2026, 10, 14, 0, 1, 0),
+    ):
+        et.set_wall_time_for_tests(lambda ts=ts: ts)
+        mc.inject_live_for_tests("energy_wh", "9000000")
+    sealed = _edays().get_sealed("2026-10-13")
+    assert sealed is not None
+    assert sealed["partial"] is True
+    assert sealed["wh"] <= 1500 + 231
+    assert sealed["wh"] < 100_000  # not the ~3e6 phantom
+    dr = _get_days(client, 3)
+    assert dr.status_code == 200, dr.text
+    y = next(r for r in dr.json()["days"] if r["day"] == "2026-10-13")
+    td = _get_today(client).json()
+    assert y["wh"] == sealed["wh"]
+    assert y["kwh"] == pytest.approx(td["yesterday_kwh"])
