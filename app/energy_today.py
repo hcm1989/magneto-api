@@ -627,6 +627,16 @@ def _apply_accepted(
                 start_t = day_start_epoch
             partial = True
             since = _hhmm_local(tz, start_t)
+            # v0.85: confirm on day-open must not seal (confirm_base − old start).
+            # Seal prior consumption from last accepted live; align yesterday_start
+            # so yesterday_kwh stays that amount after start_wh jumps to confirm_base.
+            if yesterday_start is not None and st is not None:
+                if st.last_live_wh is not None:
+                    prior_seal_wh = max(0, int(st.last_live_wh) - int(st.start_wh))
+                else:
+                    prior_seal_wh = 0
+                yesterday_start = int(start_wh) - int(prior_seal_wh)
+                yesterday_partial = True
 
         prior_last_wh = st.last_live_wh if st is not None else None
         prior_last_t = st.last_live_t if st is not None else None
@@ -713,6 +723,10 @@ def _apply_accepted(
             base,
             q,
         )
+        old_start = int(st.start_wh)
+        # Keep yesterday_kwh stable: shift yesterday_start by the same delta as start_wh.
+        if st.yesterday_start_wh is not None:
+            st.yesterday_start_wh = int(st.yesterday_start_wh) + (int(base) - old_start)
         st.start_wh = base
         st.start_t = first_t
         st.partial = True
@@ -842,6 +856,27 @@ def _on_live_energy_inner(raw_wh: float, when: float | None) -> bool:
     return False
 
 
+def effective_meter_wh(current_raw_wh: float) -> int | None:
+    """Wh reading after pending/coarse masks (shared by /today and /days)."""
+    if not _finite_wh(current_raw_wh):
+        return None
+    st = _state
+    if st is None:
+        return None
+    q = quantize_wh(float(current_raw_wh))
+    if _pending_wh is not None and st.last_live_wh is not None:
+        return int(st.last_live_wh)
+    if (
+        _fine_seen
+        and st.last_live_wh is not None
+        and int(q) % OLD_GRID_WH == 0
+        and int(q) == (int(st.last_live_wh) // OLD_GRID_WH) * OLD_GRID_WH
+        and int(q) < int(st.last_live_wh)
+    ):
+        return int(st.last_live_wh)
+    return int(q)
+
+
 def snapshot_today(current_raw_wh: float | None) -> dict[str, Any] | None:
     """Build route body, or None if no baseline / bad tz / non-finite.
 
@@ -860,19 +895,10 @@ def snapshot_today(current_raw_wh: float | None) -> dict[str, Any] | None:
         return None
     if current_raw_wh is None:
         return None
-    q = quantize_wh(float(current_raw_wh))
-    # While a glitch candidate is pending, keep serving from last accepted.
-    if _pending_wh is not None and st.last_live_wh is not None:
-        q = int(st.last_live_wh)
-    # Coarse floor in the MQTT leaf cache must not under-report today after rEa+.
-    elif (
-        _fine_seen
-        and st.last_live_wh is not None
-        and int(q) % OLD_GRID_WH == 0
-        and int(q) == (int(st.last_live_wh) // OLD_GRID_WH) * OLD_GRID_WH
-        and int(q) < int(st.last_live_wh)
-    ):
-        q = int(st.last_live_wh)
+    em = effective_meter_wh(float(current_raw_wh))
+    if em is None:
+        return None
+    q = int(em)
     today_kwh = kwh_tenths(q - st.start_wh)
     yesterday_kwh: float | None = None
     yesterday_partial: bool | None = None
