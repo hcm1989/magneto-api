@@ -180,7 +180,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.82.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.85.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -353,6 +353,38 @@ async def mystique_energy_hours(
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="no energy hours yet",
+        )
+    return body
+
+
+
+
+@app.get("/telemetry/mystique/energy/days")
+async def mystique_energy_days(
+    days: int = Query(default=7, ge=1, le=31),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v0.85: last N Lisbon calendar days of Wh/kWh (dense; sealed + live today).
+
+    Error order (same family as /energy/today): 401 → 503 no energy_wh yet →
+    504 link / TTL / restored → 503 no energy days yet.
+    Query ``days`` default 7, range 1–31 (422 outside).
+    """
+    from app import energy_days as edays
+
+    value = get_last_energy_wh()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy_wh yet",
+        )
+    _require_link("energy_wh")
+    _require_fresh("energy_wh", ENERGY_TOPIC)
+    body = edays.snapshot_days(value, days)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy days yet",
         )
     return body
 
