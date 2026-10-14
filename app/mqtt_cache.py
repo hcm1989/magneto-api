@@ -6,6 +6,7 @@ v0.72: optional JSON persistence (MAGNETO_STATE_PATH) for the six TTL leaves, po
        history, and events. Restored leaves never stamp _live_at; see README.
 v0.73: energy today baselines (optional energy_day in state.json; schema_version 1).
 v0.80: optional energy_hours sibling (today+yesterday buckets; schema_version 1).
+v0.85: optional energy_days sibling (sealed Lisbon days, cap 62; schema_version 1).
 """
 from __future__ import annotations
 
@@ -1423,6 +1424,11 @@ def build_state_payload() -> dict:
     snaps = esnap.export_for_persist()
     if snaps is not None:
         out["energy_snapshots"] = snaps
+    from app import energy_days as edays
+
+    edays_payload = edays.export_for_persist()
+    if edays_payload is not None:
+        out["energy_days"] = edays_payload
     return out
 
 
@@ -1584,6 +1590,20 @@ def apply_state_payload(data: dict) -> None:
 
         esnap.import_from_persist(snaps)
 
+    edays_raw = data.get("energy_days")
+    if edays_raw is not None:
+        from app import energy_days as edays
+
+        edays.import_from_persist(edays_raw)
+    else:
+        # No key yet: still try snap backfill into empty ring
+        try:
+            from app import energy_days as edays
+
+            edays.backfill_from_snapshots()
+        except Exception:  # noqa: BLE001
+            pass
+
 
 def _seed_open_episodes_from_events() -> None:
     """From restored events (oldest→newest in deque), seed open mqtt down / leaf stale."""
@@ -1729,11 +1749,13 @@ def reset_for_tests() -> None:
     from app import energy_today as et
     from app import energy_hours as eh
     from app import energy_snapshots as esnap
+    from app import energy_days as edays
     from app import bill_check as bc
 
     et.reset_for_tests()
     eh.reset_for_tests()
     esnap.reset_for_tests()
+    edays.reset_for_tests()
     bc.reset_for_tests()
     global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
     global _last_energy_wh, _last_temperature_c, _last_humidity_pct

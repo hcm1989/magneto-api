@@ -2,6 +2,7 @@
 
 v0.79: QUANTUM_WH=1 (wire round); SLACK_WH=1000 (jump gate); today/yesterday 0.1 kWh; rEa+ absorb.
 v0.80: accepted-live hourly buckets via energy_hours (sibling state key; schema_version 1).
+v0.85: sealed multi-day ring via energy_days (sibling state key; schema_version 1).
 Day baselines in optional state.json key energy_day (schema_version stays 1).
 """
 from __future__ import annotations
@@ -651,6 +652,28 @@ def _apply_accepted(
             if _state.yesterday_start_wh is not None:
                 _state.yesterday_start_wh = int(_state.yesterday_start_wh) + int(
                     absorbed
+                )
+        # v0.85: seal prior Lisbon day into energy_days (authoritative overwrite)
+        if yesterday_start is not None and st is not None:
+            try:
+                from app import energy_days as edays
+
+                prior_iso = st.day
+                ysw = _state.yesterday_start_wh
+                if ysw is not None:
+                    wh_delta = max(0, int(_state.start_wh) - int(ysw))
+                    edays.seal_day(
+                        prior_iso,
+                        wh_delta,
+                        bool(
+                            _state.yesterday_partial
+                            if _state.yesterday_partial is not None
+                            else True
+                        ),
+                    )
+            except Exception as exc:  # noqa: BLE001
+                log.warning(
+                    "energy days seal isolated: %s", type(exc).__name__
                 )
         _state.last_live_wh = q
         _state.last_live_t = t

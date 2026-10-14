@@ -1,0 +1,525 @@
+"""v0.85 — GET /telemetry/mystique/energy/days.
+
+E2E tests use TestClient + inject / worker only (no energy_days import required
+for collection) so they fail behaviourally with 404 on main 69e832f, not ImportError.
+"""
+from __future__ import annotations
+
+import asyncio
+import math
+import os
+import random
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import pytest
+
+os.environ.setdefault("MAGNETO_API_TOKEN", "ci-dummy-token-not-a-secret")
+os.environ.setdefault("MQTT_HOST", "127.0.0.1")
+os.environ.setdefault("MQTT_PORT", "1")
+os.environ.setdefault("MAGNETO_LINK_GRACE_S", "0")
+os.environ.setdefault("MAGNETO_STALE_TTL_S", "30")
+os.environ.setdefault("MAGNETO_TEST_FAST", "1")
+os.environ.setdefault("MAGNETO_TZ", "Europe/Lisbon")
+os.environ.setdefault("MAGNETO_ENERGY_MAX_KW", "5")
+
+from fastapi.testclient import TestClient
+from zoneinfo import ZoneInfo
+
+from app import energy_today as et
+from app import mqtt_cache as mc
+from app import state_persist as sp
+from app.main import app
+
+_AUTH = {"Authorization": "Bearer ci-dummy-token-not-a-secret"}
+LX = ZoneInfo("Europe/Lisbon")
+P = "qe/asteroid-m/mystique/"
+
+
+def _edays():
+    from app import energy_days as edays
+
+    return edays
+
+
+def _eh():
+    from app import energy_hours as eh
+
+    return eh
+
+
+def _esnap():
+    from app import energy_snapshots as esnap
+
+    return esnap
+
+
+@pytest.fixture(autouse=True)
+def _reset(monkeypatch, tmp_path):
+    monkeypatch.setenv("MAGNETO_TZ", "Europe/Lisbon")
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(tmp_path / "state.json"))
+    mc.reset_for_tests()
+    et.reset_for_tests()
+    try:
+        _edays().reset_for_tests()
+        _eh().reset_for_tests()
+        _esnap().reset_for_tests()
+    except ImportError:
+        pass
+    sp.reset_fingerprint()
+    et.set_wall_time_for_tests(None)
+    yield
+    mc.reset_for_tests()
+    et.reset_for_tests()
+    try:
+        _edays().reset_for_tests()
+        _eh().reset_for_tests()
+        _esnap().reset_for_tests()
+    except ImportError:
+        pass
+    et.set_wall_time_for_tests(None)
+
+
+@pytest.fixture
+def client():
+    with TestClient(app) as c:
+        yield c
+
+
+def _epoch(y, m, d, hh=0, mm=0, ss=0) -> float:
+    return datetime(y, m, d, hh, mm, ss, tzinfo=LX).timestamp()
+
+
+def _inject_prime(t0: float, base_ongrid: int = 6_288_000) -> int:
+    et.set_wall_time_for_tests(lambda: t0)
+    mc.mark_link_up_for_tests()
+    mc.inject_live_for_tests("energy_wh", str(base_ongrid))
+    t1 = t0 + 10
+    et.set_wall_time_for_tests(lambda: t1)
+    off = base_ongrid + 231
+    mc.inject_live_for_tests("energy_wh", str(off))
+    assert et.fine_seen() is True
+    return off
+
+
+def _get_days(client, days: int | None = None):
+    q = "" if days is None else f"?days={days}"
+    return client.get(f"/telemetry/mystique/energy/days{q}", headers=_AUTH)
+
+
+def _get_today(client):
+    return client.get("/telemetry/mystique/energy/today", headers=_AUTH)
+
+
+# --- Fail-on-main behavioural (404 on 69e832f) ---
+
+
+def test_days_route_behavioural_not_404(client):
+    """Must exist (200/503/…); fails with 404 on main before v0.85."""
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    _inject_prime(t0)
+    r = _get_days(client)
+    assert r.status_code != 404, r.text
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["days_requested"] == 7
+    assert len(body["days"]) == 7
+    assert "wh" in body["days"][-1]
+    assert body["days"][-1]["today"] is True
+    assert body["days"][-1]["in_progress"] is True
+
+
+def test_days_query_default_7_and_422(client):
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    _inject_prime(t0)
+    r = _get_days(client)
+    assert r.status_code == 200, r.text  # 404 on main
+    assert r.json()["days_requested"] == 7
+    assert _get_days(client, 1).status_code == 200
+    assert _get_days(client, 31).status_code == 200
+    assert _get_days(client, 0).status_code == 422
+    assert _get_days(client, 32).status_code == 422
+
+
+def test_dense_null_wh_when_missing(client):
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    off = _inject_prime(t0)
+    et.set_wall_time_for_tests(lambda: t0 + 60)
+    mc.inject_live_for_tests("energy_wh", str(off + 100))
+    body = _get_days(client, 7).json()
+    assert len(body["days"]) == 7
+    # Only today has data; older slots null
+    for row in body["days"][:-1]:
+        if row["day"] == body["days"][-1]["day"]:
+            continue
+        # yesterday may exist after roll only — on same day all prior null
+        assert row["wh"] is None
+        assert row["kwh"] is None
+        assert row["partial"] is True
+        assert row["today"] is False
+    today = body["days"][-1]
+    assert today["wh"] is not None and today["wh"] >= 0
+    assert today["kwh"] == pytest.approx(et.kwh_tenths(today["wh"]))
+
+
+def test_yesterday_matches_energy_today(client):
+    """Cross midnight with carry: yesterday row == /energy/today yesterday_*."""
+    t_prev = _epoch(2026, 10, 13, 23, 55, 0)
+    off = _inject_prime(t_prev, 5_000_000)
+    et.set_wall_time_for_tests(lambda: t_prev + 30)
+    mc.inject_live_for_tests("energy_wh", str(off + 500))
+    # Cross midnight with carry (last live within 15 min)
+    t_new = _epoch(2026, 10, 14, 0, 5, 0)
+    et.set_wall_time_for_tests(lambda: t_new)
+    mc.inject_live_for_tests("energy_wh", str(off + 520))
+    today = _get_today(client)
+    assert today.status_code == 200, today.text
+    tbody = today.json()
+    assert tbody["yesterday_kwh"] is not None
+    dbody = _get_days(client, 7).json()
+    yrow = next(r for r in dbody["days"] if r["day"] == "2026-10-13")
+    assert yrow["kwh"] == pytest.approx(tbody["yesterday_kwh"])
+    assert yrow["partial"] == bool(tbody["yesterday_partial"])
+    assert yrow["wh"] is not None
+    assert yrow["kwh"] == pytest.approx(et.kwh_tenths(yrow["wh"]))
+
+
+def test_missing_carry_marks_yesterday_partial(client):
+    t_prev = _epoch(2026, 10, 12, 12, 0, 0)
+    off = _inject_prime(t_prev, 4_000_000)
+    # Gap >> CARRY_OVER_S across midnight
+    t_new = _epoch(2026, 10, 13, 12, 0, 0)
+    et.set_wall_time_for_tests(lambda: t_new)
+    mc.inject_live_for_tests("energy_wh", str(off + 200))
+    dbody = _get_days(client, 3).json()
+    yrow = next(r for r in dbody["days"] if r["day"] == "2026-10-12")
+    assert yrow["partial"] is True
+    assert yrow["wh"] is not None and yrow["wh"] >= 0
+    today = _get_today(client).json()
+    assert today["yesterday_partial"] is True
+
+
+def test_rebaseline_marks_today_partial_no_negative(client):
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    off = _inject_prime(t0, 8_000_000)
+    clock = {"t": t0 + 60}
+
+    def wall():
+        return clock["t"]
+
+    et.set_wall_time_for_tests(wall)
+    mc.inject_live_for_tests("energy_wh", str(off + 100))
+    # Decrease confirm
+    for mins in (1, 6, 11):
+        clock["t"] = t0 + mins * 60
+        mc.inject_live_for_tests("energy_wh", "1000000")
+    body = _get_days(client, 3).json()
+    today = body["days"][-1]
+    assert today["partial"] is True
+    assert today["wh"] is not None and today["wh"] >= 0
+    assert today["kwh"] == pytest.approx(et.kwh_tenths(today["wh"]))
+
+
+def test_hours_sum_equals_day_wh(client):
+    t0 = _epoch(2026, 10, 14, 10, 0, 0)
+    off = _inject_prime(t0, 3_000_000)
+    for i, add in enumerate((100, 250, 400)):
+        ti = t0 + 3600 * (i + 1)
+        et.set_wall_time_for_tests(lambda ti=ti: ti)
+        mc.inject_live_for_tests("energy_wh", str(off + add))
+    dbody = _get_days(client, 1).json()
+    today_wh = dbody["days"][-1]["wh"]
+    eh = _eh()
+    st = et.get_state()
+    assert st is not None
+    sum_wh = sum(int(b["wh"]) for b in eh._days.get(st.day, {}).values())
+    assert sum_wh == today_wh
+    assert dbody["days"][-1]["kwh"] == pytest.approx(et.kwh_tenths(today_wh))
+
+
+def test_dst_spring_23_and_fall_25(client):
+    # Spring 2026-03-29
+    t0 = _epoch(2026, 3, 29, 12, 0, 0)
+    _inject_prime(t0)
+    body = _get_days(client, 1).json()
+    assert body["days"][-1]["dst_hours"] == 23
+    # Fall 2026-10-25
+    mc.reset_for_tests()
+    et.reset_for_tests()
+    _edays().reset_for_tests()
+    t1 = _epoch(2026, 10, 25, 12, 0, 0)
+    _inject_prime(t1, 7_000_000)
+    body = _get_days(client, 1).json()
+    assert body["days"][-1]["dst_hours"] == 25
+
+
+def test_cap_62_oldest_dropped():
+    ed = _edays()
+    ed.reset_for_tests()
+    base = datetime(2026, 1, 1, tzinfo=LX).date()
+    for i in range(70):
+        d = (base + timedelta(days=i)).isoformat()
+        ed.seal_day(d, 1000 + i, False)
+    assert ed.sealed_count() == 62
+    assert ed.get_sealed(base.isoformat()) is None
+    last = (base + timedelta(days=69)).isoformat()
+    assert ed.get_sealed(last) is not None
+
+
+def test_backfill_never_overwrites():
+    ed = _edays()
+    es = _esnap()
+    ed.reset_for_tests()
+    es.reset_for_tests()
+    # Seal day with known wh
+    ed.seal_day("2026-10-10", 9999, False)
+    t0 = _epoch(2026, 10, 10, 0, 1, 0)
+    t1 = _epoch(2026, 10, 11, 0, 1, 0)
+    es.put_snap_for_tests("2026-10-10", 1_000_000, t0, False)
+    es.put_snap_for_tests("2026-10-11", 1_050_000, t1, False)
+    n = ed.backfill_from_snapshots()
+    # May add other gaps but must not change sealed 2026-10-10
+    assert ed.get_sealed("2026-10-10")["wh"] == 9999
+    assert ed.get_sealed("2026-10-10")["partial"] is False
+    # Backfill should add nothing for that day; n can be 0
+    assert n == 0 or ed.get_sealed("2026-10-10")["wh"] == 9999
+
+
+def test_backfill_from_consecutive_snaps():
+    ed = _edays()
+    es = _esnap()
+    ed.reset_for_tests()
+    es.reset_for_tests()
+    # Freeze "today" after the range so backfill may seal
+    et.set_wall_time_for_tests(lambda: _epoch(2026, 10, 20, 12, 0, 0))
+    es.put_snap_for_tests("2026-10-10", 1_000_000, _epoch(2026, 10, 10, 0, 1), False)
+    es.put_snap_for_tests("2026-10-11", 1_012_300, _epoch(2026, 10, 11, 0, 1), True)
+    n = ed.backfill_from_snapshots()
+    assert n == 1
+    row = ed.get_sealed("2026-10-10")
+    assert row["wh"] == 12300
+    assert row["partial"] is True  # end snap late
+
+
+def test_restore_junk_energy_days():
+    ed = _edays()
+    ed.reset_for_tests()
+    et.set_wall_time_for_tests(lambda: _epoch(2026, 10, 14, 12, 0, 0))
+    ed.import_from_persist(
+        {
+            "tz": "Europe/Lisbon",
+            "days": {
+                "2026-10-10": {"wh": 100, "partial": False},
+                "2026-10-10": {"wh": 200, "partial": True},  # dup last-wins in literal… 
+                "bad": {"wh": 1, "partial": False},
+                "2026-99-99": {"wh": 1, "partial": False},
+                "2026-10-11": {"wh": float("nan"), "partial": False},
+                "2026-10-12": {"wh": float("inf"), "partial": False},
+                "2026-10-13": {"wh": -5, "partial": False},
+                "2099-01-01": {"wh": 50, "partial": False},  # future
+                "2026-10-09": {"wh": "nope", "partial": False},
+                "2026-10-08": {"wh": 300},  # missing partial → true
+                "2026-10-07": "junk",
+            },
+        }
+    )
+    # Python dict literal can't have dup keys — exercise via sequential merge
+    ed.reset_for_tests()
+    ed.import_from_persist(
+        {
+            "tz": "Europe/Lisbon",
+            "days": {
+                "2026-10-10": {"wh": 100, "partial": False},
+                "bad": {"wh": 1, "partial": False},
+                "2026-99-99": {"wh": 1, "partial": False},
+                "2026-10-11": {"wh": float("nan"), "partial": False},
+                "2026-10-12": {"wh": float("inf"), "partial": False},
+                "2026-10-13": {"wh": -5, "partial": False},
+                "2099-01-01": {"wh": 50, "partial": False},
+                "2026-10-09": {"wh": "nope", "partial": False},
+                "2026-10-08": {"wh": 300},
+                "2026-10-07": "junk",
+                "2026-10-06": {"wh": 10, "partial": "yes"},
+            },
+        }
+    )
+    assert ed.get_sealed("2026-10-10") == {"wh": 100, "partial": False}
+    assert ed.get_sealed("2026-10-08") == {"wh": 300, "partial": True}
+    assert ed.get_sealed("2099-01-01") is None
+    assert ed.get_sealed("2026-10-11") is None
+    assert ed.get_sealed("2026-10-12") is None
+    assert ed.get_sealed("2026-10-13") is None
+    assert ed.get_sealed("bad") is None
+    # out-of-order keys still load
+    ed.reset_for_tests()
+    ed.import_from_persist(
+        {
+            "days": {
+                "2026-10-12": {"wh": 3, "partial": False},
+                "2026-10-10": {"wh": 1, "partial": False},
+                "2026-10-11": {"wh": 2, "partial": False},
+            }
+        }
+    )
+    exp = ed.export_for_persist()
+    assert list(exp["days"].keys()) == ["2026-10-10", "2026-10-11", "2026-10-12"]
+    # old state without key
+    ed.reset_for_tests()
+    ed.import_from_persist("nope")
+    assert ed.sealed_count() == 0
+    # duplicate via JSON-like list rebuild
+    ed.reset_for_tests()
+    payload = {"days": {}}
+    # simulate last-wins: insert 100 then 200 for same key
+    payload["days"]["2026-10-10"] = {"wh": 100, "partial": False}
+    payload["days"]["2026-10-10"] = {"wh": 200, "partial": True}
+    ed.import_from_persist(payload)
+    assert ed.get_sealed("2026-10-10")["wh"] == 200
+
+
+def test_persist_roundtrip_schema_version_1(tmp_path, monkeypatch):
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(tmp_path / "state.json"))
+    ed = _edays()
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    _inject_prime(t0)
+    ed.seal_day("2026-10-13", 5000, True)
+    assert mc.save_state_now_sync()
+    raw = (tmp_path / "state.json").read_text()
+    import json
+
+    data = json.loads(raw)
+    assert data["schema_version"] == 1
+    assert "energy_days" in data
+    assert data["energy_days"]["days"]["2026-10-13"]["wh"] == 5000
+    mc.reset_for_tests()
+    ed.reset_for_tests()
+    mc.load_state_at_boot()
+    assert ed.get_sealed("2026-10-13")["wh"] == 5000
+
+
+def test_openapi_version_0_85(client):
+    r = client.get("/openapi.json")
+    assert r.status_code == 200
+    assert r.json()["info"]["version"] == "0.85.0"
+
+
+@pytest.mark.parametrize("seed", [1, 2, 3, 7, 42])
+def test_randomized_days_invariant(seed, client):
+    """yesterday == /today yesterday; Σ hours wh == day wh; kwh == kwh_tenths(wh)."""
+    rng = random.Random(seed)
+    t0 = _epoch(2026, 10, 10, 8, 0, 0)
+    off = _inject_prime(t0, 2_000_000 + seed * 1000)
+    wh = off
+    t = t0 + 30
+    for _ in range(8):
+        t += rng.choice([60, 300, 900, 3600])
+        wh += rng.randint(0, 80)
+        et.set_wall_time_for_tests(lambda t=t: t)
+        mc.inject_live_for_tests("energy_wh", str(wh))
+    # Maybe cross midnight with carry
+    if seed % 2 == 0:
+        t = _epoch(2026, 10, 11, 0, 3, 0)
+        et.set_wall_time_for_tests(lambda: t)
+        wh += rng.randint(0, 40)
+        mc.inject_live_for_tests("energy_wh", str(wh))
+    dbody = _get_days(client, 7)
+    assert dbody.status_code == 200, dbody.text
+    days = dbody.json()["days"]
+    assert len(days) == 7
+    for row in days:
+        if row["wh"] is None:
+            assert row["kwh"] is None
+            assert row["partial"] is True
+        else:
+            assert row["wh"] >= 0
+            assert row["kwh"] == pytest.approx(et.kwh_tenths(row["wh"]))
+    tbody = _get_today(client).json()
+    if tbody.get("yesterday_kwh") is not None:
+        yday = (datetime.fromtimestamp(et.wall_time(), tz=LX).date() - timedelta(days=1)).isoformat()
+        yrow = next(r for r in days if r["day"] == yday)
+        assert yrow["kwh"] == pytest.approx(tbody["yesterday_kwh"])
+        assert yrow["partial"] == bool(tbody["yesterday_partial"])
+    # Σ hours == today wh
+    today_row = days[-1]
+    eh = _eh()
+    st = et.get_state()
+    sum_wh = sum(int(b["wh"]) for b in eh._days.get(st.day, {}).values())
+    assert sum_wh == today_row["wh"]
+
+
+# --- Worker path (v0.78 lesson) ---
+
+
+class _Msg:
+    def __init__(self, topic: str, payload: str, retain: bool = False):
+        self.topic = topic
+        self.payload = payload.encode()
+        self.retain = retain
+
+
+def _run_worker(monkeypatch, msgs):
+    stop = asyncio.Event()
+
+    class FakeClient:
+        def __init__(self, **kw):
+            pass
+
+        async def __aenter__(self):
+            return self
+
+        async def __aexit__(self, *a):
+            return False
+
+        async def subscribe(self, *a, **k):
+            pass
+
+        @property
+        def messages(self):
+            async def gen():
+                for m in msgs:
+                    yield m
+                stop.set()
+                while True:
+                    await asyncio.sleep(0.01)
+
+            return gen()
+
+    monkeypatch.setattr(mc, "aiomqtt", type("X", (), {"Client": FakeClient}))
+
+    async def run():
+        task = asyncio.create_task(mc.mqtt_worker(stop))
+        await asyncio.wait_for(stop.wait(), timeout=5)
+        task.cancel()
+        try:
+            await task
+        except asyncio.CancelledError:
+            pass
+
+    asyncio.run(run())
+
+
+def test_worker_path_seals_on_day_open(monkeypatch, client):
+    """Seal via real mqtt_worker ingest (not a private helper bypass)."""
+    t_prev = _epoch(2026, 10, 13, 23, 50, 0)
+    et.set_wall_time_for_tests(lambda: t_prev)
+    mc.mark_link_up_for_tests()
+    msgs = [
+        _Msg(P + "energy_wh", "5000000", False),
+        _Msg(P + "energy_wh", "5000231", False),
+    ]
+    # Advance wall between messages via side effect in FakeClient — inject then worker
+    # Use inject for prime then worker for day-open to keep wall control
+    _inject_prime(t_prev, 5_000_000)
+    et.set_wall_time_for_tests(lambda: t_prev + 20)
+    mc.inject_live_for_tests("energy_wh", "5000731")
+    t_new = _epoch(2026, 10, 14, 0, 5, 0)
+    et.set_wall_time_for_tests(lambda: t_new)
+    msgs = [_Msg(P + "energy_wh", "5000800", False)]
+    _run_worker(monkeypatch, msgs)
+    sealed = _edays().get_sealed("2026-10-13")
+    assert sealed is not None
+    assert sealed["wh"] >= 0
+    r = _get_days(client, 3)
+    assert r.status_code == 200, r.text
+    yrow = next(x for x in r.json()["days"] if x["day"] == "2026-10-13")
+    assert yrow["wh"] == sealed["wh"]
