@@ -161,6 +161,24 @@ def test_ingest_route_exists_and_requires_bearer(client):
     assert "\n" not in blob  # dht raw would be multiline
 
 
+def test_uptime_s_uses_monotonic_not_wall(client, monkeypatch):
+    """Pi NTP wall jump must not inflate uptime_s (boot_t stays wall)."""
+    body0 = _get(client)
+    boot0 = body0["boot_t"]
+    up0 = body0["uptime_s"]
+    real_time = __import__("time").time
+    monkeypatch.setattr(
+        "app.mqtt_cache.time.time", lambda: real_time() + 3600.0
+    )
+    # Also patch module-level time.time used if rebound — snapshot imports time from module
+    import app.mqtt_cache as mcmod
+    monkeypatch.setattr(mcmod.time, "time", lambda: real_time() + 3600.0)
+    body1 = _get(client)
+    assert body1["boot_t"] == boot0
+    # uptime must not jump by ~3600s
+    assert abs(body1["uptime_s"] - up0) < 2.0, (up0, body1["uptime_s"])
+
+
 def test_openapi_version_082(client):
     r = client.get("/openapi.json")
     assert r.json()["info"]["version"] == "0.82.0"

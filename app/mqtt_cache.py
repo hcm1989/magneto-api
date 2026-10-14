@@ -361,6 +361,7 @@ EVENTS_MAXLEN = 200
 DEVICE_DEBOUNCE_S = 10.0
 EVENTS_TICK_S = 5.0
 _boot_t: float = time.time()
+_boot_mono: float = time.monotonic()  # v0.82: uptime_s (Pi NTP wall jumps)
 _events: deque[dict[str, object]] = deque(maxlen=EVENTS_MAXLEN)
 _event_last_state: dict[str, str] = {}  # key -> last *logged* state (dedupe)
 # MQTT link event state
@@ -459,10 +460,10 @@ async def get_ingest_health_snapshot() -> dict[str, object]:
     """v0.82: lock-safe copy of ingest counters + live ages (no I/O, no await inside lock)."""
     from app import energy_today as et
 
-    now_wall = time.time()
     now_mono = _clock()
     async with _lock:
         boot = float(_boot_t)
+        boot_mono = float(_boot_mono)
         rejects = {k: int(_reject_counts.get(k, 0)) for k in NONFINITE_REJECT_FIELDS}
         ages: dict[str, float | None] = {}
         for leaf in _LEAF_KEYS:
@@ -474,7 +475,7 @@ async def get_ingest_health_snapshot() -> dict[str, object]:
     energy = et.ingest_health_energy()
     return {
         "boot_t": boot,
-        "uptime_s": float(now_wall - boot),
+        "uptime_s": float(now_mono - boot_mono),
         "nonfinite_rejects": rejects,
         "fine_seen": energy["fine_seen"],
         "last_absorb": energy["last_absorb"],
@@ -1739,7 +1740,7 @@ def reset_for_tests() -> None:
     global _last_status, _last_apocalypse_status
     global _raw_dht_temp, _raw_dht_hum
     global _mqtt_down_logged, _mqtt_down_event_t, _link_down_wall, _link_down_since
-    global _boot_t
+    global _boot_t, _boot_mono
     _last_power_w = None
     _last_voltage_v = None
     _last_current_a = None
@@ -1780,6 +1781,7 @@ def reset_for_tests() -> None:
     _reject_warn_mono.clear()
     _reject_counts.clear()
     _boot_t = time.time()
+    _boot_mono = time.monotonic()
 
 
 def inject_live_for_tests(leaf: str, raw: str) -> None:
