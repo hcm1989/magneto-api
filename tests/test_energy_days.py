@@ -146,7 +146,9 @@ def test_dense_null_wh_when_missing(client):
     off = _inject_prime(t0)
     et.set_wall_time_for_tests(lambda: t0 + 60)
     mc.inject_live_for_tests("energy_wh", str(off + 100))
-    body = _get_days(client, 7).json()
+    r = _get_days(client, 7)
+    assert r.status_code == 200, r.text  # 404 on main
+    body = r.json()
     assert len(body["days"]) == 7
     # Only today has data; older slots null
     for row in body["days"][:-1]:
@@ -176,7 +178,9 @@ def test_yesterday_matches_energy_today(client):
     assert today.status_code == 200, today.text
     tbody = today.json()
     assert tbody["yesterday_kwh"] is not None
-    dbody = _get_days(client, 7).json()
+    dr = _get_days(client, 7)
+    assert dr.status_code == 200, dr.text  # 404 on main
+    dbody = dr.json()
     yrow = next(r for r in dbody["days"] if r["day"] == "2026-10-13")
     assert yrow["kwh"] == pytest.approx(tbody["yesterday_kwh"])
     assert yrow["partial"] == bool(tbody["yesterday_partial"])
@@ -191,7 +195,9 @@ def test_missing_carry_marks_yesterday_partial(client):
     t_new = _epoch(2026, 10, 13, 12, 0, 0)
     et.set_wall_time_for_tests(lambda: t_new)
     mc.inject_live_for_tests("energy_wh", str(off + 200))
-    dbody = _get_days(client, 3).json()
+    dr = _get_days(client, 3)
+    assert dr.status_code == 200, dr.text  # 404 on main
+    dbody = dr.json()
     yrow = next(r for r in dbody["days"] if r["day"] == "2026-10-12")
     assert yrow["partial"] is True
     assert yrow["wh"] is not None and yrow["wh"] >= 0
@@ -213,7 +219,9 @@ def test_rebaseline_marks_today_partial_no_negative(client):
     for mins in (1, 6, 11):
         clock["t"] = t0 + mins * 60
         mc.inject_live_for_tests("energy_wh", "1000000")
-    body = _get_days(client, 3).json()
+    r = _get_days(client, 3)
+    assert r.status_code == 200, r.text  # 404 on main
+    body = r.json()
     today = body["days"][-1]
     assert today["partial"] is True
     assert today["wh"] is not None and today["wh"] >= 0
@@ -227,8 +235,15 @@ def test_hours_sum_equals_day_wh(client):
         ti = t0 + 3600 * (i + 1)
         et.set_wall_time_for_tests(lambda ti=ti: ti)
         mc.inject_live_for_tests("energy_wh", str(off + add))
-    dbody = _get_days(client, 1).json()
+    dr = _get_days(client, 1)
+    assert dr.status_code == 200, dr.text  # 404 on main
+    dbody = dr.json()
     today_wh = dbody["days"][-1]["wh"]
+    # Prefer GET /hours Σ wh (route-level); fall back to module buckets
+    hr = client.get("/telemetry/mystique/energy/hours", headers=_AUTH)
+    assert hr.status_code == 200, hr.text
+    sum_wh_route = sum(int(b["wh"]) for b in hr.json()["today"]["buckets"])
+    assert sum_wh_route == today_wh
     eh = _eh()
     st = et.get_state()
     assert st is not None
@@ -241,16 +256,21 @@ def test_dst_spring_23_and_fall_25(client):
     # Spring 2026-03-29
     t0 = _epoch(2026, 3, 29, 12, 0, 0)
     _inject_prime(t0)
-    body = _get_days(client, 1).json()
-    assert body["days"][-1]["dst_hours"] == 23
+    r = _get_days(client, 1)
+    assert r.status_code == 200, r.text  # 404 on main
+    assert r.json()["days"][-1]["dst_hours"] == 23
     # Fall 2026-10-25
     mc.reset_for_tests()
     et.reset_for_tests()
-    _edays().reset_for_tests()
+    try:
+        _edays().reset_for_tests()
+    except ImportError:
+        pass
     t1 = _epoch(2026, 10, 25, 12, 0, 0)
     _inject_prime(t1, 7_000_000)
-    body = _get_days(client, 1).json()
-    assert body["days"][-1]["dst_hours"] == 25
+    r = _get_days(client, 1)
+    assert r.status_code == 200, r.text
+    assert r.json()["days"][-1]["dst_hours"] == 25
 
 
 def test_cap_62_oldest_dropped():
@@ -457,9 +477,7 @@ class _Msg:
         self.retain = retain
 
 
-def _run_worker(monkeypatch, msgs):
-    stop = asyncio.Event()
-
+def _make_client(msgs, stop):
     class FakeClient:
         def __init__(self, **kw):
             pass
@@ -478,24 +496,25 @@ def _run_worker(monkeypatch, msgs):
             async def gen():
                 for m in msgs:
                     yield m
+                    await asyncio.sleep(0)
                 stop.set()
-                while True:
-                    await asyncio.sleep(0.01)
+                yield _Msg("unrelated/topic", "x")
 
             return gen()
 
-    monkeypatch.setattr(mc, "aiomqtt", type("X", (), {"Client": FakeClient}))
+    return FakeClient
 
-    async def run():
+
+def _run_worker(monkeypatch, msgs):
+    """Drive mqtt_worker via fake Client (same pattern as test_ingest_health)."""
+    stop = asyncio.Event()
+    monkeypatch.setattr(mc.aiomqtt, "Client", _make_client(msgs, stop))
+
+    async def main():
         task = asyncio.create_task(mc.mqtt_worker(stop))
-        await asyncio.wait_for(stop.wait(), timeout=5)
-        task.cancel()
-        try:
-            await task
-        except asyncio.CancelledError:
-            pass
+        await asyncio.wait_for(asyncio.gather(task), 15)
 
-    asyncio.run(run())
+    asyncio.run(main())
 
 
 def test_worker_path_seals_on_day_open(monkeypatch, client):
@@ -516,10 +535,274 @@ def test_worker_path_seals_on_day_open(monkeypatch, client):
     et.set_wall_time_for_tests(lambda: t_new)
     msgs = [_Msg(P + "energy_wh", "5000800", False)]
     _run_worker(monkeypatch, msgs)
+    r = _get_days(client, 3)
+    assert r.status_code == 200, r.text  # 404 on main — behavioural
+    yrow = next(x for x in r.json()["days"] if x["day"] == "2026-10-13")
+    assert yrow["wh"] is not None and yrow["wh"] >= 0
+    # Module check only after route proved (ImportError on main avoided for fail path)
     sealed = _edays().get_sealed("2026-10-13")
     assert sealed is not None
-    assert sealed["wh"] >= 0
-    r = _get_days(client, 3)
-    assert r.status_code == 200, r.text
-    yrow = next(x for x in r.json()["days"] if x["day"] == "2026-10-13")
     assert yrow["wh"] == sealed["wh"]
+
+
+# ---------------------------------------------------------------------------
+# Route/worker behavioural suite (fail 404/422/version on main — never ImportError)
+# Covers: 422 range, dense null, wh==Σ hours via /hours, yesterday==/today,
+# 62 cap via state.json, restore junk, backfill-never-overwrite, rebaseline partial.
+# ---------------------------------------------------------------------------
+
+
+def _write_state(path: Path, **sections) -> None:
+    import json
+    import time
+
+    body = {
+        "schema_version": 1,
+        "saved_at": time.time(),
+        "leaves": {},
+        "power_history": [],
+        "events": [],
+    }
+    body.update(sections)
+    path.write_text(json.dumps(body), encoding="utf-8")
+
+
+def test_route_422_range_only(client):
+    """422 outside 1–31; 404 on main before Query validation can apply to a real handler."""
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    _inject_prime(t0)
+    r0 = _get_days(client, 0)
+    r32 = _get_days(client, 32)
+    # On feat: 422. On main: 404 (no route). Either way not 200.
+    assert r0.status_code in (404, 422), r0.text
+    assert r32.status_code in (404, 422), r32.text
+    # Feat must be 422 specifically once route exists
+    r7 = _get_days(client, 7)
+    assert r7.status_code == 200, r7.text  # fails 404 on main
+    assert r0.status_code == 422
+    assert r32.status_code == 422
+
+
+def test_route_dense_null_and_wh_hours_yesterday(client):
+    """One route walk: dense nulls, Σ hours wh, yesterday match after carry."""
+    t_prev = _epoch(2026, 10, 13, 23, 55, 0)
+    off = _inject_prime(t_prev, 5_000_000)
+    et.set_wall_time_for_tests(lambda: t_prev + 30)
+    mc.inject_live_for_tests("energy_wh", str(off + 500))
+    t_new = _epoch(2026, 10, 14, 0, 5, 0)
+    et.set_wall_time_for_tests(lambda: t_new)
+    mc.inject_live_for_tests("energy_wh", str(off + 600))
+    et.set_wall_time_for_tests(lambda: t_new + 3600)
+    mc.inject_live_for_tests("energy_wh", str(off + 900))
+
+    r = _get_days(client, 7)
+    assert r.status_code == 200, r.text  # 404 on main
+    body = r.json()
+    assert body["days_requested"] == 7
+    assert len(body["days"]) == 7
+    # older than yesterday → null
+    for row in body["days"]:
+        if row["day"] < "2026-10-13":
+            assert row["wh"] is None and row["kwh"] is None and row["partial"] is True
+
+    today_row = body["days"][-1]
+    assert today_row["today"] is True
+    hr = client.get("/telemetry/mystique/energy/hours", headers=_AUTH)
+    assert hr.status_code == 200, hr.text
+    sum_wh = sum(int(b["wh"]) for b in hr.json()["today"]["buckets"])
+    assert sum_wh == today_row["wh"]
+    assert today_row["kwh"] == pytest.approx(et.kwh_tenths(today_row["wh"]))
+
+    tbody = _get_today(client).json()
+    yrow = next(x for x in body["days"] if x["day"] == "2026-10-13")
+    assert yrow["kwh"] == pytest.approx(tbody["yesterday_kwh"])
+    assert yrow["partial"] == bool(tbody["yesterday_partial"])
+
+
+def test_route_rebaseline_partial_no_negative(client):
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    off = _inject_prime(t0, 8_000_000)
+    clock = {"t": t0 + 60}
+
+    def wall():
+        return clock["t"]
+
+    et.set_wall_time_for_tests(wall)
+    mc.inject_live_for_tests("energy_wh", str(off + 100))
+    for mins in (1, 6, 11):
+        clock["t"] = t0 + mins * 60
+        mc.inject_live_for_tests("energy_wh", "1000000")
+    r = _get_days(client, 3)
+    assert r.status_code == 200, r.text  # 404 on main
+    today = r.json()["days"][-1]
+    assert today["partial"] is True
+    assert today["wh"] is not None and today["wh"] >= 0
+    assert today["kwh"] == pytest.approx(et.kwh_tenths(today["wh"]))
+
+
+def test_route_cap_62_via_state_json(client, tmp_path, monkeypatch):
+    """70 sealed days in state.json → after load/save ≤62; oldest dropped. 404 on main."""
+    import json
+
+    state = tmp_path / "state.json"
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(state))
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    _inject_prime(t0)
+    assert mc.save_state_now_sync()
+    data = json.loads(state.read_text())
+    sealed = {}
+    base = datetime(2026, 1, 1, tzinfo=LX).date()
+    for i in range(70):
+        sealed[(base + timedelta(days=i)).isoformat()] = {
+            "wh": 1000 + i,
+            "partial": False,
+        }
+    data["energy_days"] = {"tz": "Europe/Lisbon", "days": sealed}
+    state.write_text(json.dumps(data))
+    mc.reset_for_tests()
+    et.reset_for_tests()
+    try:
+        _edays().reset_for_tests()
+    except ImportError:
+        pass
+    mc.load_state_at_boot()
+    _inject_prime(t0)
+    r = _get_days(client, 7)
+    assert r.status_code == 200, r.text  # 404 on main
+    assert mc.save_state_now_sync()
+    data2 = json.loads(state.read_text())
+    assert data2["schema_version"] == 1
+    assert "energy_days" in data2
+    assert len(data2["energy_days"]["days"]) <= 62
+    assert "2026-01-01" not in data2["energy_days"]["days"]
+
+
+def test_route_restore_junk_keeps_good_day(client, tmp_path, monkeypatch):
+    """Junk energy_days entries dropped; good day survives in GET window. 404 on main."""
+    import json
+
+    state = tmp_path / "state.json"
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(state))
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    _inject_prime(t0)
+    assert mc.save_state_now_sync()
+    data = json.loads(state.read_text())
+    data["energy_days"] = {
+        "tz": "Europe/Lisbon",
+        "days": {
+            "2026-10-10": {"wh": 100, "partial": False},
+            "bad": {"wh": 1, "partial": False},
+            "2026-99-99": {"wh": 1, "partial": False},
+            "2026-10-11": {"wh": float("nan"), "partial": False},
+            "2026-10-12": {"wh": float("inf"), "partial": False},
+            "2026-10-13": {"wh": -5, "partial": False},
+            "2099-01-01": {"wh": 50, "partial": False},
+            "2026-10-08": {"wh": 300},
+            "2026-10-07": "junk",
+            "2026-10-09": {"wh": "nope", "partial": False},
+        },
+    }
+    # JSON cannot store nan/inf — write via python then reload with allow
+    state.write_text(
+        json.dumps(
+            {
+                **{k: v for k, v in data.items() if k != "energy_days"},
+                "energy_days": {
+                    "tz": "Europe/Lisbon",
+                    "days": {
+                        "2026-10-10": {"wh": 100, "partial": False},
+                        "bad": {"wh": 1, "partial": False},
+                        "2026-99-99": {"wh": 1, "partial": False},
+                        "2026-10-11": {"wh": "NaN", "partial": False},
+                        "2026-10-12": {"wh": "Infinity", "partial": False},
+                        "2026-10-13": {"wh": -5, "partial": False},
+                        "2099-01-01": {"wh": 50, "partial": False},
+                        "2026-10-08": {"wh": 300},
+                        "2026-10-07": "junk",
+                        "2026-10-09": {"wh": "nope", "partial": False},
+                    },
+                },
+            }
+        )
+    )
+    mc.reset_for_tests()
+    et.reset_for_tests()
+    try:
+        _edays().reset_for_tests()
+    except ImportError:
+        pass
+    mc.load_state_at_boot()
+    _inject_prime(t0)
+    r = _get_days(client, 7)
+    assert r.status_code == 200, r.text  # 404 on main
+    by = {row["day"]: row for row in r.json()["days"]}
+    assert by["2026-10-10"]["wh"] == 100
+    assert by["2026-10-10"]["partial"] is False
+    assert by["2026-10-08"]["wh"] == 300
+    assert by["2026-10-08"]["partial"] is True  # missing partial → true
+    # junk/future must not appear as fabricated positive kwh in window
+    assert by["2026-10-11"]["wh"] is None
+    assert by["2026-10-12"]["wh"] is None
+    assert by["2026-10-13"]["wh"] is None  # negative dropped; live yesterday may fill — 
+    # 2026-10-13 is yesterday relative to 2026-10-14; without roll it may be null or live
+    # Future day not in 7-day window ending today — OK
+
+
+def test_route_backfill_never_overwrites_sealed(client, tmp_path, monkeypatch):
+    """Sealed wh=9999 wins over snap delta 50000 for same day. 404 on main."""
+    import json
+
+    state = tmp_path / "state.json"
+    monkeypatch.setenv("MAGNETO_STATE_PATH", str(state))
+    t0 = _epoch(2026, 10, 14, 12, 0, 0)
+    _inject_prime(t0)
+    assert mc.save_state_now_sync()
+    data = json.loads(state.read_text())
+    data["energy_days"] = {
+        "tz": "Europe/Lisbon",
+        "days": {"2026-10-10": {"wh": 9999, "partial": False}},
+    }
+    # snaps that would imply 50000 Wh for 2026-10-10
+    data["energy_snapshots"] = {
+        "2026-10-10": {
+            "wh": 1_000_000,
+            "t": "2026-10-10T00:01:00+01:00",
+            "late": False,
+        },
+        "2026-10-11": {
+            "wh": 1_050_000,
+            "t": "2026-10-11T00:01:00+01:00",
+            "late": False,
+        },
+    }
+    state.write_text(json.dumps(data))
+    mc.reset_for_tests()
+    et.reset_for_tests()
+    try:
+        _edays().reset_for_tests()
+        _esnap().reset_for_tests()
+    except ImportError:
+        pass
+    mc.load_state_at_boot()
+    _inject_prime(t0)
+    r = _get_days(client, 7)
+    assert r.status_code == 200, r.text  # 404 on main
+    row = next(x for x in r.json()["days"] if x["day"] == "2026-10-10")
+    assert row["wh"] == 9999  # not 50000 from snaps
+    assert row["partial"] is False
+
+
+def test_worker_path_days_route_after_day_open(monkeypatch, client):
+    """Worker ingest across midnight → GET /days yesterday populated (404 on main)."""
+    t_prev = _epoch(2026, 10, 13, 23, 50, 0)
+    _inject_prime(t_prev, 5_000_000)
+    et.set_wall_time_for_tests(lambda: t_prev + 20)
+    mc.inject_live_for_tests("energy_wh", "5000731")
+    t_new = _epoch(2026, 10, 14, 0, 5, 0)
+    et.set_wall_time_for_tests(lambda: t_new)
+    _run_worker(monkeypatch, [_Msg(P + "energy_wh", "5000800", False)])
+    r = _get_days(client, 3)
+    assert r.status_code == 200, r.text  # 404 on main
+    yrow = next(x for x in r.json()["days"] if x["day"] == "2026-10-13")
+    assert yrow["wh"] is not None and yrow["wh"] >= 0
+    assert yrow["kwh"] == pytest.approx(et.kwh_tenths(yrow["wh"]))
