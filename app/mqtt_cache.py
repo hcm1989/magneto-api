@@ -102,8 +102,9 @@ TOPICS = (
 )
 
 _last_power_w: float | None = None
-# v0.69: bounded live power_w history (wall-clock t, watts); maxlen=720 ≈ 2 h @ ~10 s
-POWER_HISTORY_MAXLEN = 720
+# v0.69: bounded live power_w history (wall-clock t, watts)
+# v0.89: maxlen=1800 ≈ 1 h @ ~2 s (Mystique power_w cadence 10 s → 2 s)
+POWER_HISTORY_MAXLEN = 1800
 POWER_HISTORY_WINDOW_S = 3600.0
 _power_history: deque[tuple[float, float]] = deque(maxlen=POWER_HISTORY_MAXLEN)
 _last_status: str | None = None
