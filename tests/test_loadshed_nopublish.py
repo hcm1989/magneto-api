@@ -21,6 +21,8 @@ FORBIDDEN_NAMES = {"publish", "_publish", "will", "Will", "will_set", "publish_m
                    "single", "multiple"}
 GREP = re.compile(r"\.publish\(|will=|relay/|/set\b|ENABLE_RELAYS", re.IGNORECASE)
 STDLIB_OK = {"__future__", "collections", "dataclasses", "json", "math", "os"}
+# v0.100: the summary also needs day maths (stdlib only); same app rule (loadshed_config only)
+STDLIB_OK_SUMMARY = STDLIB_OK | {"datetime", "logging", "re", "zoneinfo"}
 
 
 def _trees():
@@ -51,7 +53,7 @@ def test_ast_no_publish_or_will_anywhere_in_app():
     assert hits == []
 
 
-@pytest.mark.parametrize("name", ["loadshed.py", "loadshed_config.py"])
+@pytest.mark.parametrize("name", ["loadshed.py", "loadshed_config.py", "loadshed_summary.py"])
 def test_ast_loadshed_imports_stdlib_only(name):
     tree = ast.parse((APP / name).read_text(encoding="utf-8"))
     mods = []
@@ -63,8 +65,9 @@ def test_ast_loadshed_imports_stdlib_only(name):
             if node.module == "app":
                 assert [a.name for a in node.names] == ["loadshed_config"]
     assert mods, "no imports parsed"
+    ok = STDLIB_OK_SUMMARY if name == "loadshed_summary.py" else STDLIB_OK
     for m in mods:
-        assert m in STDLIB_OK or m == "app", m
+        assert m in ok or m == "app", m
 
 
 def test_ast_aiomqtt_client_only_as_factory():

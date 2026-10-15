@@ -4,6 +4,31 @@ QE CyberHome **FastAPI gateway** on Magneto (Raspberry Pi).
 
 Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/blob/ceabf2b/contracts/architecture.md) — Next.js / Tauri → **FastAPI only** → HA + MQTT. Clients never talk to Mosquitto, HA, or ESPs directly.
 
+## v0.100 — load-shed DRY-RUN daily summary (read-only)
+
+`GET /loadshed/dryrun/summary` (Bearer, GET only) reports **today and yesterday** as local days in `MAGNETO_TZ` (default Europe/Lisbon). Day keys are DST-safe: `day_s` is 82800 / 86400 / 90000.
+
+For each day:
+- `would_shed` and `would_restore` counts, with `{total, by_k}`;
+- `last_would_shed` (`k`, `t`, `at` with UTC offset, `w`);
+- `covered_s`;
+- `held_s` per reason: `no_table`, `link_down`, `sabretooth_offline`, `mode_manual`, `mode_unknown`, `power_stale`, `flap_cap`.
+
+The top level carries `tz`, `mode`, `dryrun: true`, the overall `last_would_shed` and `since_boot_partial`. If the zone cannot be loaded the route answers 503 `timezone unavailable`.
+
+- **Source:** `app/loadshed_summary.py` (stdlib + `app.loadshed_config` only), fed on the existing 5 s events tick. Counts come from the events the engine returns.
+- **Held time:**
+  - It is monotonic dt, capped at 10 s, booked to the engine's `held_reason` at the previous tick. This covers flap_cap, which `/loadshed/dryrun` shows as `gate: "ok"`.
+  - It is split at local midnight.
+  - Restart downtime, `off` and `boot` are never booked; the first tick after boot books nothing.
+  - A wall-clock jump of more than 60 s resets the counts and sets `since_boot_partial`.
+- **Persistence:** optional `state.json` key `loadshed_summary` (`schema_version` stays 1), saved by the existing 60 s saver and the final flush. On load it keeps only today and yesterday, requires the same tz, valid K names, totals equal to the sum of `by_k`, and `held_s`/`covered_s` no larger than `day_s`; anything else drops the section. A crash loses at most 60 s of counts.
+- **Unchanged:**
+  - The `/loadshed/dryrun` body is byte-identical (tested).
+  - There is no MQTT change and zero command path; all four no-publish proofs stay.
+  - No new deps.
+- **Version:** served version `0.100.0`; `pyproject.toml` stays `0.11.0`.
+
 ## v0.98a — load-shed DRY-RUN ("would shed" only)
 
 **ZERO command path.** magneto-api never publishes: the MQTT client is wrapped in `SubscribeOnlyClient` (`app/mqtt_subscribe_only.py`: subscribe + messages only, no Last Will, allow-listed exact topics). No relay topics, no new topics, no firmware/ENABLE_RELAYS change. Web/desktop show nothing yet.

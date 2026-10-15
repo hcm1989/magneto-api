@@ -44,6 +44,9 @@ v0.72: optional MAGNETO_STATE_PATH JSON persistence for the six TTL leaves, powe
 v0.98a: GET /loadshed/dryrun — DRY-RUN "would shed" status (MAGNETO_LOADSHED off|dryrun,
        default off). Events under /events key "loadshed". ZERO command path: the MQTT
        client is SubscribeOnlyClient; nothing in magneto-api publishes.
+v0.100: GET /loadshed/dryrun/summary — today + yesterday (MAGNETO_TZ local days, DST-safe):
+       would_shed / would_restore counts (total + per K), last would_shed, seconds held per
+       reason. Optional state.json key loadshed_summary. /loadshed/dryrun body unchanged.
 """
 from __future__ import annotations
 
@@ -99,6 +102,7 @@ from app.mqtt_cache import (
     events_worker,
     get_events_snapshot,
     get_loadshed_snapshot,
+    get_loadshed_summary,
     link_down_for_s,
     link_grace_s,
     live_age_s,
@@ -189,7 +193,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.98.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.100.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -280,6 +284,18 @@ async def events(
 async def loadshed_dryrun(_: None = Depends(require_bearer_token)) -> dict[str, object]:
     """v0.98a: read-only DRY-RUN load-shed status. GET only; no command path exists."""
     return await get_loadshed_snapshot()
+
+
+@app.get("/loadshed/dryrun/summary")
+async def loadshed_dryrun_summary(_: None = Depends(require_bearer_token)) -> dict[str, object]:
+    """v0.100: read-only DRY-RUN daily summary. GET only; no command path exists."""
+    body = await get_loadshed_summary()
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="timezone unavailable",
+        )
+    return body
 
 
 @app.get("/telemetry/mystique/voltage")
