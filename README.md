@@ -36,7 +36,7 @@ Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/
 
 ## v0.72 — API state persistence
 
-Optional durable JSON at `MAGNETO_STATE_PATH` (systemd `StateDirectory=magneto-api` → `/var/lib/magneto-api/state.json`). Saves the **six TTL leaves** (`power_w`, `voltage_v`, `current_a`, `frequency_hz`, `energy_wh`, `dht`) as `{raw payload string, t_live_wall}`, plus `power_history` and `events`. `schema_version: 1`. Atomic write (temp + fsync + `os.replace` + dir fsync) via `asyncio.to_thread`, mode **0600**, every **60 s** (skip if unchanged) and on clean shutdown. Load runs in lifespan **before** the MQTT worker's first connect.
+Optional durable JSON at `MAGNETO_STATE_PATH` (systemd `StateDirectory=magneto-api` → `/var/lib/magneto-api/state.json`). Saves the **six TTL leaves** (`power_w`, `voltage_v`, `current_a`, `frequency_hz`, `energy_wh`, `dht`) as `{raw payload string, t_live_wall}`, plus `power_history` and `events` (v0.91: and `power_peak`). `schema_version: 1`. Atomic write (temp + fsync + `os.replace` + dir fsync) via `asyncio.to_thread`, mode **0600**, every **60 s** (skip if unchanged) and on clean shutdown. Load runs in lifespan **before** the MQTT worker's first connect.
 
 **Discard guards:** `saved_at > now + 60 s` or `now − saved_at > 24 h` → drop file, one warning. Corrupt / partial / schema / type errors drop that section or the whole file with one warning. Write errors: rate-limited warning, unlink temp, keep old file; never crash. **Negative restored ages** (clock stepped backwards) are **clamped to 0** — restored leaves stay 504 regardless. Helder does **not** enable `systemd-time-wait-sync`; the 60 s / 24 h guards cover wild clocks. Pi RTC: unknown.
 
@@ -67,6 +67,17 @@ FastAPI served version **0.75.0**. `pyproject.toml` / `requirements.txt` untouch
 
 **Suppression:** while the MQTT link is down (from the moment it drops, including the grace window), leaf stale/fresh events are suppressed. A leaf whose stale was suppressed logs **no** `fresh` on recovery. After link up, each leaf's TTL clock restarts at `up_t` (catches "Mystique dead but broker back"). A leaf already logged `stale` before the cut keeps that state and logs `fresh` when live data returns. Net: a broker cut > 15 s with healthy devices → exactly one `mqtt down` + one `mqtt up (dur)` and no leaf events. **Sentinel:** no events (door values never logged).
 
+## v0.91 — today's peak power
+
+`GET /telemetry/mystique/power/peak` (Bearer, 401 first). Today's (`MAGNETO_TZ`, default Europe/Lisbon, local calendar day) highest **live** `power_w` and when it happened. Empty / new day → `503` `{"detail":"no power peak today yet"}`. **No** 504 link/TTL (past data stays valid during outages).
+
+**200:** `{"day":"2026-10-15","tz":"Europe/Lisbon","peak_w":3184.0,"peak_t":<epoch>,"peak_at":"2026-10-15T19:41:05+01:00","hhmm":"19:41"}`.
+
+- **Samples:** same gate as the v0.69 history — live (`retain=0`), parsed, finite. Retained replays never count. For the peak only: values `< 0` or `> PEAK_MAX_W` (**10000 W**) are ignored, and the **first live `power_w` after each MQTT link-up is skipped** (guards brokers that replay retained payloads with `retain=0`). Ties keep the earliest time.
+- **Day:** keyed by the local date (DST-safe: 23 h / 25 h days); the reset is lazy at local midnight (on the next sample or read).
+- **Persistence:** optional `power_peak` key `{tz, day, w, t}` in `state.json` (`schema_version` stays 1). Restored only if it is today, same tz, `t` inside its day and not in the future, `0 ≤ w ≤ 10000`; merged by max, so a restore can neither lower nor inflate the peak. A new peak triggers a state save at most once per **30 s** (plus the usual 60 s / shutdown saves).
+- No MQTT or dependency changes. FastAPI served version **0.91.0** (`pyproject.toml` left at 0.11.0). Deploy the API before web/desktop v0.91.
+
 ## v0.90 — power_w stale TTL for the ~2 s cadence
 
 Mystique publishes `power_w` every ~2 s since v0.89 (`mystique@cce003d` `lib/poll_sched/poll_sched.h:18` `kPowerMs = 2000`), so `power_w` gets its own, tighter TTL. Other leaves are unchanged.
@@ -90,6 +101,7 @@ Mystique publishes `power_w` every ~2 s since v0.89 (`mystique@cce003d` `lib/pol
 | `GET` | `/health` | none | `200` `{"status":"ok"}`; v0.54 adds `"mqtt":"up"\|"down"` and `"mqtt_down_for_s"` (see v0.54) |
 | `GET` | `/telemetry/mystique/power` | Bearer | MQTT `qe/asteroid-m/mystique/power_w` → `{"power_w": N}` |
 | `GET` | `/events` | Bearer | v0.70 HEALTH transition log → `boot_t` + `events` (cap 200; newest first; no 504) |
+| `GET` | `/telemetry/mystique/power/peak` | Bearer | v0.91 today's peak live power_w → `day`/`tz`/`peak_w`/`peak_t`/`peak_at`/`hhmm` (503 before first; persisted; no 504) |
 | `GET` | `/telemetry/mystique/power/history` | Bearer | v0.69/v0.72 live samples → `window_s`/`samples`/`min_w`/`max_w`/`now_w` (cap 1800 since v0.89; persisted; no 504) |
 | `GET` | `/telemetry/mystique/voltage` | Bearer | MQTT `qe/asteroid-m/mystique/voltage_v` (@`asteroid-m@08b1675`) → `{"voltage_v": N}` |
 | `GET` | `/telemetry/mystique/current` | Bearer | MQTT `qe/asteroid-m/mystique/current_a` (@`08b1675`) → `{"current_a": N}` |

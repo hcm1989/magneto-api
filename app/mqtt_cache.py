@@ -263,6 +263,13 @@ def ingest_numeric_leaf(leaf: str, raw: str, *, retain: bool) -> tuple[bool, boo
         _last_power_w = value
         if not retain:
             _power_history.append((time.time(), value))
+            # v0.91: today's peak — same live/finite gate as the history
+            try:
+                from app import power_peak as pp
+
+                pp.on_live_power(value)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("power peak hook isolated: %s", type(exc).__name__)
     elif leaf == "voltage_v":
         _last_voltage_v = value
     elif leaf == "current_a":
@@ -538,6 +545,10 @@ def _mark_link_up() -> None:
     # Next status message per device key (retained replay or first live) = silent baseline
     for dkey in ("sabretooth", "apocalypse"):
         _device_seen_since_connect[dkey] = False
+    # v0.91 Q2: first power_w after each link-up never counts for the peak
+    from app import power_peak as pp
+
+    pp.note_link_up()
     # Restart leaf TTL clocks at up; suppressed stales do not get a 'fresh'
     for key in _LEAF_KEYS:
         if _leaf_stale_suppressed[key]:
@@ -1160,6 +1171,11 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                             get_last_power_w(),
                             not message.retain,
                         )
+                        # v0.91 Q1: new peak -> rate-limited (30 s) state save
+                        from app import power_peak as pp
+
+                        if pp.consume_save_request():
+                            await save_state_now()
                     elif topic == STATUS_TOPIC:
                         if raw not in ("online", "offline"):
                             log.warning("ignore bad sabretooth status payload: %r", raw)
@@ -1463,6 +1479,11 @@ def build_state_payload() -> dict:
     edays_payload = edays.export_for_persist()
     if edays_payload is not None:
         out["energy_days"] = edays_payload
+    from app import power_peak as pp
+
+    peak = pp.export_for_persist()
+    if peak is not None:
+        out["power_peak"] = peak
     return out
 
 
@@ -1638,6 +1659,12 @@ def apply_state_payload(data: dict) -> None:
         except Exception:  # noqa: BLE001
             pass
 
+    peak_raw = data.get("power_peak")
+    if peak_raw is not None:
+        from app import power_peak as pp
+
+        pp.import_from_persist(peak_raw)
+
 
 def _seed_open_episodes_from_events() -> None:
     """From restored events (oldest→newest in deque), seed open mqtt down / leaf stale."""
@@ -1791,6 +1818,9 @@ def reset_for_tests() -> None:
     esnap.reset_for_tests()
     edays.reset_for_tests()
     bc.reset_for_tests()
+    from app import power_peak as pp
+
+    pp.reset_for_tests()
     global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
     global _last_energy_wh, _last_temperature_c, _last_humidity_pct
     global _last_status, _last_apocalypse_status
