@@ -146,6 +146,8 @@ _lock = asyncio.Lock()
 _clock = time.monotonic
 _live_at: dict[str, float] = {}
 DEFAULT_STALE_TTL_S = 30.0
+# v0.90: power_w publishes every ~2 s (mystique poll_sched kPowerMs) -> own, tighter TTL
+DEFAULT_POWER_STALE_TTL_S = 12.0
 
 # v0.78: reject non-finite MQTT numerics at ingest (keep last good; no live stamp)
 _REJECT_WARN_INTERVAL_S = 60.0
@@ -318,6 +320,31 @@ def stale_ttl_s() -> float:
     if not math.isfinite(value):
         return DEFAULT_STALE_TTL_S
     return value
+
+
+def power_stale_ttl_s() -> float:
+    """v0.90: MAGNETO_POWER_STALE_TTL_S (default 12); <= 0 disables power only; invalid/non-finite -> 12."""
+    raw = os.environ.get("MAGNETO_POWER_STALE_TTL_S", "").strip()
+    if not raw:
+        return DEFAULT_POWER_STALE_TTL_S
+    try:
+        value = float(raw)
+    except ValueError:
+        return DEFAULT_POWER_STALE_TTL_S
+    if not math.isfinite(value):
+        return DEFAULT_POWER_STALE_TTL_S
+    return value
+
+
+def stale_ttl_for(leaf: str) -> float:
+    """v0.90: per-leaf TTL. Global MAGNETO_STALE_TTL_S <= 0 disables every leaf (incl. power_w);
+    otherwise power_w uses MAGNETO_POWER_STALE_TTL_S, the other leaves the global TTL."""
+    ttl = stale_ttl_s()
+    if ttl <= 0:
+        return ttl
+    if leaf == "power_w":
+        return power_stale_ttl_s()
+    return ttl
 
 
 def live_age_s(*topics: str) -> float | None:
@@ -606,13 +633,16 @@ def _on_leaf_live(key: str) -> None:
 
 
 def _check_leaf_stale() -> None:
-    """Background: log 'stale' when live age > TTL; suppress while link down."""
-    ttl = stale_ttl_s()
-    if ttl <= 0:
-        return
+    """Background: log 'stale' when live age > TTL; suppress while link down.
+
+    v0.90: TTL is per leaf (stale_ttl_for); a leaf with TTL <= 0 is skipped.
+    """
     if _link_is_down():
         # Suppress: mark leaves that *would* be stale so they get no 'fresh' later
         for key in _LEAF_KEYS:
+            ttl = stale_ttl_for(key)
+            if ttl <= 0:
+                continue
             if _leaf_logged_stale[key] or _leaf_stale_suppressed[key]:
                 continue
             if not _leaf_has_been_live(key):
@@ -623,6 +653,9 @@ def _check_leaf_stale() -> None:
         return
     now_wall = time.time()
     for key in _LEAF_KEYS:
+        ttl = stale_ttl_for(key)
+        if ttl <= 0:
+            continue
         if _leaf_logged_stale[key]:
             continue
         if not _leaf_has_been_live(key):

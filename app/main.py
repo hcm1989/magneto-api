@@ -29,6 +29,7 @@ v0.50: staleness TTL on the 6 periodic routes only (Mystique power/voltage/curre
        Sabretooth DHT; ~10 s cadence per asteroid-m@44702c4 L41/L53/L71; v0.89: Mystique power_w
        now ~2 s, others ~10 s). Last live (retain=0) payload
        older than MAGNETO_STALE_TTL_S (default 30 s; <= 0 disables), or retained-only since (re)connect
+       (v0.90: power_w uses MAGNETO_POWER_STALE_TTL_S, default 12 s, for the ~2 s cadence)
        → 504. Sentinel, status and /health unchanged.
 v0.54: MQTT link-down marking on all 32 telemetry routes. Once the API's own MQTT session has been
        down longer than MAGNETO_LINK_GRACE_S (default 15 s; <= 0 disables = exact v0.50), cached values
@@ -100,7 +101,7 @@ from app.mqtt_cache import (
     load_state_at_boot,
     mqtt_worker,
     restored_wall_age_s,
-    stale_ttl_s,
+    stale_ttl_for,
     state_worker,
 )
 
@@ -148,8 +149,11 @@ async def lifespan(_app: FastAPI):
 
 
 def _require_fresh(leaf: str, *topics: str) -> None:
-    """v0.50/v0.72: periodic leaves — 504 when not live-fresh (restored / retain / TTL)."""
-    ttl = stale_ttl_s()
+    """v0.50/v0.72: periodic leaves — 504 when not live-fresh (restored / retain / TTL).
+
+    v0.90: per-leaf TTL (power_w MAGNETO_POWER_STALE_TTL_S, default 12 s).
+    """
+    ttl = stale_ttl_for(leaf)
     if ttl <= 0:
         return
     age = live_age_s(*topics)
@@ -181,7 +185,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.89.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.90.0", lifespan=lifespan)
 
 
 @app.get("/health")

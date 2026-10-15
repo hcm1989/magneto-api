@@ -62,10 +62,21 @@ FastAPI served version **0.75.0**. `pyproject.toml` / `requirements.txt` untouch
 | key | states | notes |
 | --- | --- | --- |
 | `mqtt` | `down` / `up` | `down` only after link down ≥ `MAGNETO_LINK_GRACE_S` (default 15 s), `t` = down-since wall; `up` only if a `down` was logged, with `dur_s`. Flaps shorter than grace are not logged. First connect is not an `up` — **except v0.72:** an open restored `down` closes with `up` on first SUBACK (`dur_s` includes API downtime). |
-| `power_w` `voltage_v` `current_a` `frequency_hz` `energy_wh` `dht` | `stale` / `fresh` | Background tick 5 s; same TTL as v0.50 (`MAGNETO_STALE_TTL_S`, default 30). Live stamps only (`retain=0`). Never-seen-live → no event. |
+| `power_w` `voltage_v` `current_a` `frequency_hz` `energy_wh` `dht` | `stale` / `fresh` | Background tick 5 s; same TTL as the routes (`MAGNETO_STALE_TTL_S`, default 30; v0.90: `power_w` uses `MAGNETO_POWER_STALE_TTL_S`, default 12). Live stamps only (`retain=0`). Never-seen-live → no event. |
 | `sabretooth` `apocalypse` | `online` / `offline` | Silent baseline on retain=1 **or** first message per key after each link-up (covers retain=0 replays); later LIVE changes only. A flip that reverses within **10 s** is dropped as a pair (neither logged). Retained LWT after a cut refreshes baseline with no event. |
 
 **Suppression:** while the MQTT link is down (from the moment it drops, including the grace window), leaf stale/fresh events are suppressed. A leaf whose stale was suppressed logs **no** `fresh` on recovery. After link up, each leaf's TTL clock restarts at `up_t` (catches "Mystique dead but broker back"). A leaf already logged `stale` before the cut keeps that state and logs `fresh` when live data returns. Net: a broker cut > 15 s with healthy devices → exactly one `mqtt down` + one `mqtt up (dur)` and no leaf events. **Sentinel:** no events (door values never logged).
+
+## v0.90 — power_w stale TTL for the ~2 s cadence
+
+Mystique publishes `power_w` every ~2 s since v0.89 (`mystique@cce003d` `lib/poll_sched/poll_sched.h:18` `kPowerMs = 2000`), so `power_w` gets its own, tighter TTL. Other leaves are unchanged.
+
+- **Env `MAGNETO_POWER_STALE_TTL_S`**, seconds, default **12**. An invalid or non-finite value falls back to `12`. `0` or less disables staleness for `power_w` only.
+- **Global `MAGNETO_STALE_TTL_S`** (default 30) still covers voltage, current, frequency, energy and DHT. `MAGNETO_STALE_TTL_S <= 0` still disables **every** leaf, including `power_w`.
+- **Same TTL everywhere:** the `/telemetry/mystique/power` 504 (`power_w stale: last update N s ago (ttl 12 s)`) and the `power_w` `stale` / `fresh` events (and so the web/desktop fault ticker) both use it. A stale event is logged between TTL and TTL + 5 s (event tick).
+- **Why 12 s:** one failed Modbus read blocks ≈ 1.77 s (2 × (800 ms timeout + 80 ms gap + TX), `mystique` `src/modbus_power.cpp:12-13, 73-137`), under the 2 s tick. Gaps: 1 miss ≈ 4 s, 2 ≈ 6.2 s, 3 ≈ 8.2 s, 4 ≈ 10.2 s. 12 s tolerates 4 consecutive dropped reads before flagging.
+- **Unaffected:** `/telemetry/mystique/ingest` raw `live_age_s`, the web/desktop offline banner (120 s / 60 s on the freshest Mystique leaf), the ingest line (energy age vs 30 s), and the €/h line (hidden on the API 504, so it follows the new TTL with no client change).
+- No MQTT or dependency changes. FastAPI served version **0.90.0** (`pyproject.toml` left at 0.11.0).
 
 ## v0.69 — Mystique power history
 
@@ -121,7 +132,7 @@ FastAPI served version **0.75.0**. `pyproject.toml` / `requirements.txt` untouch
 
 If a telemetry cache is empty: `503`.
 
-v0.50: the six periodic routes (Mystique power / voltage / current / frequency / energy, Sabretooth DHT) return `504` when their last live value is older than `MAGNETO_STALE_TTL_S` (default 30 s) or is retained-only since (re)connect — see the v0.50 section.
+v0.50: the six periodic routes (Mystique power / voltage / current / frequency / energy, Sabretooth DHT) return `504` when their last live value is older than `MAGNETO_STALE_TTL_S` (default 30 s; v0.90: power uses `MAGNETO_POWER_STALE_TTL_S`, default 12 s) or is retained-only since (re)connect — see the v0.50 section.
 
 v0.54: all 32 telemetry routes return `504` `"<leaf> stale: mqtt link down N s (grace G s)"` once the API's own MQTT link has been down longer than `MAGNETO_LINK_GRACE_S` (default 15 s; `<= 0` = exact v0.50); `/health` adds `mqtt` / `mqtt_down_for_s` — see the v0.54 section.
 
@@ -222,7 +233,7 @@ v0.50 adds a **staleness TTL** on the six periodic routes only. A leaf whose las
 
 - **Covered (6):** `/telemetry/mystique/{power,voltage,current,frequency,energy}` and `/telemetry/sabretooth/dht`. Their leaves are published every ~10 s unconditionally (v0.89: Mystique `power_w` every ~2 s): contract `asteroid-m@44702c4` `contracts/mqtt.md` L41 / L53 (Mystique "Cadence ~10s") and L71 (DHT "poll ~10 s"); firmware `mystique@b015ae7` `src/modbus_power.cpp` L9 `kPollMs = 10000` (v0.89: power ~2 s), `sabretooth@56c4e62` `src/box_io.cpp` L16 `kDhtPollMs = 10000`. DHT uses the **older** of temperature / humidity.
 - **Exempt (26) + `/health`, unchanged:** the 24 Sentinel routes publish on change only plus a snapshot on (re)connect (`sabretooth@56c4e62` `src/sentinel.cpp` L102–L105, L184–L204, L245), so an old value can be legitimately current. Sabretooth status and Apocalypse status are birth + LWT leaves: `offline` is authoritative and `online` stays true until the LWT fires.
-- **TTL:** env `MAGNETO_STALE_TTL_S` in seconds, default `30` (3× the 10 s cadence). `0` or less disables staleness (v0.41 behaviour); an invalid or non-finite value falls back to `30`. One shared TTL.
+- **TTL:** env `MAGNETO_STALE_TTL_S` in seconds, default `30` (3× the 10 s cadence). `0` or less disables staleness (v0.41 behaviour); an invalid or non-finite value falls back to `30`. v0.90: shared by every covered leaf **except `power_w`** (see the v0.90 section).
 - **Clock:** `time.monotonic()` (the Pi has no RTC; immune to NTP jumps). A topic is stamped only on a **live** delivery (`message.retain` false) of a **valid** payload; bad payloads are still ignored and do not stamp.
 - **Retained messages:** MQTT 3.1.1 retained messages carry no timestamp. The API connects with aiomqtt defaults (MQTT 3.1.1, clean session), so after every API restart or reconnect the broker redelivers each retained value with the retain flag set. Those deliveries update the value but **never** the timestamp, so the age is unknown until the publisher's next live message (≤ ~10 s if it is alive). During a broker / link outage the cache is still kept, and covered values age out.
 - **Response:** auth first (`401` / `500` unchanged); empty cache still `503` `no <leaf> yet`; stale → **`504`**.
@@ -233,7 +244,7 @@ v0.50 adds a **staleness TTL** on the six periodic routes only. A leaf whose las
 | retained value only since (re)start / reconnect | `504` `{"detail":"power_w stale: retained value, age unknown (ttl 30 s)"}` |
 | last live update ≤ TTL | `200` (unchanged body) |
 | last live update > TTL (publisher off, meter / sensor read fails, broker or link down) | `504` `{"detail":"power_w stale: last update 47 s ago (ttl 30 s)"}` |
-| `MAGNETO_STALE_TTL_S=0` | v0.41 behaviour |
+| `MAGNETO_STALE_TTL_S=0` | v0.41 behaviour (all six leaves, including `power_w`) |
 
 Leaf names in the detail: `power_w`, `voltage_v`, `current_a`, `frequency_hz`, `energy_wh`, `dht`. The age is rounded to whole seconds.
 
