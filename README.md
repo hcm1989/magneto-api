@@ -40,7 +40,7 @@ Optional durable JSON at `MAGNETO_STATE_PATH` (systemd `StateDirectory=magneto-a
 
 **Discard guards:** `saved_at > now + 60 s` or `now − saved_at > 24 h` → drop file, one warning. Corrupt / partial / schema / type errors drop that section or the whole file with one warning. Write errors: rate-limited warning, unlink temp, keep old file; never crash. **Negative restored ages** (clock stepped backwards) are **clamped to 0** — restored leaves stay 504 regardless. Helder does **not** enable `systemd-time-wait-sync`; the 60 s / 24 h guards cover wild clocks. Pi RTC: unknown.
 
-**Restored TTL leaves:** never stamp `_live_at`. After link check, 504 `"{leaf} stale: restored, last update N s ago"` (never 200). Order unchanged: **401 → 503 → 504 link → 504 TTL**. Restore appends **no** events. History pruned to 3600 s / 720; events capped at 200.
+**Restored TTL leaves:** never stamp `_live_at`. After link check, 504 `"{leaf} stale: restored, last update N s ago"` (never 200). Order unchanged: **401 → 503 → 504 link → 504 TTL**. Restore appends **no** events. History pruned to 3600 s / 1800 (v0.89); events capped at 200.
 
 **Retained replay vs restored (raw strings, not floats):** equal raw → keep restored age; different → clear restored → existing `retained value, age unknown`. **dht** keeps restored age only if **both** temperature and humidity match. Comment/README: *the true age is at most the restored age, so it can only overstate staleness*.
 
@@ -69,7 +69,7 @@ FastAPI served version **0.75.0**. `pyproject.toml` / `requirements.txt` untouch
 
 ## v0.69 — Mystique power history
 
-`GET /telemetry/mystique/power/history` (Bearer, 401 first). In-memory `collections.deque(maxlen=720)` of `(t, w)` appended only on **live** MQTT `power_w` (`retain=0`), under the existing cache lock. Prunes samples older than **3600 s** on read. Empty → `503` `{"detail":"no power_w history yet"}`. **200:** `{"window_s":3600,"samples":[[t,w],...]` (oldest first), `"min_w"`, `"max_w"`, `"now_w"}`. **No** 504 link/TTL on this route. v0.72 persists the buffer across restarts. FastAPI served version **0.75.0** (`pyproject.toml` left at 0.11.0).
+`GET /telemetry/mystique/power/history` (Bearer, 401 first). In-memory `collections.deque(maxlen=1800)` (v0.89: ≈ 1 h @ ~2 s; was 720) of `(t, w)` appended only on **live** MQTT `power_w` (`retain=0`), under the existing cache lock. Prunes samples older than **3600 s** on read. Empty → `503` `{"detail":"no power_w history yet"}`. **200:** `{"window_s":3600,"samples":[[t,w],...]` (oldest first), `"min_w"`, `"max_w"`, `"now_w"}`. **No** 504 link/TTL on this route. v0.72 persists the buffer across restarts. FastAPI served version **0.75.0** (`pyproject.toml` left at 0.11.0).
 
 
 ## Endpoints
@@ -79,7 +79,7 @@ FastAPI served version **0.75.0**. `pyproject.toml` / `requirements.txt` untouch
 | `GET` | `/health` | none | `200` `{"status":"ok"}`; v0.54 adds `"mqtt":"up"\|"down"` and `"mqtt_down_for_s"` (see v0.54) |
 | `GET` | `/telemetry/mystique/power` | Bearer | MQTT `qe/asteroid-m/mystique/power_w` → `{"power_w": N}` |
 | `GET` | `/events` | Bearer | v0.70 HEALTH transition log → `boot_t` + `events` (cap 200; newest first; no 504) |
-| `GET` | `/telemetry/mystique/power/history` | Bearer | v0.69/v0.72 live samples → `window_s`/`samples`/`min_w`/`max_w`/`now_w` (cap 720; persisted; no 504) |
+| `GET` | `/telemetry/mystique/power/history` | Bearer | v0.69/v0.72 live samples → `window_s`/`samples`/`min_w`/`max_w`/`now_w` (cap 1800 since v0.89; persisted; no 504) |
 | `GET` | `/telemetry/mystique/voltage` | Bearer | MQTT `qe/asteroid-m/mystique/voltage_v` (@`asteroid-m@08b1675`) → `{"voltage_v": N}` |
 | `GET` | `/telemetry/mystique/current` | Bearer | MQTT `qe/asteroid-m/mystique/current_a` (@`08b1675`) → `{"current_a": N}` |
 | `GET` | `/telemetry/mystique/frequency` | Bearer | MQTT `qe/asteroid-m/mystique/frequency_hz` (@`08b1675`) → `{"frequency_hz": N}` |
@@ -220,7 +220,7 @@ v0.41 adds six read-only Sentinel routes, `k5`, `k6`, `k7`, `k8`, `k9` and `id1`
 
 v0.50 adds a **staleness TTL** on the six periodic routes only. A leaf whose last good **live** value is older than the TTL is no longer served as live. Architecture `ceabf2b`; no new topics, no contract / firmware / HA / web / desktop change; no new dependencies. Version `0.50.0`.
 
-- **Covered (6):** `/telemetry/mystique/{power,voltage,current,frequency,energy}` and `/telemetry/sabretooth/dht`. Their leaves are published every ~10 s unconditionally: contract `asteroid-m@44702c4` `contracts/mqtt.md` L41 / L53 (Mystique "Cadence ~10s") and L71 (DHT "poll ~10 s"); firmware `mystique@b015ae7` `src/modbus_power.cpp` L9 `kPollMs = 10000`, `sabretooth@56c4e62` `src/box_io.cpp` L16 `kDhtPollMs = 10000`. DHT uses the **older** of temperature / humidity.
+- **Covered (6):** `/telemetry/mystique/{power,voltage,current,frequency,energy}` and `/telemetry/sabretooth/dht`. Their leaves are published every ~10 s unconditionally (v0.89: Mystique `power_w` every ~2 s): contract `asteroid-m@44702c4` `contracts/mqtt.md` L41 / L53 (Mystique "Cadence ~10s") and L71 (DHT "poll ~10 s"); firmware `mystique@b015ae7` `src/modbus_power.cpp` L9 `kPollMs = 10000` (v0.89: power ~2 s), `sabretooth@56c4e62` `src/box_io.cpp` L16 `kDhtPollMs = 10000`. DHT uses the **older** of temperature / humidity.
 - **Exempt (26) + `/health`, unchanged:** the 24 Sentinel routes publish on change only plus a snapshot on (re)connect (`sabretooth@56c4e62` `src/sentinel.cpp` L102–L105, L184–L204, L245), so an old value can be legitimately current. Sabretooth status and Apocalypse status are birth + LWT leaves: `offline` is authoritative and `online` stays true until the LWT fires.
 - **TTL:** env `MAGNETO_STALE_TTL_S` in seconds, default `30` (3× the 10 s cadence). `0` or less disables staleness (v0.41 behaviour); an invalid or non-finite value falls back to `30`. One shared TTL.
 - **Clock:** `time.monotonic()` (the Pi has no RTC; immune to NTP jumps). A topic is stamped only on a **live** delivery (`message.retain` false) of a **valid** payload; bad payloads are still ignored and do not stamp.

@@ -26,7 +26,8 @@ v0.41: GET /telemetry/sabretooth/sentinel/{k5,k6,k7,k8,k9,id1} — same pattern 
        P10 = A8 = k6; chip B 0x21 P18 = B0 = k7, P19 = B1 = k8, P20 = B2 = k9,
        P25 = B7 = id1; remapped by sabretooth#11 ac73420, silk docs 6556a1e).
 v0.50: staleness TTL on the 6 periodic routes only (Mystique power/voltage/current/frequency/energy,
-       Sabretooth DHT; ~10 s cadence per asteroid-m@44702c4 L41/L53/L71). Last live (retain=0) payload
+       Sabretooth DHT; ~10 s cadence per asteroid-m@44702c4 L41/L53/L71; v0.89: Mystique power_w
+       now ~2 s, others ~10 s). Last live (retain=0) payload
        older than MAGNETO_STALE_TTL_S (default 30 s; <= 0 disables), or retained-only since (re)connect
        → 504. Sentinel, status and /health unchanged.
 v0.54: MQTT link-down marking on all 32 telemetry routes. Once the API's own MQTT session has been
@@ -180,7 +181,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.85.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.89.0", lifespan=lifespan)
 
 
 @app.get("/health")
