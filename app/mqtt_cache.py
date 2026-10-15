@@ -19,6 +19,10 @@ import time
 
 import aiomqtt
 
+from app import loadshed as _ls
+from app import loadshed_config as _lscfg
+from app.mqtt_subscribe_only import SubscribeOnlyClient
+
 log = logging.getLogger("magneto_api.mqtt")
 
 POWER_TOPIC = "qe/asteroid-m/mystique/power_w"
@@ -270,6 +274,11 @@ def ingest_numeric_leaf(leaf: str, raw: str, *, retain: bool) -> tuple[bool, boo
                 pp.on_live_power(value)
             except Exception as exc:  # noqa: BLE001
                 log.warning("power peak hook isolated: %s", type(exc).__name__)
+            # v0.98a: dry-run load-shed trigger sample (monotonic; isolated)
+            try:
+                _loadshed_on_power(value)
+            except Exception as exc:  # noqa: BLE001
+                log.warning("loadshed hook isolated: %s", type(exc).__name__)
     elif leaf == "voltage_v":
         _last_voltage_v = value
     elif leaf == "current_a":
@@ -749,6 +758,127 @@ def _note_device_status(key: str, value: str, *, live: bool) -> None:
 
 
 
+# --- v0.98a load-shed DRY-RUN ("would shed" only; ZERO command path) ------------------
+# Deterministic evaluator (app/loadshed.py) fed from this cache on the 5 s events tick.
+# Logs would_shed / would_restore / held / ready under key "loadshed". Never publishes.
+_LS_SENTINEL_KEYS: tuple[str, ...] = _lscfg.K_KEYS
+_ls_engine: "_ls.Engine | None" = None
+_ls_key: tuple[str, str | None, str] | None = None
+_ls_mode: str = "off"
+_ls_error: str | None = None
+_ls_table_n: int = 0
+
+
+def _loadshed_reset() -> None:
+    global _ls_engine, _ls_key, _ls_mode, _ls_error, _ls_table_n
+    _ls_engine = None
+    _ls_key = None
+    _ls_mode = "off"
+    _ls_error = None
+    _ls_table_n = 0
+
+
+def _loadshed_engine() -> "_ls.Engine | None":
+    """(Re)build from env when MAGNETO_LOADSHED / table path change; off -> None."""
+    global _ls_engine, _ls_key, _ls_mode, _ls_error, _ls_table_n
+    mode, err, path = _lscfg.read_env()
+    key = (mode, err, path)
+    if key == _ls_key:
+        return _ls_engine
+    _ls_key = key
+    _ls_mode = mode
+    _ls_error = err
+    _ls_engine = None
+    _ls_table_n = 0
+    if err == "bad_mode":
+        log.warning("MAGNETO_LOADSHED not in off|dryrun; treated as off")
+    if mode != "dryrun":
+        return None
+    table, terr = _lscfg.load_table(path)
+    if terr is not None:
+        _ls_error = terr
+        log.warning("loadshed table invalid; never decides")
+    _ls_table_n = len(table)
+    _ls_engine = _ls.Engine(table)
+    log.info("loadshed DRY-RUN enabled (entries=%d)", len(table))
+    return _ls_engine
+
+
+def _loadshed_on_power(value: float) -> None:
+    eng = _loadshed_engine()
+    if eng is not None:
+        eng.on_power_sample(_clock(), value)
+
+
+def _ttl_or(leaf: str, fallback: float) -> float:
+    ttl = stale_ttl_for(leaf)
+    return ttl if ttl > 0 else fallback
+
+
+def _loadshed_inputs() -> "_ls.Inputs":
+    p_age = live_age_s(POWER_TOPIC)
+    power_fresh = p_age is not None and p_age <= _ttl_or("power_w", _lscfg.POWER_TTL_FALLBACK_S)
+    v_age = live_age_s(VOLTAGE_TOPIC)
+    i_age = live_age_s(CURRENT_TOPIC)
+    v = _last_voltage_v if v_age is not None and v_age <= _ttl_or("voltage_v", DEFAULT_STALE_TTL_S) else None
+    i = _last_current_a if i_age is not None and i_age <= _ttl_or("current_a", DEFAULT_STALE_TTL_S) else None
+    ks = {k: globals().get(f"_last_sentinel_{k}") for k in _LS_SENTINEL_KEYS}
+    sabre_ok = (
+        _last_status == "online"
+        and bool(_device_seen_since_connect.get("sabretooth"))
+        and all(x is not None for x in ks.values())
+        and _last_sentinel_manual is not None
+        and _last_sentinel_auto is not None
+    )
+    return _ls.Inputs(
+        link_up=not _link_is_down(),
+        sabretooth_ok=sabre_ok,
+        manual=_last_sentinel_manual,
+        auto=_last_sentinel_auto,
+        power_fresh=power_fresh,
+        voltage_v=v,
+        current_a=i,
+        k_inputs=ks,
+    )
+
+
+def _append_loadshed_event(ev: dict[str, object]) -> None:
+    """Sibling of _append_event: same deque, key 'loadshed'; engine already dedupes held."""
+    out: dict[str, object] = {"t": float(time.time()), "key": "loadshed"}
+    out.update(ev)
+    _events.append(out)
+    log.info("event loadshed %s %s", ev.get("state"), ev.get("k") or ev.get("reason") or "")
+
+
+def _loadshed_tick() -> None:
+    """Called under _lock from events_worker. Off -> no-op."""
+    eng = _loadshed_engine()
+    if eng is None:
+        return
+    for ev in eng.tick(_loadshed_inputs(), _clock()):
+        _append_loadshed_event(ev)
+
+
+async def get_loadshed_snapshot() -> dict[str, object]:
+    async with _lock:
+        eng = _loadshed_engine()
+        body: dict[str, object] = {
+            "mode": _ls_mode,
+            "config_error": _ls_error,
+            "table_n": _ls_table_n,
+            "gate": "off",
+            "raised": False,
+            "by": None,
+            "value": None,
+            "would_shed": [],
+            "sheds_last_hour": 0,
+            "dryrun": True,
+        }
+        if eng is not None:
+            body.update(eng.status())
+        return body
+
+
 async def events_worker(stop: asyncio.Event) -> None:
     """v0.70: every 5 s — mqtt grace down + leaf stale checks."""
     while not stop.is_set():
@@ -756,6 +886,7 @@ async def events_worker(stop: asyncio.Event) -> None:
             async with _lock:
                 _check_mqtt_grace()
                 _check_leaf_stale()
+                _loadshed_tick()
             try:
                 await asyncio.wait_for(stop.wait(), timeout=EVENTS_TICK_S)
             except asyncio.TimeoutError:
@@ -1144,7 +1275,9 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
     while not stop.is_set():
         try:
             log.info("MQTT connecting %s:%s topics=%s", host, port, TOPICS)
-            async with aiomqtt.Client(
+            async with SubscribeOnlyClient(
+                factory=aiomqtt.Client,  # v0.98a: wrapped; the raw client is never exposed
+                allowed_topics=TOPICS,
                 hostname=host,
                 port=port,
                 username=username,
@@ -1868,6 +2001,7 @@ def reset_for_tests() -> None:
     _reject_counts.clear()
     _boot_t = time.time()
     _boot_mono = time.monotonic()
+    _loadshed_reset()
 
 
 def inject_live_for_tests(leaf: str, raw: str) -> None:

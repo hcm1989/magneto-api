@@ -1,0 +1,8 @@
+{
+  "version": 1,
+  "entries": [
+    {"slot": 1, "k": "k_", "label": "____", "shed_order": 1, "min_off_s": 300, "min_on_s": 120, "never_shed": false},
+    {"slot": 2, "k": "k_", "label": "____", "shed_order": 2, "min_off_s": 300, "min_on_s": 120, "never_shed": false},
+    {"slot": 9, "k": "k_", "label": "____", "shed_order": null, "min_off_s": 0, "min_on_s": 0, "never_shed": true}
+  ]
+}

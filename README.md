@@ -4,6 +4,20 @@ QE CyberHome **FastAPI gateway** on Magneto (Raspberry Pi).
 
 Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/blob/ceabf2b/contracts/architecture.md) — Next.js / Tauri → **FastAPI only** → HA + MQTT. Clients never talk to Mosquitto, HA, or ESPs directly.
 
+## v0.98a — load-shed DRY-RUN ("would shed" only)
+
+**ZERO command path.** magneto-api never publishes: the MQTT client is wrapped in `SubscribeOnlyClient` (`app/mqtt_subscribe_only.py`: subscribe + messages only, no Last Will, allow-listed exact topics). No relay topics, no new topics, no firmware/ENABLE_RELAYS change. Web/desktop show nothing yet.
+
+- `MAGNETO_LOADSHED` = `off` (default) | `dryrun`. Any other value is **treated as off** with one warning and `config_error:"bad_mode"` (a typo must not crash-loop the monitoring gateway, and no value can mean live).
+- `MAGNETO_LOADSHED_TABLE` (default `/etc/magneto-loadshed.json`; template `deploy/magneto-loadshed.example.json`). Missing/empty table → `held: no_table` (never decides); invalid → also `config_error:"bad_table"`. Read when the mode/path changes (restart to reload edits).
+- Evaluator `app/loadshed.py` (pure, deterministic, stdlib only) runs on the 5 s events tick, fed from the existing cache: live `power_w` (12 s TTL) with the S = V·I fallback, Sentinel `k1..k9`, `manual`/`auto`, Sabretooth `status`.
+- Trigger = v0.92: raise ≥ 3105 W held 10 s (gap > 6 s breaks the run) or V·I ≥ 3105 on 2 consecutive ticks; clear < 2760 W held 60 s; latched in between.
+- Gates (first failing wins; DO NOTHING — set frozen, timers reset): `no_table`, `link_down`, `sabretooth_offline` (status not online since link-up, or any Sentinel leaf missing), `mode_manual`, `mode_unknown` (both ON / both OFF / missing), `power_stale` (no live power_w and no live V·I).
+- One step at a time in `shed_order`, **15 s** settle, a further step only while still ≥ 3105; restore in reverse order only inside a fresh ≥ 60 s clear run, **120 s** apart, honouring `min_off_s` / `min_on_s`; max **6** would-sheds per rolling hour (`held: flap_cap`). The would-shed set is never persisted (restart = empty).
+- Events in `GET /events` under key `loadshed`: `would_shed` `{k, slot, by:"W"|"VA", w, held_s, k_input, n_shed, dryrun:true}`, `would_restore` `{k, slot, w, off_s, k_input, n_shed, dryrun:true}`, `held` `{reason}` (only when the reason changes), `ready`. `k_input` is the Sentinel input as observed, not contactor feedback. Restored (state.json) loadshed events keep only `t/key/state`.
+- `GET /loadshed/dryrun` (Bearer, 401 first; GET only): `{mode, config_error, table_n, gate, raised, by, value, would_shed, sheds_last_hour, dryrun:true}`.
+- FastAPI served version **0.98.0** (`pyproject.toml` left at 0.11.0). No dependency changes; the test fake broker is stdlib-only (`tests/fake_broker.py`, 127.0.0.1).
+
 ## v0.75 — bill balance-check
 
 `GET /telemetry/mystique/energy/bill-check` (Bearer). Compares Helder's EDP bill inputs to **our** period kWh from daily Lisbon-midnight snapshots of Mystique `energy_wh` — **no new MQTT topics**, no write API, no VAT/IEC/DGEG/CAV.
