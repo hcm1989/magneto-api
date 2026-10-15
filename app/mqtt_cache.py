@@ -21,6 +21,7 @@ import aiomqtt
 
 from app import loadshed as _ls
 from app import loadshed_config as _lscfg
+from app import loadshed_summary as _lssum
 from app.mqtt_subscribe_only import SubscribeOnlyClient
 
 log = logging.getLogger("magneto_api.mqtt")
@@ -854,9 +855,14 @@ def _loadshed_tick() -> None:
     """Called under _lock from events_worker. Off -> no-op."""
     eng = _loadshed_engine()
     if eng is None:
+        _lssum.pause()
         return
-    for ev in eng.tick(_loadshed_inputs(), _clock()):
+    now_mono = _clock()
+    for ev in eng.tick(_loadshed_inputs(), now_mono):
         _append_loadshed_event(ev)
+        _lssum.on_event(ev, float(time.time()))
+    # v0.100: daily summary — book held seconds (prev tick's reason) and coverage
+    _lssum.on_tick(eng.held_reason, float(time.time()), now_mono)
 
 
 async def get_loadshed_snapshot() -> dict[str, object]:
@@ -876,6 +882,18 @@ async def get_loadshed_snapshot() -> dict[str, object]:
         }
         if eng is not None:
             body.update(eng.status())
+        return body
+
+
+async def get_loadshed_summary() -> dict[str, object] | None:
+    """v0.100: today + yesterday dry-run summary; None if the zone cannot be loaded."""
+    async with _lock:
+        _loadshed_engine()
+        snap = _lssum.snapshot(float(time.time()))
+        if snap is None:
+            return None
+        body: dict[str, object] = {"tz": snap["tz"], "mode": _ls_mode, "dryrun": True}
+        body.update({k: v for k, v in snap.items() if k != "tz"})
         return body
 
 
@@ -1617,6 +1635,9 @@ def build_state_payload() -> dict:
     peak = pp.export_for_persist()
     if peak is not None:
         out["power_peak"] = peak
+    lss = _lssum.export_for_persist()
+    if lss is not None:
+        out["loadshed_summary"] = lss
     return out
 
 
@@ -1798,6 +1819,10 @@ def apply_state_payload(data: dict) -> None:
 
         pp.import_from_persist(peak_raw)
 
+    lss_raw = data.get("loadshed_summary")
+    if lss_raw is not None:
+        _lssum.import_from_persist(lss_raw, float(time.time()))
+
 
 def _seed_open_episodes_from_events() -> None:
     """From restored events (oldest→newest in deque), seed open mqtt down / leaf stale."""
@@ -1954,6 +1979,7 @@ def reset_for_tests() -> None:
     from app import power_peak as pp
 
     pp.reset_for_tests()
+    _lssum.reset_for_tests()
     global _last_power_w, _last_voltage_v, _last_current_a, _last_frequency_hz
     global _last_energy_wh, _last_temperature_c, _last_humidity_pct
     global _last_status, _last_apocalypse_status
