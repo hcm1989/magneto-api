@@ -172,22 +172,76 @@ def test_latched_between_thresholds_no_restore_no_more_steps(monkeypatch, tmp_pa
     assert _status()["raised"] is True  # still latched
 
 
-def test_va_fallback_when_power_stale(monkeypatch, tmp_path):
+def _vi(amps="14"):
+    mc.inject_live_for_tests("voltage_v", "240")
+    mc.inject_live_for_tests("current_a", amps)  # 14 A -> 3360 VA
+
+
+def test_stale_power_blocks_shed_even_with_live_vi(monkeypatch, tmp_path):
     s = Sim(monkeypatch, tmp_path)
     s.sabre()
 
     async def go():
-        for i in range(8):
+        for _ in range(40):  # 200 s of live V/I >= 3105 VA, power_w never live
             s.t += 5
-            mc.inject_live_for_tests("voltage_v", "240")
-            mc.inject_live_for_tests("current_a", "14")  # 3360 VA
+            _vi()
             await s.tick()
 
     run(go())
+    assert states() == [("held", "power_stale")]  # deduped: one entry for 200 s
+    assert _status()["gate"] == "power_stale" and _status()["would_shed"] == []
+
+
+def test_power_goes_stale_mid_peak_blocks_next_step_with_live_vi(monkeypatch, tmp_path):
+    s = Sim(monkeypatch, tmp_path)
+    s.sabre()
+    run(s.feed(flat([(14, HIGH)]), va=("240", "14")))  # shed k3 @10
+    assert [e["k"] for e in _sheds()] == ["k3"]
+
+    async def go():
+        for _ in range(24):  # power_w stops; V/I keep arriving
+            s.t += 5
+            _vi()
+            await s.tick()
+
+    run(go())
+    assert [e["k"] for e in _sheds()] == ["k3"]
+    assert states()[-1] == ("held", "power_stale")
+
+
+def test_restore_holds_while_power_stale_then_resumes_when_fresh(monkeypatch, tmp_path):
+    s = Sim(monkeypatch, tmp_path, entries=[entry(1, "k3", 1)])
+    s.sabre()
+    run(s.feed(flat([(14, HIGH)])))  # shed k3 @10
+
+    async def stale_low_vi():
+        for _ in range(60):  # 300 s: power_w stale, V/I live and LOW (2000 VA)
+            s.t += 5
+            mc.inject_live_for_tests("voltage_v", "200")
+            mc.inject_live_for_tests("current_a", "10")
+            await s.tick()
+
+    run(stale_low_vi())
+    assert _restores() == [] and _status()["would_shed"] == ["k3"]
+    assert states() == [("would_shed", "k3"), ("held", "power_stale")]
+    t_fresh = s.t
+    run(s.feed(flat([(80, LOW)])))  # fresh power_w again: needs a full 60 s clear run
+    rs = _restores()
+    assert len(rs) == 1 and rs[0]["k"] == "k3"
+    assert round(rs[0]["t"] - (s.wall0 + (t_fresh - 1000.0)), 1) == 60.0
+    assert states()[2:] == [("ready", None), ("would_restore", "k3")]
+
+
+def test_shed_resumes_once_power_fresh(monkeypatch, tmp_path):
+    s = Sim(monkeypatch, tmp_path)
+    s.sabre()
+    run(s.idle(60))  # stale from the start
+    t_fresh = s.t
+    run(s.feed(flat([(30, HIGH)])))
     sh = _sheds()
-    assert sh and sh[0]["by"] == "VA" and sh[0]["w"] == 3360.0 and sh[0]["held_s"] is None
-    # 2 consecutive fresh evaluations: first tick no, second tick yes
-    assert round(sh[0]["t"] - s.wall0, 1) == 10.0
+    assert sh and sh[0]["by"] == "W"
+    assert round(sh[0]["t"] - (s.wall0 + (t_fresh - 1000.0)), 1) == 10.0
+    assert states()[:2] == [("held", "power_stale"), ("ready", None)]
 
 
 def test_va_one_poll_only_does_not_raise(monkeypatch, tmp_path):
@@ -203,6 +257,7 @@ def test_va_one_poll_only_does_not_raise(monkeypatch, tmp_path):
 
     run(go())
     assert _sheds() == []
+    assert states() == [("held", "power_stale")]
 
 
 # --- restore + anti-flap -------------------------------------------------------------
@@ -494,3 +549,11 @@ def test_events_route_carries_loadshed_entries(monkeypatch, tmp_path):
 
 def test_version_is_0_98_0():
     assert api.app.version == "0.98.0"
+
+
+def test_vi_inert_while_power_fresh_and_low(monkeypatch, tmp_path):
+    s = Sim(monkeypatch, tmp_path)
+    s.sabre()
+    run(s.feed(flat([(300, LOW)]), va=("240", "14")))  # 3360 VA but power_w 2000 W
+    assert ls_events() == []
+    assert _status()["raised"] is False

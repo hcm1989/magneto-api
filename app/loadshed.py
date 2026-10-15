@@ -7,7 +7,8 @@ MQTT cache; this module only returns event dicts to append to the event log.
 Rules (v0.98 paper, Helder ACCEPT + Benje tweak):
 - Trigger = v0.92 near-limit, ported from magneto-web lib/nearlimit.mjs:28-95.
 - Gates in order: no_table, link_down, sabretooth_offline, mode_manual/mode_unknown,
-  power_stale. A failing gate = DO NOTHING: freeze the would-shed set, reset timers.
+  power_stale (power_w not live within the 12 s TTL; live V/I do NOT bypass it).
+- S = V*I fallback inert (see tick). A failing gate = DO NOTHING: freeze the would-shed set, reset timers.
 - One step at a time, SETTLE_S between steps, and a further step only while the
   latest reading is still >= WARN_W (latched band = hold); restore in reverse order after a
   fresh clear run, RESTORE_COOLDOWN_S apart, honouring min_off_s / min_on_s;
@@ -66,9 +67,6 @@ class Engine:
         self.table = tuple(table)
         self.by_k = {e["k"]: e for e in self.table}
         self.trig = _Trigger()
-        self.s_streak = 0
-        self.s_raised = False
-        self.s_last: float | None = None
         self.shed: list[str] = []  # would-shed set, in shed order
         self.shed_at: dict[str, float] = {}
         self.restored_at: dict[str, float] = {}
@@ -112,9 +110,6 @@ class Engine:
 
     def _reset_timers(self) -> None:
         self.trig.reset()
-        self.s_streak = 0
-        self.s_raised = False
-        self.s_last = None
 
     def _gate(self, inp: Inputs) -> str:
         if not self.table:
@@ -128,8 +123,8 @@ class Engine:
             return "mode_manual"
         if mode != "auto":
             return "mode_unknown"
-        va_fresh = inp.voltage_v is not None and inp.current_a is not None
-        if not inp.power_fresh and not va_fresh:
+        # Benje #28 (c): stale power_w BLOCKS, even with live V and I (paper gate 6)
+        if not inp.power_fresh:
             return "power_stale"
         return "ok"
 
@@ -153,31 +148,18 @@ class Engine:
             self.value = None
             return self._held(gate)
         out: list[dict] = []
-        # S = V*I fallback (nearlimit.js:77-90): 2 consecutive fresh evaluations >= WARN
+        # S = V*I fallback is INERT in v0.98a (Benje #28 (c)). It may only apply when
+        # power_w is live but missing/invalid, and that state cannot exist in the cache:
+        # an invalid power_w payload is rejected before it is cached or stamped live
+        # (mqtt_cache.ingest_numeric_leaf), so power is either live-and-valid (W rules)
+        # or stale (gate holds). V and I never raise, restore or bypass the gate.
         va = None
-        if inp.voltage_v is not None and inp.current_a is not None:
-            if inp.voltage_v >= 0 and inp.current_a >= 0:
-                va = inp.voltage_v * inp.current_a
-        if va is None:
-            self.s_streak = 0
-            self.s_raised = False
-        elif va >= cfg.WARN_W:
-            self.s_streak += 1
-            self.s_raised = self.s_raised or self.s_streak >= cfg.S_RAISE_POLLS
-        else:
-            self.s_streak = 0
-            if va < cfg.CLEAR_W:
-                self.s_raised = False
-        self.s_last = va
-        w_ok = self._power_fresh_since(inp, now)
-        w_raised = w_ok and self.trig.raised
+        w_raised = self._power_fresh_since(inp, now) and self.trig.raised
         if w_raised:
             self.by, self.value = "W", self.trig.last_w
-        elif self.s_raised:
-            self.by, self.value = "VA", va
         else:
             self.by, self.value = None, None
-        raised = w_raised or self.s_raised
+        raised = w_raised
         while self.shed_times and now - self.shed_times[0] >= cfg.FLAP_WINDOW_S:
             self.shed_times.popleft()
         if raised:
@@ -252,7 +234,7 @@ class Engine:
     def _still_over(self, w_raised: bool, va: float | None) -> bool:
         if w_raised and self.trig.last_w is not None and self.trig.last_w >= cfg.WARN_W:
             return True
-        return self.s_raised and va is not None and va >= cfg.WARN_W
+        return False  # V*I inert
 
     def _shed_candidate(self, now: float) -> str | None:
         for e in self.table:
