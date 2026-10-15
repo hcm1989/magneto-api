@@ -185,7 +185,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.90.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.91.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -211,6 +211,26 @@ async def mystique_power(_: None = Depends(require_bearer_token)) -> dict[str, f
     _require_link("power_w")
     _require_fresh("power_w", POWER_TOPIC)
     return {"power_w": value}
+
+
+@app.get("/telemetry/mystique/power/peak")
+async def mystique_power_peak(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v0.91: today's (MAGNETO_TZ local day) peak live power_w and when it happened.
+
+    401 → 503 no power peak today yet. No 504 link/TTL: past data stays valid in outages.
+    Live, finite, 0..PEAK_MAX_W samples only; first power_w after each link-up skipped.
+    """
+    from app import power_peak as pp
+
+    body = pp.snapshot()
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no power peak today yet",
+        )
+    return body
 
 
 @app.get("/telemetry/mystique/power/history")
