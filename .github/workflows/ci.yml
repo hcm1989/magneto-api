@@ -26,6 +26,11 @@ jobs:
         run: |
           python -m pip install -U pip
           pip install -r requirements-dev.txt
+      - name: No-publish grep (v0.98a)
+        run: |
+          if grep -rnEi '\.publish\(|will=|relay/|/set\b|ENABLE_RELAYS' app/; then
+            echo "publish/relay path found in app/"; exit 1
+          fi
       - name: Tests
         env:
           MAGNETO_API_TOKEN: ci-dummy-token-not-a-secret

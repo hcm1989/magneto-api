@@ -41,6 +41,9 @@ v0.72.1: power/history now_w is null until first LIVE power_w after start.
 v0.72: optional MAGNETO_STATE_PATH JSON persistence for the six TTL leaves, power history,
        and events. Restored TTL leaves → 504 "{leaf} stale: restored, last update N s ago"
        (never 200, never fake _live_at). Load before MQTT connect. See README.
+v0.98a: GET /loadshed/dryrun — DRY-RUN "would shed" status (MAGNETO_LOADSHED off|dryrun,
+       default off). Events under /events key "loadshed". ZERO command path: the MQTT
+       client is SubscribeOnlyClient; nothing in magneto-api publishes.
 """
 from __future__ import annotations
 
@@ -95,6 +98,7 @@ from app.mqtt_cache import (
     get_last_voltage_v,
     events_worker,
     get_events_snapshot,
+    get_loadshed_snapshot,
     link_down_for_s,
     link_grace_s,
     live_age_s,
@@ -185,7 +189,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.91.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.98.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -271,6 +275,12 @@ async def events(
             detail="no events yet",
         )
     return {"boot_t": boot_t, "events": items}
+
+@app.get("/loadshed/dryrun")
+async def loadshed_dryrun(_: None = Depends(require_bearer_token)) -> dict[str, object]:
+    """v0.98a: read-only DRY-RUN load-shed status. GET only; no command path exists."""
+    return await get_loadshed_snapshot()
+
 
 @app.get("/telemetry/mystique/voltage")
 async def mystique_voltage(_: None = Depends(require_bearer_token)) -> dict[str, float]:
