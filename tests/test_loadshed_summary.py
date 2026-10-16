@@ -65,7 +65,8 @@ def test_route_auth_get_only_and_shape(monkeypatch, tmp_path):
     for m in ("post", "put", "delete", "patch"):
         assert getattr(c, m)(URL, headers=AUTH).status_code == 405
     b = _sum()
-    assert set(b) == {"tz", "mode", "dryrun", "days", "last_would_shed", "since_boot_partial"}
+    assert set(b) == {"tz", "mode", "dryrun", "days", "last_would_shed", "since_boot_partial",
+                       "now", "now_t", "today_elapsed_s"}
     assert b["tz"] == "Europe/Lisbon" and b["mode"] == "dryrun" and b["dryrun"] is True
     assert [d["today"] for d in b["days"]] == [True, False]
     d = b["days"][0]
