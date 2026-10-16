@@ -1,0 +1,1805 @@
+{
+"_source": "magneto-api 54d1f5c",
+"bodies": {
+"grace|False|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace|False|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|False|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace|False|True|/telemetry/apocalypse/status": [
+503,
+"application/json",
+"{\"detail\":\"no apocalypse status yet\"}"
+],
+"grace|False|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"grace|False|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/auto": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel auto yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel cmd-230v yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/d1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d1 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/d2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d2 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/d3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d3 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/d4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d4 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/d5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d5 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/d6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d6 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/d7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d7 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/d8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d8 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/d9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d9 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/door": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel door yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/id1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel id1 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/k1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k1 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/k2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k2 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/k3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k3 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/k4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k4 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/k5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k5 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/k6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k6 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/k7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k7 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/k8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k8 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/k9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k9 yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/kb": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel kb yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/sentinel/manual": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel manual yet\"}"
+],
+"grace|False|True|/telemetry/sabretooth/status": [
+503,
+"application/json",
+"{\"detail\":\"no sabretooth status yet\"}"
+],
+"grace|True|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace|True|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace|True|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace|True|True|/telemetry/apocalypse/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"grace|True|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"grace|True|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"grace|True|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/auto": [
+200,
+"application/json",
+"{\"auto\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+200,
+"application/json",
+"{\"cmd_230v\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/d1": [
+200,
+"application/json",
+"{\"d1\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/d2": [
+200,
+"application/json",
+"{\"d2\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/d3": [
+200,
+"application/json",
+"{\"d3\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/d4": [
+200,
+"application/json",
+"{\"d4\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/d5": [
+200,
+"application/json",
+"{\"d5\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/d6": [
+200,
+"application/json",
+"{\"d6\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/d7": [
+200,
+"application/json",
+"{\"d7\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/d8": [
+200,
+"application/json",
+"{\"d8\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/d9": [
+200,
+"application/json",
+"{\"d9\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/door": [
+200,
+"application/json",
+"{\"door\":\"CLOSED\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/id1": [
+200,
+"application/json",
+"{\"id1\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/k1": [
+200,
+"application/json",
+"{\"k1\":\"ON\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/k2": [
+200,
+"application/json",
+"{\"k2\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/k3": [
+200,
+"application/json",
+"{\"k3\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/k4": [
+200,
+"application/json",
+"{\"k4\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/k5": [
+200,
+"application/json",
+"{\"k5\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/k6": [
+200,
+"application/json",
+"{\"k6\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/k7": [
+200,
+"application/json",
+"{\"k7\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/k8": [
+200,
+"application/json",
+"{\"k8\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/k9": [
+200,
+"application/json",
+"{\"k9\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/kb": [
+200,
+"application/json",
+"{\"kb\":\"OFF\"}"
+],
+"grace|True|True|/telemetry/sabretooth/sentinel/manual": [
+200,
+"application/json",
+"{\"manual\":\"ON\"}"
+],
+"grace|True|True|/telemetry/sabretooth/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"past|False|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past|False|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|False|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past|False|True|/telemetry/apocalypse/status": [
+503,
+"application/json",
+"{\"detail\":\"no apocalypse status yet\"}"
+],
+"past|False|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"past|False|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/auto": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel auto yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel cmd-230v yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/d1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d1 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/d2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d2 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/d3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d3 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/d4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d4 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/d5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d5 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/d6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d6 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/d7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d7 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/d8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d8 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/d9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d9 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/door": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel door yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/id1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel id1 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/k1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k1 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/k2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k2 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/k3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k3 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/k4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k4 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/k5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k5 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/k6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k6 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/k7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k7 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/k8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k8 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/k9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k9 yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/kb": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel kb yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/sentinel/manual": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel manual yet\"}"
+],
+"past|False|True|/telemetry/sabretooth/status": [
+503,
+"application/json",
+"{\"detail\":\"no sabretooth status yet\"}"
+],
+"past|True|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past|True|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past|True|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past|True|True|/telemetry/apocalypse/status": [
+504,
+"application/json",
+"{\"detail\":\"apocalypse status stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"past|True|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"past|True|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/auto": [
+504,
+"application/json",
+"{\"detail\":\"sentinel auto stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+504,
+"application/json",
+"{\"detail\":\"sentinel cmd-230v stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/d1": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d1 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/d2": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d2 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/d3": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d3 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/d4": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d4 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/d5": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d5 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/d6": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d6 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/d7": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d7 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/d8": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d8 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/d9": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d9 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/door": [
+504,
+"application/json",
+"{\"detail\":\"sentinel door stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/id1": [
+504,
+"application/json",
+"{\"detail\":\"sentinel id1 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/k1": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k1 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/k2": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k2 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/k3": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k3 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/k4": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k4 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/k5": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k5 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/k6": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k6 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/k7": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k7 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/k8": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k8 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/k9": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k9 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/kb": [
+504,
+"application/json",
+"{\"detail\":\"sentinel kb stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/sentinel/manual": [
+504,
+"application/json",
+"{\"detail\":\"sentinel manual stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past|True|True|/telemetry/sabretooth/status": [
+504,
+"application/json",
+"{\"detail\":\"sabretooth status stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"up|False|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up|False|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|False|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up|False|True|/telemetry/apocalypse/status": [
+503,
+"application/json",
+"{\"detail\":\"no apocalypse status yet\"}"
+],
+"up|False|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"up|False|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/auto": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel auto yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel cmd-230v yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/d1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d1 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/d2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d2 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/d3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d3 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/d4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d4 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/d5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d5 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/d6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d6 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/d7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d7 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/d8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d8 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/d9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d9 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/door": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel door yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/id1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel id1 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/k1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k1 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/k2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k2 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/k3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k3 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/k4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k4 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/k5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k5 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/k6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k6 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/k7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k7 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/k8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k8 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/k9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k9 yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/kb": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel kb yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/sentinel/manual": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel manual yet\"}"
+],
+"up|False|True|/telemetry/sabretooth/status": [
+503,
+"application/json",
+"{\"detail\":\"no sabretooth status yet\"}"
+],
+"up|True|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up|True|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up|True|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up|True|True|/telemetry/apocalypse/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"up|True|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"up|True|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"up|True|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/auto": [
+200,
+"application/json",
+"{\"auto\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+200,
+"application/json",
+"{\"cmd_230v\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/d1": [
+200,
+"application/json",
+"{\"d1\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/d2": [
+200,
+"application/json",
+"{\"d2\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/d3": [
+200,
+"application/json",
+"{\"d3\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/d4": [
+200,
+"application/json",
+"{\"d4\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/d5": [
+200,
+"application/json",
+"{\"d5\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/d6": [
+200,
+"application/json",
+"{\"d6\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/d7": [
+200,
+"application/json",
+"{\"d7\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/d8": [
+200,
+"application/json",
+"{\"d8\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/d9": [
+200,
+"application/json",
+"{\"d9\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/door": [
+200,
+"application/json",
+"{\"door\":\"CLOSED\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/id1": [
+200,
+"application/json",
+"{\"id1\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/k1": [
+200,
+"application/json",
+"{\"k1\":\"ON\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/k2": [
+200,
+"application/json",
+"{\"k2\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/k3": [
+200,
+"application/json",
+"{\"k3\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/k4": [
+200,
+"application/json",
+"{\"k4\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/k5": [
+200,
+"application/json",
+"{\"k5\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/k6": [
+200,
+"application/json",
+"{\"k6\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/k7": [
+200,
+"application/json",
+"{\"k7\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/k8": [
+200,
+"application/json",
+"{\"k8\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/k9": [
+200,
+"application/json",
+"{\"k9\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/kb": [
+200,
+"application/json",
+"{\"kb\":\"OFF\"}"
+],
+"up|True|True|/telemetry/sabretooth/sentinel/manual": [
+200,
+"application/json",
+"{\"manual\":\"ON\"}"
+],
+"up|True|True|/telemetry/sabretooth/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+]
+}
+}

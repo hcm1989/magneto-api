@@ -531,6 +531,41 @@ async def get_ingest_health_snapshot() -> dict[str, object]:
     }
 
 
+# v1.06: the 11 Sentinel inputs the clients' 5 s inputs line reads (K1–K9 + manual/auto).
+SENTINEL_INPUT_KEYS: tuple[str, ...] = tuple(_lscfg.K_KEYS) + ("manual", "auto")
+
+
+async def get_sentinel_inputs_snapshot() -> dict[str, object]:
+    """v1.06: one lock-consistent read of Sabretooth status + the 11 inputs. Read-only, no I/O.
+
+    Mirrors the single routes exactly: a leaf never seen -> null (route 503); a leaf seen while the
+    MQTT link is down longer than the grace -> null and named in link_down (route 504); else value.
+    """
+    async with _lock:
+        vals = {k: globals().get(f"_last_sentinel_{k}") for k in SENTINEL_INPUT_KEYS}
+        st = _last_status
+    grace = link_grace_s()
+    down = link_down_for_s()
+    past = grace > 0 and down is not None and down > grace
+    leaves: dict[str, str | None] = {}
+    link_down: list[str] = []
+    for k in SENTINEL_INPUT_KEYS:
+        v = vals[k]
+        if v is not None and past:
+            link_down.append(k)
+            v = None
+        leaves[k] = v
+    status_link_down = st is not None and past
+    return {
+        "status": None if status_link_down else st,
+        "status_link_down": status_link_down,
+        "leaves": leaves,
+        "link_down": link_down,
+        "mqtt_down_for_s": None if grace <= 0 or down is None else round(down),
+        "as_of_t": time.time(),
+    }
+
+
 async def get_events_snapshot(limit: int = 200) -> tuple[float, list[dict[str, object]]]:
     """Return (boot_t, events newest-first) under _lock."""
     n = max(1, min(int(limit), EVENTS_MAXLEN))
