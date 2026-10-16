@@ -215,7 +215,7 @@ def _day_out(tz: ZoneInfo, day: str, today: bool) -> dict:
 
 
 def snapshot(wall: float) -> dict | None:
-    """None when the zone cannot be loaded (route answers 503)."""
+    """None when the zone cannot be loaded (route answers 503). `wall` is read once by the caller."""
     tz = _check_tz()
     if tz is None:
         return None
@@ -226,7 +226,11 @@ def snapshot(wall: float) -> dict | None:
         lw = d["last_would_shed"]
         if lw is not None and (last is None or lw["t"] > last["t"]):
             last = lw
-    return {"tz": tz_name(), "days": days, "last_would_shed": last, "since_boot_partial": _partial}
+    # v1.02: server time, appended after the v0.100 keys (those stay byte-identical). Raw values
+    # from the same `wall` that picked the day keys above; never clamped (clients clamp).
+    start = _bounds(tz, wall)[0]
+    return {"tz": tz_name(), "days": days, "last_would_shed": last, "since_boot_partial": _partial,
+            "now": _iso(tz, wall), "now_t": float(wall), "today_elapsed_s": int(round(wall - start))}
 
 
 def export_for_persist() -> dict | None:

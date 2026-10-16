@@ -193,7 +193,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.100.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.101.0", lifespan=lifespan)
 
 
 @app.get("/health")

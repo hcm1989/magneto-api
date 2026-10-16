@@ -4,6 +4,18 @@ QE CyberHome **FastAPI gateway** on Magneto (Raspberry Pi).
 
 Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/blob/ceabf2b/contracts/architecture.md) — Next.js / Tauri → **FastAPI only** → HA + MQTT. Clients never talk to Mosquitto, HA, or ESPs directly.
 
+## v1.02 — server time in the dry-run summary (served 0.101.0)
+
+`GET /loadshed/dryrun/summary` gains three keys, **appended after** `since_boot_partial`. All earlier keys keep the same values and order (golden-bytes test against v0.100), and `/loadshed/dryrun` is unchanged.
+
+- `now`: local ISO 8601 with offset, in `MAGNETO_TZ`, same format as `last_would_shed.at`.
+- `now_t`: epoch float, same unit as `last_would_shed.t`.
+- `today_elapsed_s`: whole seconds (rounded) since local midnight. This is real elapsed time: on the 25 h day the repeated hour counts twice, and on the 23 h day the skipped hour counts nothing. Clients can derive partial-today from `days[0].covered_s / today_elapsed_s`.
+
+The values come from the single wall-clock read that also picks the day keys, so `now`, `today_elapsed_s` and `days[0].day` always agree. Values are raw and never clamped: within 5 s of a wall jump `covered_s` can exceed `today_elapsed_s` (clients clamp, and `since_boot_partial` turns true on the next tick).
+
+Unchanged: no MQTT change, zero command path, Bearer auth, GET only, no new deps. `pyproject.toml` stays `0.11.0`.
+
 ## v0.100 — load-shed DRY-RUN daily summary (read-only)
 
 `GET /loadshed/dryrun/summary` (Bearer, GET only) reports **today and yesterday** as local days in `MAGNETO_TZ` (default Europe/Lisbon). Day keys are DST-safe: `day_s` is 82800 / 86400 / 90000.
