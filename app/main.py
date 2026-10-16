@@ -193,7 +193,7 @@ def _require_link(leaf: str) -> None:
     )
 
 
-app = FastAPI(title="magneto-api", version="0.101.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.102.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -789,6 +789,18 @@ async def sentinel_id1(_: None = Depends(require_bearer_token)) -> dict[str, str
         )
     _require_link("sentinel id1")
     return {"id1": value}
+
+
+@app.get("/telemetry/sabretooth/sentinel/inputs")
+async def sentinel_inputs(_: None = Depends(require_bearer_token)) -> dict[str, object]:
+    """v1.06: one read-only snapshot of Sabretooth status + K1–K9/manual/auto (the 5 s inputs line).
+
+    Same bearer token as every leaf (401 without). Always 200 when authorized; per-leaf null /
+    link_down mirror the single routes' 503 / 504. GET only — no command path exists.
+    """
+    from app.mqtt_cache import get_sentinel_inputs_snapshot
+
+    return await get_sentinel_inputs_snapshot()
 
 
 @app.get("/telemetry/apocalypse/status")

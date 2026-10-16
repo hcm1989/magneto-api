@@ -548,7 +548,7 @@ def test_events_route_carries_loadshed_entries(monkeypatch, tmp_path):
 
 
 def test_version_is_0_100_0():
-    assert api.app.version == "0.101.0"
+    assert api.app.version == "0.102.0"
 
 
 def test_vi_inert_while_power_fresh_and_low(monkeypatch, tmp_path):

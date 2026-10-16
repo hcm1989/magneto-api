@@ -4,6 +4,23 @@ QE CyberHome **FastAPI gateway** on Magneto (Raspberry Pi).
 
 Architecture lock: [`asteroid-m@ceabf2b`](https://github.com/hcm1989/asteroid-m/blob/ceabf2b/contracts/architecture.md) — Next.js / Tauri → **FastAPI only** → HA + MQTT. Clients never talk to Mosquitto, HA, or ESPs directly.
 
+## v1.06 — one read-only Sentinel inputs snapshot (served 0.102.0)
+
+`GET /telemetry/sabretooth/sentinel/inputs` returns Sabretooth status plus K1–K9, manual and auto in one lock-consistent read. It uses the same bearer token as every leaf (401 without it).
+
+```json
+{"status": "online", "status_link_down": false,
+ "leaves": {"k1": "ON", "k2": "OFF", "k3": "OFF", "k4": "OFF", "k5": "OFF", "k6": "OFF", "k7": "OFF", "k8": "OFF", "k9": "OFF", "manual": "ON", "auto": "OFF"},
+ "link_down": [], "mqtt_down_for_s": null, "as_of_t": 1792170000.4}
+```
+
+It mirrors the single routes:
+- a leaf never seen is `null` (the route says 503);
+- a leaf seen while the MQTT link is down longer than `MAGNETO_LINK_GRACE_S` is `null` and named in `link_down` (the route says 504);
+- `mqtt_down_for_s` follows `/health`.
+
+It is always 200 when authorized. There are no new topics and no publish; every existing response is byte-identical. Tests: `tests/test_sentinel_inputs.py`. pyproject stays 0.11.0.
+
 ## v1.02 — server time in the dry-run summary (served 0.101.0)
 
 `GET /loadshed/dryrun/summary` gains three keys, **appended after** `since_boot_partial`. All earlier keys keep the same values and order (golden-bytes test against v0.100), and `/loadshed/dryrun` is unchanged.
