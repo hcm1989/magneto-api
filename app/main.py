@@ -176,7 +176,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.104.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.105.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -421,6 +421,22 @@ async def mystique_energy_days(
             detail="no energy days yet",
         )
     return body
+
+
+@app.get("/telemetry/mystique/energy/snapshot")
+async def mystique_energy_snapshot(
+    days: int = Query(default=7, ge=1, le=31),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.19: /energy/today + /energy/hours + /energy/days?days=N in one read-only, lock-consistent read.
+
+    Same bearer token (401 without). Always 200 when authorized; per part the single route's outcome at
+    the same instant: body, or unavailable[part] (503 detail), link_down (link 504), stale[part] (TTL 504).
+    Query ``days`` default 7, range 1–31 (422 outside), as /energy/days. GET only.
+    """
+    from app.energy_snapshot import get_mystique_energy_snapshot
+
+    return await get_mystique_energy_snapshot(days)
 
 
 @app.get("/telemetry/mystique/ingest")
