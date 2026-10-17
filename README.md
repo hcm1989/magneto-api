@@ -170,6 +170,7 @@ Mystique publishes `power_w` every ~2 s since v0.89 (`mystique@cce003d` `lib/pol
 | `GET` | `/health` | none | `200` `{"status":"ok"}`; v0.54 adds `"mqtt":"up"\|"down"` and `"mqtt_down_for_s"` (see v0.54) |
 | `GET` | `/telemetry/mystique/power` | Bearer | MQTT `qe/asteroid-m/mystique/power_w` → `{"power_w": N}` |
 | `GET` | `/telemetry/mystique/snapshot` | Bearer | v1.13 the five Mystique leaves in one read → `leaves` + `stale` + `link_down` (always 200; see v1.13) |
+| `GET` | `/telemetry/mystique/energy/snapshot?days=N` | Bearer | v1.19 `/energy/today` + `/energy/hours` + `/energy/days?days=N` in one read → `parts` + `unavailable` + `stale` + `link_down` (always 200; see v1.19) |
 | `GET` | `/events` | Bearer | v0.70 HEALTH transition log → `boot_t` + `events` (cap 200; newest first; no 504) |
 | `GET` | `/telemetry/mystique/power/peak` | Bearer | v0.91 today's peak live power_w → `day`/`tz`/`peak_w`/`peak_t`/`peak_at`/`hhmm` (503 before first; persisted; no 504) |
 | `GET` | `/telemetry/mystique/power/history` | Bearer | v0.69/v0.72 live samples → `window_s`/`samples`/`min_w`/`max_w`/`now_w` (cap 1800 since v0.89; persisted; no 504) |
@@ -876,3 +877,11 @@ One read-only, lock-consistent snapshot of Mystique's five leaves (power_w, volt
 - The TTL and link rules now live in `mqtt_cache.fresh_detail` / `link_detail`, shared by the single routes and the snapshot; single-route bodies are unchanged.
 - No new topics, no publish, no new dependencies. Every existing GET (48) is byte-identical to 6138bbe (`tests/fixtures/v113_existing_golden.json`); `/openapi.json` differs only by the new path and `info.version`. `pyproject.toml` stays 0.11.0.
 - Tests: `tests/test_mystique_snapshot.py`.
+
+## v1.19 — `GET /telemetry/mystique/energy/snapshot` (0.105.0)
+
+One read-only, lock-consistent read of the three `energy_wh`-gated energy routes. `energy_wh` is read **once** and gated once in the single routes' order (never seen → link → TTL / restored / retained); then the existing builders run on that same value. `days` query: default 7, 1–31 (422 outside), as `/energy/days`.
+
+- Reply (always 200 with the token): `parts` (`today`, `hours`, `days` = each route's 200 body or `null`), `unavailable` (part → the route's exact 503 detail), `stale` (part → the route's exact TTL 504 detail), `link_down` (parts behind the route's link 504), `mqtt_down_for_s`, `days`, `as_of_t`.
+- Same bearer token: 401 without / wrong. GET only. No new topic, no publish, no state; the builders are unchanged.
+- Tests: `tests/test_energy_snapshot.py` (per-part parity with the single routes over 12 scenes, atomicity, auth / 422 / 405, every existing GET byte-identical to main 6737dbf via `tests/fixtures/v119_existing_golden.json`, OpenAPI differs only by the new path and version).
