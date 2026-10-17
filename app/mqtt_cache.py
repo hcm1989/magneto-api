@@ -566,6 +566,46 @@ async def get_sentinel_inputs_snapshot() -> dict[str, object]:
     }
 
 
+# v1.10: every Sentinel leaf the clients' 12 s render reads, in route order (route-form names).
+SENTINEL_SNAPSHOT_KEYS: tuple[str, ...] = (
+    "door", "manual", "auto", "cmd-230v",
+    "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9", "kb",
+    "k1", "k2", "k3", "k4", "k5", "k6", "k7", "k8", "k9", "id1",
+)
+
+
+async def get_sentinel_snapshot() -> dict[str, object]:
+    """v1.10: one lock-consistent read of Sabretooth status + all 24 Sentinel leaves. Read-only, no I/O.
+
+    Same envelope and rules as get_sentinel_inputs_snapshot (v1.06): a leaf never seen -> null and not
+    in link_down (its route says 503 — never-seen beats link-down); a seen leaf while the MQTT link is
+    down longer than the grace -> null and named in link_down (route 504); else the value.
+    """
+    async with _lock:
+        vals = {k: globals().get("_last_sentinel_" + k.replace("-", "_")) for k in SENTINEL_SNAPSHOT_KEYS}
+        st = _last_status
+    grace = link_grace_s()
+    down = link_down_for_s()
+    past = grace > 0 and down is not None and down > grace
+    leaves: dict[str, str | None] = {}
+    link_down: list[str] = []
+    for k in SENTINEL_SNAPSHOT_KEYS:
+        v = vals[k]
+        if v is not None and past:
+            link_down.append(k)
+            v = None
+        leaves[k] = v
+    status_link_down = st is not None and past
+    return {
+        "status": None if status_link_down else st,
+        "status_link_down": status_link_down,
+        "leaves": leaves,
+        "link_down": link_down,
+        "mqtt_down_for_s": None if grace <= 0 or down is None else round(down),
+        "as_of_t": time.time(),
+    }
+
+
 async def get_events_snapshot(limit: int = 200) -> tuple[float, list[dict[str, object]]]:
     """Return (boot_t, events newest-first) under _lock."""
     n = max(1, min(int(limit), EVENTS_MAXLEN))

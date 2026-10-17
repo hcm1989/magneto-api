@@ -190,10 +190,10 @@ def test_t7_existing_responses_byte_identical(client):
 
 # --- T8 pins ----------------------------------------------------------------------------------
 def test_t8_pins():
-    assert api.app.version == "0.102.0"
+    assert api.app.version == "0.103.0"
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     gets = sorted(r.path for r in api.app.routes if "GET" in getattr(r, "methods", set()) and r.path.startswith("/telemetry/sabretooth/sentinel/"))
-    assert P in gets and len(gets) == 25  # 24 leaves + inputs
+    assert P in gets and len(gets) == 26  # 24 leaves + inputs + snapshot (v1.10)
     writes = [r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}]
     assert writes == []
     import hashlib
