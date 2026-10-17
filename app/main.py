@@ -176,7 +176,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.105.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.106.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -247,6 +247,22 @@ async def mystique_power_history(
     }
 
 
+
+
+@app.get("/telemetry/mystique/power/recent")
+async def mystique_power_recent(
+    window_s: int = Query(default=90, ge=10, le=3600),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.21: /telemetry/mystique/snapshot + the last ``window_s`` s of /power/history in one read-only, lock-consistent read.
+
+    Same bearer token (401 without). Always 200 when authorized. ``snapshot`` = the /snapshot body;
+    ``history`` = the /power/history body trimmed to t >= last_t - window_s (min/max over the tail), or null with
+    unavailable["history"] = that route's 503 detail. Query ``window_s`` default 90, range 10–3600 (422 outside). GET only.
+    """
+    from app.mqtt_cache import get_mystique_power_recent
+
+    return await get_mystique_power_recent(window_s)
 
 
 @app.get("/events")
