@@ -650,23 +650,31 @@ async def get_mystique_snapshot() -> dict[str, object]:
     value. energy_kwh = round(energy_wh / 1000, 3), null with energy_wh.
     """
     async with _lock:
-        vals = {k: globals()["_last_" + k] for k in MYSTIQUE_SNAPSHOT_KEYS}
-        details: dict[str, str] = {}
-        down_keys: list[str] = []
-        for k in MYSTIQUE_SNAPSHOT_KEYS:
-            if vals[k] is None:
-                continue
-            ld = link_detail(k)
-            if ld is not None:
-                down_keys.append(k)
-                vals[k] = None
-                continue
-            fd = fresh_detail(k, *_leaf_topics(k))
-            if fd is not None:
-                details[k] = fd
-                vals[k] = None
-        grace = link_grace_s()
-        down = link_down_for_s()
+        parts = _mystique_snapshot_locked()
+    return _mystique_snapshot_body(*parts, time.time())
+
+
+def _mystique_snapshot_locked() -> tuple:
+    """v1.21: the snapshot's gate; caller holds _lock (shared by /snapshot and /power/recent)."""
+    vals = {k: globals()["_last_" + k] for k in MYSTIQUE_SNAPSHOT_KEYS}
+    details: dict[str, str] = {}
+    down_keys: list[str] = []
+    for k in MYSTIQUE_SNAPSHOT_KEYS:
+        if vals[k] is None:
+            continue
+        ld = link_detail(k)
+        if ld is not None:
+            down_keys.append(k)
+            vals[k] = None
+            continue
+        fd = fresh_detail(k, *_leaf_topics(k))
+        if fd is not None:
+            details[k] = fd
+            vals[k] = None
+    return vals, details, down_keys, link_grace_s(), link_down_for_s()
+
+
+def _mystique_snapshot_body(vals, details, down_keys, grace, down, as_of_t: float) -> dict[str, object]:
     leaves: dict[str, float | None] = dict(vals)
     wh = vals["energy_wh"]
     leaves["energy_kwh"] = None if wh is None else round(wh / 1000, 3)
@@ -675,7 +683,48 @@ async def get_mystique_snapshot() -> dict[str, object]:
         "stale": details,
         "link_down": down_keys,
         "mqtt_down_for_s": None if grace <= 0 or down is None else round(down),
-        "as_of_t": time.time(),
+        "as_of_t": as_of_t,
+    }
+
+
+POWER_RECENT_DEFAULT_S = 90
+POWER_RECENT_MIN_S = 10
+POWER_RECENT_MAX_S = 3600
+POWER_RECENT_UNAVAILABLE = "no power_w history yet"  # = GET /telemetry/mystique/power/history 503 detail
+
+
+async def get_mystique_power_recent(window_s: int) -> dict[str, object]:
+    """v1.21: GET /telemetry/mystique/snapshot + the last ``window_s`` of /power/history in ONE _lock read.
+
+    snapshot: byte-for-byte the /snapshot body at that instant. history: the /power/history 200 body with
+    samples t >= last_t - window_s (server time of the last sample), min_w / max_w over that tail, now_w
+    null until the first live power_w; null + unavailable["history"] when empty (route 503). Read-only, no I/O.
+    """
+    now = time.time()
+    cutoff = now - POWER_HISTORY_WINDOW_S
+    async with _lock:
+        parts = _mystique_snapshot_locked()
+        while _power_history and _power_history[0][0] < cutoff:
+            _power_history.popleft()
+        hist = list(_power_history)
+        live = live_age_s(POWER_TOPIC) is not None
+    as_of = time.time()
+    history: dict[str, object] | None = None
+    unavailable: dict[str, str] = {}
+    if not hist:
+        unavailable["history"] = POWER_RECENT_UNAVAILABLE
+    else:
+        last_t = hist[-1][0]
+        tail = [[t, w] for t, w in hist if t >= last_t - window_s]
+        ws = [w for _, w in tail]
+        history = {"window_s": int(window_s), "samples": tail, "min_w": min(ws), "max_w": max(ws),
+                   "now_w": ws[-1] if live else None}
+    return {
+        "snapshot": _mystique_snapshot_body(*parts, as_of),
+        "history": history,
+        "unavailable": unavailable,
+        "window_s": int(window_s),
+        "as_of_t": as_of,
     }
 
 

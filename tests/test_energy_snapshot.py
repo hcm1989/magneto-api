@@ -341,8 +341,8 @@ def test_t6_openapi_only_new_path_and_version_differ():
     main = json.loads(raw)
     now = TestClient(api.app).get("/openapi.json").json()
     assert main["info"] == {"title": "magneto-api", "version": "0.104.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.105.0"}
-    assert set(now["paths"]) - set(main["paths"]) == {P} and set(main["paths"]) <= set(now["paths"])
+    assert now["info"] == {"title": "magneto-api", "version": "0.106.0"}  # v1.21
+    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/power/recent"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
     rest = lambda d: {k: v for k, v in d.items() if k not in ("info", "paths")}
@@ -351,7 +351,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
 
 # --- T7 pins --------------------------------------------------------------------------------------------
 def test_t7_pins():
-    assert api.app.version == "0.105.0"
+    assert api.app.version == "0.106.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     writes = [r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}]
     assert writes == []
@@ -370,7 +370,7 @@ BUILDERS = {
     "app/energy_today.py": "1deac6c68535a2ec3df88ca2bb8b6fce24b77bf884b472b5dbae18c3a0dda078",
     "app/energy_hours.py": "bc05021fa905bb0a1594a6e8be9669f59dc90c5adf7cbb505a6ca00ff4315011",
     "app/energy_days.py": "d1f67413901ff570630cb5174715279b13e15325b8c41ba9209835667903810b",
-    "app/mqtt_cache.py": "b3eb8ade84e3a065e0edb35bc6eeaac5002b6fca535bf9178a9befd0a1a87e64",
+    "app/mqtt_cache.py": "30d401e32ffe67d0cdd601f26df6be4e090e73708c7b425ceb8ff9ee19387cda",  # v1.21: + get_mystique_power_recent (snapshot gate shared, unchanged)
 }
 
 
