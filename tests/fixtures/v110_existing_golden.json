@@ -1,0 +1,5710 @@
+{
+"_source": "magneto-api e2adf60",
+"bodies": {
+"docs|/docs": [
+200,
+"text/html; charset=utf-8",
+null
+],
+"docs|/docs/oauth2-redirect": [
+200,
+"text/html; charset=utf-8",
+null
+],
+"docs|/redoc": [
+200,
+"text/html; charset=utf-8",
+null
+],
+"grace-empty-myst|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace-empty-myst|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty-myst|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"grace-empty-myst|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"grace-empty-myst|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace-empty-myst|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"grace-empty-myst|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"grace-empty-myst|True|/telemetry/apocalypse/status": [
+503,
+"application/json",
+"{\"detail\":\"no apocalypse status yet\"}"
+],
+"grace-empty-myst|True|/telemetry/mystique/current": [
+200,
+"application/json",
+"{\"current_a\":10.1}"
+],
+"grace-empty-myst|True|/telemetry/mystique/energy": [
+200,
+"application/json",
+"{\"energy_kwh\":1234.567,\"energy_wh\":1234567.0}"
+],
+"grace-empty-myst|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"grace-empty-myst|True|/telemetry/mystique/energy/days": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":7,\"days\":[{\"day\":\"2026-10-11\",\"day_start\":\"2026-10-11T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-12\",\"day_start\":\"2026-10-12T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-13\",\"day_start\":\"2026-10-13T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-14\",\"day_start\":\"2026-10-14T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-15\",\"day_start\":\"2026-10-15T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-16\",\"day_start\":\"2026-10-16T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"grace-empty-myst|True|/telemetry/mystique/energy/days?days=1": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":1,\"days\":[{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"grace-empty-myst|True|/telemetry/mystique/energy/days?days=7": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":7,\"days\":[{\"day\":\"2026-10-11\",\"day_start\":\"2026-10-11T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-12\",\"day_start\":\"2026-10-12T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-13\",\"day_start\":\"2026-10-13T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-14\",\"day_start\":\"2026-10-14T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-15\",\"day_start\":\"2026-10-15T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-16\",\"day_start\":\"2026-10-16T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"grace-empty-myst|True|/telemetry/mystique/energy/hours": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"today\":{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"total\":0.0,\"partial\":true,\"since\":\"02:20\",\"buckets\":[{\"start\":\"2026-10-17T00:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":false},{\"start\":\"2026-10-17T01:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":false},{\"start\":\"2026-10-17T02:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":true}]},\"yesterday\":null}"
+],
+"grace-empty-myst|True|/telemetry/mystique/energy/today": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"today_kwh\":0.0,\"partial\":true,\"since\":\"02:20\",\"yesterday_kwh\":null,\"yesterday_partial\":null,\"as_of\":\"2026-10-17T02:20:00+01:00\"}"
+],
+"grace-empty-myst|True|/telemetry/mystique/frequency": [
+200,
+"application/json",
+"{\"frequency_hz\":50.01}"
+],
+"grace-empty-myst|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":true,\"last_absorb\":{\"t\":1792200000.0,\"step_wh\":0,\"gap_s\":null,\"absorbed\":false},\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":0.0,\"voltage_v\":0.0,\"current_a\":0.0,\"frequency_hz\":0.0,\"energy_wh\":0.0,\"dht\":0.0}}"
+],
+"grace-empty-myst|True|/telemetry/mystique/power": [
+200,
+"application/json",
+"{\"power_w\":2410.0}"
+],
+"grace-empty-myst|True|/telemetry/mystique/power/history": [
+200,
+"application/json",
+"{\"window_s\":3600,\"samples\":[[1792200000.0,2410.0]],\"min_w\":2410.0,\"max_w\":2410.0,\"now_w\":2410.0}"
+],
+"grace-empty-myst|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"grace-empty-myst|True|/telemetry/mystique/voltage": [
+200,
+"application/json",
+"{\"voltage_v\":231.4}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/dht": [
+200,
+"application/json",
+"{\"temperature_c\":21.4,\"humidity_pct\":48.0}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/auto": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel auto yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel cmd-230v yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/d1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d1 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/d2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d2 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/d3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d3 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/d4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d4 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/d5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d5 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/d6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d6 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/d7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d7 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/d8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d8 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/d9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d9 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/door": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel door yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/id1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel id1 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":null,\"status_link_down\":false,\"leaves\":{\"k1\":null,\"k2\":null,\"k3\":null,\"k4\":null,\"k5\":null,\"k6\":null,\"k7\":null,\"k8\":null,\"k9\":null,\"manual\":null,\"auto\":null},\"link_down\":[],\"mqtt_down_for_s\":5,\"as_of_t\":1792200000.0}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/k1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k1 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/k2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k2 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/k3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k3 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/k4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k4 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/k5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k5 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/k6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k6 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/k7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k7 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/k8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k8 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/k9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k9 yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/kb": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel kb yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/sentinel/manual": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel manual yet\"}"
+],
+"grace-empty-myst|True|/telemetry/sabretooth/status": [
+503,
+"application/json",
+"{\"detail\":\"no sabretooth status yet\"}"
+],
+"grace-empty|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace-empty|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-empty|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"grace-empty|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"grace-empty|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace-empty|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"grace-empty|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"grace-empty|True|/telemetry/apocalypse/status": [
+503,
+"application/json",
+"{\"detail\":\"no apocalypse status yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/current": [
+503,
+"application/json",
+"{\"detail\":\"no current_a yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/energy": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/energy/days": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/energy/days?days=1": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/energy/days?days=7": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/energy/hours": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/energy/today": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/frequency": [
+503,
+"application/json",
+"{\"detail\":\"no frequency_hz yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":false,\"last_absorb\":null,\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":null,\"voltage_v\":null,\"current_a\":null,\"frequency_hz\":null,\"energy_wh\":null,\"dht\":null}}"
+],
+"grace-empty|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/power/history": [
+503,
+"application/json",
+"{\"detail\":\"no power_w history yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"grace-empty|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/auto": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel auto yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel cmd-230v yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/d1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d1 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/d2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d2 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/d3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d3 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/d4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d4 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/d5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d5 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/d6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d6 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/d7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d7 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/d8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d8 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/d9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d9 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/door": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel door yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/id1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel id1 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":null,\"status_link_down\":false,\"leaves\":{\"k1\":null,\"k2\":null,\"k3\":null,\"k4\":null,\"k5\":null,\"k6\":null,\"k7\":null,\"k8\":null,\"k9\":null,\"manual\":null,\"auto\":null},\"link_down\":[],\"mqtt_down_for_s\":5,\"as_of_t\":1792200000.0}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/k1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k1 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/k2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k2 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/k3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k3 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/k4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k4 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/k5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k5 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/k6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k6 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/k7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k7 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/k8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k8 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/k9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k9 yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/kb": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel kb yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/sentinel/manual": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel manual yet\"}"
+],
+"grace-empty|True|/telemetry/sabretooth/status": [
+503,
+"application/json",
+"{\"detail\":\"no sabretooth status yet\"}"
+],
+"grace-vals-myst|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace-vals-myst|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals-myst|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"grace-vals-myst|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"grace-vals-myst|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace-vals-myst|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"grace-vals-myst|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"grace-vals-myst|True|/telemetry/apocalypse/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"grace-vals-myst|True|/telemetry/mystique/current": [
+200,
+"application/json",
+"{\"current_a\":10.1}"
+],
+"grace-vals-myst|True|/telemetry/mystique/energy": [
+200,
+"application/json",
+"{\"energy_kwh\":1234.567,\"energy_wh\":1234567.0}"
+],
+"grace-vals-myst|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"grace-vals-myst|True|/telemetry/mystique/energy/days": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":7,\"days\":[{\"day\":\"2026-10-11\",\"day_start\":\"2026-10-11T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-12\",\"day_start\":\"2026-10-12T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-13\",\"day_start\":\"2026-10-13T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-14\",\"day_start\":\"2026-10-14T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-15\",\"day_start\":\"2026-10-15T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-16\",\"day_start\":\"2026-10-16T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"grace-vals-myst|True|/telemetry/mystique/energy/days?days=1": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":1,\"days\":[{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"grace-vals-myst|True|/telemetry/mystique/energy/days?days=7": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":7,\"days\":[{\"day\":\"2026-10-11\",\"day_start\":\"2026-10-11T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-12\",\"day_start\":\"2026-10-12T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-13\",\"day_start\":\"2026-10-13T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-14\",\"day_start\":\"2026-10-14T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-15\",\"day_start\":\"2026-10-15T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-16\",\"day_start\":\"2026-10-16T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"grace-vals-myst|True|/telemetry/mystique/energy/hours": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"today\":{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"total\":0.0,\"partial\":true,\"since\":\"02:20\",\"buckets\":[{\"start\":\"2026-10-17T00:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":false},{\"start\":\"2026-10-17T01:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":false},{\"start\":\"2026-10-17T02:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":true}]},\"yesterday\":null}"
+],
+"grace-vals-myst|True|/telemetry/mystique/energy/today": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"today_kwh\":0.0,\"partial\":true,\"since\":\"02:20\",\"yesterday_kwh\":null,\"yesterday_partial\":null,\"as_of\":\"2026-10-17T02:20:00+01:00\"}"
+],
+"grace-vals-myst|True|/telemetry/mystique/frequency": [
+200,
+"application/json",
+"{\"frequency_hz\":50.01}"
+],
+"grace-vals-myst|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":true,\"last_absorb\":{\"t\":1792200000.0,\"step_wh\":0,\"gap_s\":null,\"absorbed\":false},\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":0.0,\"voltage_v\":0.0,\"current_a\":0.0,\"frequency_hz\":0.0,\"energy_wh\":0.0,\"dht\":0.0}}"
+],
+"grace-vals-myst|True|/telemetry/mystique/power": [
+200,
+"application/json",
+"{\"power_w\":2410.0}"
+],
+"grace-vals-myst|True|/telemetry/mystique/power/history": [
+200,
+"application/json",
+"{\"window_s\":3600,\"samples\":[[1792200000.0,2410.0]],\"min_w\":2410.0,\"max_w\":2410.0,\"now_w\":2410.0}"
+],
+"grace-vals-myst|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"grace-vals-myst|True|/telemetry/mystique/voltage": [
+200,
+"application/json",
+"{\"voltage_v\":231.4}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/dht": [
+200,
+"application/json",
+"{\"temperature_c\":21.4,\"humidity_pct\":48.0}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/auto": [
+200,
+"application/json",
+"{\"auto\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+200,
+"application/json",
+"{\"cmd_230v\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/d1": [
+200,
+"application/json",
+"{\"d1\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/d2": [
+200,
+"application/json",
+"{\"d2\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/d3": [
+200,
+"application/json",
+"{\"d3\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/d4": [
+200,
+"application/json",
+"{\"d4\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/d5": [
+200,
+"application/json",
+"{\"d5\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/d6": [
+200,
+"application/json",
+"{\"d6\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/d7": [
+200,
+"application/json",
+"{\"d7\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/d8": [
+200,
+"application/json",
+"{\"d8\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/d9": [
+200,
+"application/json",
+"{\"d9\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/door": [
+200,
+"application/json",
+"{\"door\":\"CLOSED\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/id1": [
+200,
+"application/json",
+"{\"id1\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":\"online\",\"status_link_down\":false,\"leaves\":{\"k1\":\"ON\",\"k2\":\"OFF\",\"k3\":\"OFF\",\"k4\":\"OFF\",\"k5\":\"OFF\",\"k6\":\"OFF\",\"k7\":\"OFF\",\"k8\":\"OFF\",\"k9\":\"OFF\",\"manual\":\"ON\",\"auto\":\"OFF\"},\"link_down\":[],\"mqtt_down_for_s\":5,\"as_of_t\":1792200000.0}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/k1": [
+200,
+"application/json",
+"{\"k1\":\"ON\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/k2": [
+200,
+"application/json",
+"{\"k2\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/k3": [
+200,
+"application/json",
+"{\"k3\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/k4": [
+200,
+"application/json",
+"{\"k4\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/k5": [
+200,
+"application/json",
+"{\"k5\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/k6": [
+200,
+"application/json",
+"{\"k6\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/k7": [
+200,
+"application/json",
+"{\"k7\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/k8": [
+200,
+"application/json",
+"{\"k8\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/k9": [
+200,
+"application/json",
+"{\"k9\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/kb": [
+200,
+"application/json",
+"{\"kb\":\"OFF\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/sentinel/manual": [
+200,
+"application/json",
+"{\"manual\":\"ON\"}"
+],
+"grace-vals-myst|True|/telemetry/sabretooth/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"grace-vals|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace-vals|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"grace-vals|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"grace-vals|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"grace-vals|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":5}"
+],
+"grace-vals|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"grace-vals|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"grace-vals|True|/telemetry/apocalypse/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"grace-vals|True|/telemetry/mystique/current": [
+503,
+"application/json",
+"{\"detail\":\"no current_a yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/energy": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/energy/days": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/energy/days?days=1": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/energy/days?days=7": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/energy/hours": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/energy/today": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/frequency": [
+503,
+"application/json",
+"{\"detail\":\"no frequency_hz yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":false,\"last_absorb\":null,\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":null,\"voltage_v\":null,\"current_a\":null,\"frequency_hz\":null,\"energy_wh\":null,\"dht\":null}}"
+],
+"grace-vals|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/power/history": [
+503,
+"application/json",
+"{\"detail\":\"no power_w history yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"grace-vals|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/auto": [
+200,
+"application/json",
+"{\"auto\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+200,
+"application/json",
+"{\"cmd_230v\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/d1": [
+200,
+"application/json",
+"{\"d1\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/d2": [
+200,
+"application/json",
+"{\"d2\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/d3": [
+200,
+"application/json",
+"{\"d3\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/d4": [
+200,
+"application/json",
+"{\"d4\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/d5": [
+200,
+"application/json",
+"{\"d5\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/d6": [
+200,
+"application/json",
+"{\"d6\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/d7": [
+200,
+"application/json",
+"{\"d7\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/d8": [
+200,
+"application/json",
+"{\"d8\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/d9": [
+200,
+"application/json",
+"{\"d9\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/door": [
+200,
+"application/json",
+"{\"door\":\"CLOSED\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/id1": [
+200,
+"application/json",
+"{\"id1\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":\"online\",\"status_link_down\":false,\"leaves\":{\"k1\":\"ON\",\"k2\":\"OFF\",\"k3\":\"OFF\",\"k4\":\"OFF\",\"k5\":\"OFF\",\"k6\":\"OFF\",\"k7\":\"OFF\",\"k8\":\"OFF\",\"k9\":\"OFF\",\"manual\":\"ON\",\"auto\":\"OFF\"},\"link_down\":[],\"mqtt_down_for_s\":5,\"as_of_t\":1792200000.0}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/k1": [
+200,
+"application/json",
+"{\"k1\":\"ON\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/k2": [
+200,
+"application/json",
+"{\"k2\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/k3": [
+200,
+"application/json",
+"{\"k3\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/k4": [
+200,
+"application/json",
+"{\"k4\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/k5": [
+200,
+"application/json",
+"{\"k5\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/k6": [
+200,
+"application/json",
+"{\"k6\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/k7": [
+200,
+"application/json",
+"{\"k7\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/k8": [
+200,
+"application/json",
+"{\"k8\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/k9": [
+200,
+"application/json",
+"{\"k9\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/kb": [
+200,
+"application/json",
+"{\"kb\":\"OFF\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/sentinel/manual": [
+200,
+"application/json",
+"{\"manual\":\"ON\"}"
+],
+"grace-vals|True|/telemetry/sabretooth/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"past-empty-myst|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past-empty-myst|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty-myst|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"past-empty-myst|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"past-empty-myst|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past-empty-myst|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"past-empty-myst|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"past-empty-myst|True|/telemetry/apocalypse/status": [
+503,
+"application/json",
+"{\"detail\":\"no apocalypse status yet\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/current": [
+504,
+"application/json",
+"{\"detail\":\"current_a stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/energy": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/energy/days": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/energy/days?days=1": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/energy/days?days=7": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/energy/hours": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/energy/today": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/frequency": [
+504,
+"application/json",
+"{\"detail\":\"frequency_hz stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":true,\"last_absorb\":{\"t\":1792200000.0,\"step_wh\":0,\"gap_s\":null,\"absorbed\":false},\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":0.0,\"voltage_v\":0.0,\"current_a\":0.0,\"frequency_hz\":0.0,\"energy_wh\":0.0,\"dht\":0.0}}"
+],
+"past-empty-myst|True|/telemetry/mystique/power": [
+504,
+"application/json",
+"{\"detail\":\"power_w stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/power/history": [
+200,
+"application/json",
+"{\"window_s\":3600,\"samples\":[[1792200000.0,2410.0]],\"min_w\":2410.0,\"max_w\":2410.0,\"now_w\":2410.0}"
+],
+"past-empty-myst|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"past-empty-myst|True|/telemetry/mystique/voltage": [
+504,
+"application/json",
+"{\"detail\":\"voltage_v stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/dht": [
+504,
+"application/json",
+"{\"detail\":\"dht stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/auto": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel auto yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel cmd-230v yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/d1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d1 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/d2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d2 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/d3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d3 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/d4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d4 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/d5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d5 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/d6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d6 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/d7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d7 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/d8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d8 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/d9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d9 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/door": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel door yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/id1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel id1 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":null,\"status_link_down\":false,\"leaves\":{\"k1\":null,\"k2\":null,\"k3\":null,\"k4\":null,\"k5\":null,\"k6\":null,\"k7\":null,\"k8\":null,\"k9\":null,\"manual\":null,\"auto\":null},\"link_down\":[],\"mqtt_down_for_s\":40,\"as_of_t\":1792200000.0}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/k1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k1 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/k2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k2 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/k3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k3 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/k4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k4 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/k5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k5 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/k6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k6 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/k7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k7 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/k8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k8 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/k9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k9 yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/kb": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel kb yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/sentinel/manual": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel manual yet\"}"
+],
+"past-empty-myst|True|/telemetry/sabretooth/status": [
+503,
+"application/json",
+"{\"detail\":\"no sabretooth status yet\"}"
+],
+"past-empty|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past-empty|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-empty|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"past-empty|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"past-empty|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past-empty|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"past-empty|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"past-empty|True|/telemetry/apocalypse/status": [
+503,
+"application/json",
+"{\"detail\":\"no apocalypse status yet\"}"
+],
+"past-empty|True|/telemetry/mystique/current": [
+503,
+"application/json",
+"{\"detail\":\"no current_a yet\"}"
+],
+"past-empty|True|/telemetry/mystique/energy": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-empty|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"past-empty|True|/telemetry/mystique/energy/days": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-empty|True|/telemetry/mystique/energy/days?days=1": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-empty|True|/telemetry/mystique/energy/days?days=7": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-empty|True|/telemetry/mystique/energy/hours": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-empty|True|/telemetry/mystique/energy/today": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-empty|True|/telemetry/mystique/frequency": [
+503,
+"application/json",
+"{\"detail\":\"no frequency_hz yet\"}"
+],
+"past-empty|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":false,\"last_absorb\":null,\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":null,\"voltage_v\":null,\"current_a\":null,\"frequency_hz\":null,\"energy_wh\":null,\"dht\":null}}"
+],
+"past-empty|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"past-empty|True|/telemetry/mystique/power/history": [
+503,
+"application/json",
+"{\"detail\":\"no power_w history yet\"}"
+],
+"past-empty|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"past-empty|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/auto": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel auto yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel cmd-230v yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/d1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d1 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/d2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d2 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/d3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d3 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/d4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d4 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/d5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d5 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/d6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d6 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/d7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d7 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/d8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d8 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/d9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d9 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/door": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel door yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/id1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel id1 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":null,\"status_link_down\":false,\"leaves\":{\"k1\":null,\"k2\":null,\"k3\":null,\"k4\":null,\"k5\":null,\"k6\":null,\"k7\":null,\"k8\":null,\"k9\":null,\"manual\":null,\"auto\":null},\"link_down\":[],\"mqtt_down_for_s\":40,\"as_of_t\":1792200000.0}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/k1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k1 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/k2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k2 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/k3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k3 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/k4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k4 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/k5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k5 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/k6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k6 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/k7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k7 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/k8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k8 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/k9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k9 yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/kb": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel kb yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/sentinel/manual": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel manual yet\"}"
+],
+"past-empty|True|/telemetry/sabretooth/status": [
+503,
+"application/json",
+"{\"detail\":\"no sabretooth status yet\"}"
+],
+"past-vals-myst|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past-vals-myst|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals-myst|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"past-vals-myst|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"past-vals-myst|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past-vals-myst|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"past-vals-myst|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"past-vals-myst|True|/telemetry/apocalypse/status": [
+504,
+"application/json",
+"{\"detail\":\"apocalypse status stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/current": [
+504,
+"application/json",
+"{\"detail\":\"current_a stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/energy": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/energy/days": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/energy/days?days=1": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/energy/days?days=7": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/energy/hours": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/energy/today": [
+504,
+"application/json",
+"{\"detail\":\"energy_wh stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/frequency": [
+504,
+"application/json",
+"{\"detail\":\"frequency_hz stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":true,\"last_absorb\":{\"t\":1792200000.0,\"step_wh\":0,\"gap_s\":null,\"absorbed\":false},\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":0.0,\"voltage_v\":0.0,\"current_a\":0.0,\"frequency_hz\":0.0,\"energy_wh\":0.0,\"dht\":0.0}}"
+],
+"past-vals-myst|True|/telemetry/mystique/power": [
+504,
+"application/json",
+"{\"detail\":\"power_w stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/power/history": [
+200,
+"application/json",
+"{\"window_s\":3600,\"samples\":[[1792200000.0,2410.0]],\"min_w\":2410.0,\"max_w\":2410.0,\"now_w\":2410.0}"
+],
+"past-vals-myst|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"past-vals-myst|True|/telemetry/mystique/voltage": [
+504,
+"application/json",
+"{\"detail\":\"voltage_v stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/dht": [
+504,
+"application/json",
+"{\"detail\":\"dht stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/auto": [
+504,
+"application/json",
+"{\"detail\":\"sentinel auto stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+504,
+"application/json",
+"{\"detail\":\"sentinel cmd-230v stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/d1": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d1 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/d2": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d2 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/d3": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d3 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/d4": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d4 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/d5": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d5 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/d6": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d6 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/d7": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d7 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/d8": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d8 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/d9": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d9 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/door": [
+504,
+"application/json",
+"{\"detail\":\"sentinel door stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/id1": [
+504,
+"application/json",
+"{\"detail\":\"sentinel id1 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":null,\"status_link_down\":true,\"leaves\":{\"k1\":null,\"k2\":null,\"k3\":null,\"k4\":null,\"k5\":null,\"k6\":null,\"k7\":null,\"k8\":null,\"k9\":null,\"manual\":null,\"auto\":null},\"link_down\":[\"k1\",\"k2\",\"k3\",\"k4\",\"k5\",\"k6\",\"k7\",\"k8\",\"k9\",\"manual\",\"auto\"],\"mqtt_down_for_s\":40,\"as_of_t\":1792200000.0}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/k1": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k1 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/k2": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k2 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/k3": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k3 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/k4": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k4 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/k5": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k5 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/k6": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k6 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/k7": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k7 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/k8": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k8 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/k9": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k9 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/kb": [
+504,
+"application/json",
+"{\"detail\":\"sentinel kb stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/sentinel/manual": [
+504,
+"application/json",
+"{\"detail\":\"sentinel manual stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals-myst|True|/telemetry/sabretooth/status": [
+504,
+"application/json",
+"{\"detail\":\"sabretooth status stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past-vals|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"past-vals|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"past-vals|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"past-vals|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"down\",\"mqtt_down_for_s\":40}"
+],
+"past-vals|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"past-vals|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"past-vals|True|/telemetry/apocalypse/status": [
+504,
+"application/json",
+"{\"detail\":\"apocalypse status stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/mystique/current": [
+503,
+"application/json",
+"{\"detail\":\"no current_a yet\"}"
+],
+"past-vals|True|/telemetry/mystique/energy": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-vals|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"past-vals|True|/telemetry/mystique/energy/days": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-vals|True|/telemetry/mystique/energy/days?days=1": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-vals|True|/telemetry/mystique/energy/days?days=7": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-vals|True|/telemetry/mystique/energy/hours": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-vals|True|/telemetry/mystique/energy/today": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"past-vals|True|/telemetry/mystique/frequency": [
+503,
+"application/json",
+"{\"detail\":\"no frequency_hz yet\"}"
+],
+"past-vals|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":false,\"last_absorb\":null,\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":null,\"voltage_v\":null,\"current_a\":null,\"frequency_hz\":null,\"energy_wh\":null,\"dht\":null}}"
+],
+"past-vals|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"past-vals|True|/telemetry/mystique/power/history": [
+503,
+"application/json",
+"{\"detail\":\"no power_w history yet\"}"
+],
+"past-vals|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"past-vals|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"past-vals|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/auto": [
+504,
+"application/json",
+"{\"detail\":\"sentinel auto stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+504,
+"application/json",
+"{\"detail\":\"sentinel cmd-230v stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/d1": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d1 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/d2": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d2 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/d3": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d3 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/d4": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d4 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/d5": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d5 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/d6": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d6 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/d7": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d7 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/d8": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d8 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/d9": [
+504,
+"application/json",
+"{\"detail\":\"sentinel d9 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/door": [
+504,
+"application/json",
+"{\"detail\":\"sentinel door stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/id1": [
+504,
+"application/json",
+"{\"detail\":\"sentinel id1 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":null,\"status_link_down\":true,\"leaves\":{\"k1\":null,\"k2\":null,\"k3\":null,\"k4\":null,\"k5\":null,\"k6\":null,\"k7\":null,\"k8\":null,\"k9\":null,\"manual\":null,\"auto\":null},\"link_down\":[\"k1\",\"k2\",\"k3\",\"k4\",\"k5\",\"k6\",\"k7\",\"k8\",\"k9\",\"manual\",\"auto\"],\"mqtt_down_for_s\":40,\"as_of_t\":1792200000.0}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/k1": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k1 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/k2": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k2 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/k3": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k3 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/k4": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k4 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/k5": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k5 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/k6": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k6 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/k7": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k7 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/k8": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k8 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/k9": [
+504,
+"application/json",
+"{\"detail\":\"sentinel k9 stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/kb": [
+504,
+"application/json",
+"{\"detail\":\"sentinel kb stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/sentinel/manual": [
+504,
+"application/json",
+"{\"detail\":\"sentinel manual stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"past-vals|True|/telemetry/sabretooth/status": [
+504,
+"application/json",
+"{\"detail\":\"sabretooth status stale: mqtt link down 40 s (grace 15 s)\"}"
+],
+"up-empty-myst|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up-empty-myst|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty-myst|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"up-empty-myst|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"up-empty-myst|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up-empty-myst|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"up-empty-myst|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"up-empty-myst|True|/telemetry/apocalypse/status": [
+503,
+"application/json",
+"{\"detail\":\"no apocalypse status yet\"}"
+],
+"up-empty-myst|True|/telemetry/mystique/current": [
+200,
+"application/json",
+"{\"current_a\":10.1}"
+],
+"up-empty-myst|True|/telemetry/mystique/energy": [
+200,
+"application/json",
+"{\"energy_kwh\":1234.567,\"energy_wh\":1234567.0}"
+],
+"up-empty-myst|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"up-empty-myst|True|/telemetry/mystique/energy/days": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":7,\"days\":[{\"day\":\"2026-10-11\",\"day_start\":\"2026-10-11T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-12\",\"day_start\":\"2026-10-12T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-13\",\"day_start\":\"2026-10-13T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-14\",\"day_start\":\"2026-10-14T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-15\",\"day_start\":\"2026-10-15T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-16\",\"day_start\":\"2026-10-16T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"up-empty-myst|True|/telemetry/mystique/energy/days?days=1": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":1,\"days\":[{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"up-empty-myst|True|/telemetry/mystique/energy/days?days=7": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":7,\"days\":[{\"day\":\"2026-10-11\",\"day_start\":\"2026-10-11T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-12\",\"day_start\":\"2026-10-12T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-13\",\"day_start\":\"2026-10-13T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-14\",\"day_start\":\"2026-10-14T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-15\",\"day_start\":\"2026-10-15T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-16\",\"day_start\":\"2026-10-16T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"up-empty-myst|True|/telemetry/mystique/energy/hours": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"today\":{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"total\":0.0,\"partial\":true,\"since\":\"02:20\",\"buckets\":[{\"start\":\"2026-10-17T00:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":false},{\"start\":\"2026-10-17T01:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":false},{\"start\":\"2026-10-17T02:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":true}]},\"yesterday\":null}"
+],
+"up-empty-myst|True|/telemetry/mystique/energy/today": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"today_kwh\":0.0,\"partial\":true,\"since\":\"02:20\",\"yesterday_kwh\":null,\"yesterday_partial\":null,\"as_of\":\"2026-10-17T02:20:00+01:00\"}"
+],
+"up-empty-myst|True|/telemetry/mystique/frequency": [
+200,
+"application/json",
+"{\"frequency_hz\":50.01}"
+],
+"up-empty-myst|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":true,\"last_absorb\":{\"t\":1792200000.0,\"step_wh\":0,\"gap_s\":null,\"absorbed\":false},\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":0.0,\"voltage_v\":0.0,\"current_a\":0.0,\"frequency_hz\":0.0,\"energy_wh\":0.0,\"dht\":0.0}}"
+],
+"up-empty-myst|True|/telemetry/mystique/power": [
+200,
+"application/json",
+"{\"power_w\":2410.0}"
+],
+"up-empty-myst|True|/telemetry/mystique/power/history": [
+200,
+"application/json",
+"{\"window_s\":3600,\"samples\":[[1792200000.0,2410.0]],\"min_w\":2410.0,\"max_w\":2410.0,\"now_w\":2410.0}"
+],
+"up-empty-myst|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"up-empty-myst|True|/telemetry/mystique/voltage": [
+200,
+"application/json",
+"{\"voltage_v\":231.4}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/dht": [
+200,
+"application/json",
+"{\"temperature_c\":21.4,\"humidity_pct\":48.0}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/auto": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel auto yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel cmd-230v yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/d1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d1 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/d2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d2 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/d3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d3 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/d4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d4 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/d5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d5 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/d6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d6 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/d7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d7 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/d8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d8 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/d9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d9 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/door": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel door yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/id1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel id1 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":null,\"status_link_down\":false,\"leaves\":{\"k1\":null,\"k2\":null,\"k3\":null,\"k4\":null,\"k5\":null,\"k6\":null,\"k7\":null,\"k8\":null,\"k9\":null,\"manual\":null,\"auto\":null},\"link_down\":[],\"mqtt_down_for_s\":null,\"as_of_t\":1792200000.0}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/k1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k1 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/k2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k2 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/k3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k3 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/k4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k4 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/k5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k5 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/k6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k6 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/k7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k7 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/k8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k8 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/k9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k9 yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/kb": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel kb yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/sentinel/manual": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel manual yet\"}"
+],
+"up-empty-myst|True|/telemetry/sabretooth/status": [
+503,
+"application/json",
+"{\"detail\":\"no sabretooth status yet\"}"
+],
+"up-empty|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up-empty|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-empty|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"up-empty|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"up-empty|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up-empty|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"up-empty|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"up-empty|True|/telemetry/apocalypse/status": [
+503,
+"application/json",
+"{\"detail\":\"no apocalypse status yet\"}"
+],
+"up-empty|True|/telemetry/mystique/current": [
+503,
+"application/json",
+"{\"detail\":\"no current_a yet\"}"
+],
+"up-empty|True|/telemetry/mystique/energy": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-empty|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"up-empty|True|/telemetry/mystique/energy/days": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-empty|True|/telemetry/mystique/energy/days?days=1": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-empty|True|/telemetry/mystique/energy/days?days=7": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-empty|True|/telemetry/mystique/energy/hours": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-empty|True|/telemetry/mystique/energy/today": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-empty|True|/telemetry/mystique/frequency": [
+503,
+"application/json",
+"{\"detail\":\"no frequency_hz yet\"}"
+],
+"up-empty|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":false,\"last_absorb\":null,\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":null,\"voltage_v\":null,\"current_a\":null,\"frequency_hz\":null,\"energy_wh\":null,\"dht\":null}}"
+],
+"up-empty|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"up-empty|True|/telemetry/mystique/power/history": [
+503,
+"application/json",
+"{\"detail\":\"no power_w history yet\"}"
+],
+"up-empty|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"up-empty|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/auto": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel auto yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel cmd-230v yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/d1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d1 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/d2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d2 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/d3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d3 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/d4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d4 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/d5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d5 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/d6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d6 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/d7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d7 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/d8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d8 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/d9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel d9 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/door": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel door yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/id1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel id1 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":null,\"status_link_down\":false,\"leaves\":{\"k1\":null,\"k2\":null,\"k3\":null,\"k4\":null,\"k5\":null,\"k6\":null,\"k7\":null,\"k8\":null,\"k9\":null,\"manual\":null,\"auto\":null},\"link_down\":[],\"mqtt_down_for_s\":null,\"as_of_t\":1792200000.0}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/k1": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k1 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/k2": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k2 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/k3": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k3 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/k4": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k4 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/k5": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k5 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/k6": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k6 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/k7": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k7 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/k8": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k8 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/k9": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel k9 yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/kb": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel kb yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/sentinel/manual": [
+503,
+"application/json",
+"{\"detail\":\"no sentinel manual yet\"}"
+],
+"up-empty|True|/telemetry/sabretooth/status": [
+503,
+"application/json",
+"{\"detail\":\"no sabretooth status yet\"}"
+],
+"up-vals-myst|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up-vals-myst|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals-myst|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"up-vals-myst|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"up-vals-myst|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up-vals-myst|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"up-vals-myst|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"up-vals-myst|True|/telemetry/apocalypse/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"up-vals-myst|True|/telemetry/mystique/current": [
+200,
+"application/json",
+"{\"current_a\":10.1}"
+],
+"up-vals-myst|True|/telemetry/mystique/energy": [
+200,
+"application/json",
+"{\"energy_kwh\":1234.567,\"energy_wh\":1234567.0}"
+],
+"up-vals-myst|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"up-vals-myst|True|/telemetry/mystique/energy/days": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":7,\"days\":[{\"day\":\"2026-10-11\",\"day_start\":\"2026-10-11T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-12\",\"day_start\":\"2026-10-12T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-13\",\"day_start\":\"2026-10-13T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-14\",\"day_start\":\"2026-10-14T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-15\",\"day_start\":\"2026-10-15T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-16\",\"day_start\":\"2026-10-16T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"up-vals-myst|True|/telemetry/mystique/energy/days?days=1": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":1,\"days\":[{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"up-vals-myst|True|/telemetry/mystique/energy/days?days=7": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"days_requested\":7,\"days\":[{\"day\":\"2026-10-11\",\"day_start\":\"2026-10-11T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-12\",\"day_start\":\"2026-10-12T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-13\",\"day_start\":\"2026-10-13T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-14\",\"day_start\":\"2026-10-14T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-15\",\"day_start\":\"2026-10-15T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-16\",\"day_start\":\"2026-10-16T00:00:00+01:00\",\"wh\":null,\"kwh\":null,\"partial\":true,\"dst_hours\":24,\"today\":false,\"in_progress\":false},{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"wh\":0,\"kwh\":0.0,\"partial\":true,\"dst_hours\":24,\"today\":true,\"in_progress\":true}]}"
+],
+"up-vals-myst|True|/telemetry/mystique/energy/hours": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"as_of\":\"2026-10-17T02:20:00+01:00\",\"today\":{\"day\":\"2026-10-17\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"total\":0.0,\"partial\":true,\"since\":\"02:20\",\"buckets\":[{\"start\":\"2026-10-17T00:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":false},{\"start\":\"2026-10-17T01:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":false},{\"start\":\"2026-10-17T02:00:00+01:00\",\"kwh\":0.0,\"wh\":0,\"partial\":true,\"in_progress\":true}]},\"yesterday\":null}"
+],
+"up-vals-myst|True|/telemetry/mystique/energy/today": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"day_start\":\"2026-10-17T00:00:00+01:00\",\"today_kwh\":0.0,\"partial\":true,\"since\":\"02:20\",\"yesterday_kwh\":null,\"yesterday_partial\":null,\"as_of\":\"2026-10-17T02:20:00+01:00\"}"
+],
+"up-vals-myst|True|/telemetry/mystique/frequency": [
+200,
+"application/json",
+"{\"frequency_hz\":50.01}"
+],
+"up-vals-myst|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":true,\"last_absorb\":{\"t\":1792200000.0,\"step_wh\":0,\"gap_s\":null,\"absorbed\":false},\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":0.0,\"voltage_v\":0.0,\"current_a\":0.0,\"frequency_hz\":0.0,\"energy_wh\":0.0,\"dht\":0.0}}"
+],
+"up-vals-myst|True|/telemetry/mystique/power": [
+200,
+"application/json",
+"{\"power_w\":2410.0}"
+],
+"up-vals-myst|True|/telemetry/mystique/power/history": [
+200,
+"application/json",
+"{\"window_s\":3600,\"samples\":[[1792200000.0,2410.0]],\"min_w\":2410.0,\"max_w\":2410.0,\"now_w\":2410.0}"
+],
+"up-vals-myst|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"up-vals-myst|True|/telemetry/mystique/voltage": [
+200,
+"application/json",
+"{\"voltage_v\":231.4}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/dht": [
+200,
+"application/json",
+"{\"temperature_c\":21.4,\"humidity_pct\":48.0}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/auto": [
+200,
+"application/json",
+"{\"auto\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+200,
+"application/json",
+"{\"cmd_230v\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/d1": [
+200,
+"application/json",
+"{\"d1\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/d2": [
+200,
+"application/json",
+"{\"d2\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/d3": [
+200,
+"application/json",
+"{\"d3\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/d4": [
+200,
+"application/json",
+"{\"d4\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/d5": [
+200,
+"application/json",
+"{\"d5\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/d6": [
+200,
+"application/json",
+"{\"d6\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/d7": [
+200,
+"application/json",
+"{\"d7\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/d8": [
+200,
+"application/json",
+"{\"d8\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/d9": [
+200,
+"application/json",
+"{\"d9\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/door": [
+200,
+"application/json",
+"{\"door\":\"CLOSED\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/id1": [
+200,
+"application/json",
+"{\"id1\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":\"online\",\"status_link_down\":false,\"leaves\":{\"k1\":\"ON\",\"k2\":\"OFF\",\"k3\":\"OFF\",\"k4\":\"OFF\",\"k5\":\"OFF\",\"k6\":\"OFF\",\"k7\":\"OFF\",\"k8\":\"OFF\",\"k9\":\"OFF\",\"manual\":\"ON\",\"auto\":\"OFF\"},\"link_down\":[],\"mqtt_down_for_s\":null,\"as_of_t\":1792200000.0}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/k1": [
+200,
+"application/json",
+"{\"k1\":\"ON\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/k2": [
+200,
+"application/json",
+"{\"k2\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/k3": [
+200,
+"application/json",
+"{\"k3\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/k4": [
+200,
+"application/json",
+"{\"k4\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/k5": [
+200,
+"application/json",
+"{\"k5\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/k6": [
+200,
+"application/json",
+"{\"k6\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/k7": [
+200,
+"application/json",
+"{\"k7\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/k8": [
+200,
+"application/json",
+"{\"k8\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/k9": [
+200,
+"application/json",
+"{\"k9\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/kb": [
+200,
+"application/json",
+"{\"kb\":\"OFF\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/sentinel/manual": [
+200,
+"application/json",
+"{\"manual\":\"ON\"}"
+],
+"up-vals-myst|True|/telemetry/sabretooth/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"up-vals|False|/events": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/events?limit=5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up-vals|False|/loadshed/dryrun": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/loadshed/dryrun/summary": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/apocalypse/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/current": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/energy": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/energy/bill-check": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/energy/days": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/energy/days?days=1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/energy/days?days=7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/energy/hours": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/energy/today": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/frequency": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/ingest": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/power": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/power/history": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/power/peak": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/mystique/voltage": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/dht": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/auto": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/cmd-230v": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/d1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/d2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/d3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/d4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/d5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/d6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/d7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/d8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/d9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/door": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/id1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/inputs": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/k1": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/k2": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/k3": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/k4": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/k5": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/k6": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/k7": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/k8": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/k9": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/kb": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/sentinel/manual": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|False|/telemetry/sabretooth/status": [
+401,
+"application/json",
+"{\"detail\":\"Missing or invalid Authorization header\"}"
+],
+"up-vals|True|/events": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"up-vals|True|/events?limit=5": [
+503,
+"application/json",
+"{\"detail\":\"no events yet\"}"
+],
+"up-vals|True|/health": [
+200,
+"application/json",
+"{\"status\":\"ok\",\"mqtt\":\"up\",\"mqtt_down_for_s\":null}"
+],
+"up-vals|True|/loadshed/dryrun": [
+200,
+"application/json",
+"{\"mode\":\"off\",\"config_error\":null,\"table_n\":0,\"gate\":\"off\",\"raised\":false,\"by\":null,\"value\":null,\"would_shed\":[],\"sheds_last_hour\":0,\"dryrun\":true}"
+],
+"up-vals|True|/loadshed/dryrun/summary": [
+200,
+"application/json",
+"{\"tz\":\"Europe/Lisbon\",\"mode\":\"off\",\"dryrun\":true,\"days\":[{\"day\":\"2026-10-17\",\"today\":true,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null},{\"day\":\"2026-10-16\",\"today\":false,\"day_s\":86400,\"covered_s\":0,\"would_shed\":{\"total\":0,\"by_k\":{}},\"would_restore\":{\"total\":0,\"by_k\":{}},\"held_s\":{\"no_table\":0,\"link_down\":0,\"sabretooth_offline\":0,\"mode_manual\":0,\"mode_unknown\":0,\"power_stale\":0,\"flap_cap\":0},\"last_would_shed\":null}],\"last_would_shed\":null,\"since_boot_partial\":false,\"now\":\"2026-10-17T02:20:00+01:00\",\"now_t\":1792200000.0,\"today_elapsed_s\":8400}"
+],
+"up-vals|True|/telemetry/apocalypse/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+],
+"up-vals|True|/telemetry/mystique/current": [
+503,
+"application/json",
+"{\"detail\":\"no current_a yet\"}"
+],
+"up-vals|True|/telemetry/mystique/energy": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-vals|True|/telemetry/mystique/energy/bill-check": [
+503,
+"application/json",
+"{\"detail\":\"no bills yet\"}"
+],
+"up-vals|True|/telemetry/mystique/energy/days": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-vals|True|/telemetry/mystique/energy/days?days=1": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-vals|True|/telemetry/mystique/energy/days?days=7": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-vals|True|/telemetry/mystique/energy/hours": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-vals|True|/telemetry/mystique/energy/today": [
+503,
+"application/json",
+"{\"detail\":\"no energy_wh yet\"}"
+],
+"up-vals|True|/telemetry/mystique/frequency": [
+503,
+"application/json",
+"{\"detail\":\"no frequency_hz yet\"}"
+],
+"up-vals|True|/telemetry/mystique/ingest": [
+200,
+"application/json",
+"{\"boot_t\":1792196400.0,\"uptime_s\":3600.0,\"nonfinite_rejects\":{\"power_w\":0,\"voltage_v\":0,\"current_a\":0,\"frequency_hz\":0,\"energy_wh\":0,\"dht_temperature_c\":0,\"dht_humidity_pct\":0},\"fine_seen\":false,\"last_absorb\":null,\"coarse_hold\":{\"messages\":0,\"episodes\":0,\"last_t\":null},\"rebaseline\":{\"count\":0,\"last\":null},\"live_age_s\":{\"power_w\":null,\"voltage_v\":null,\"current_a\":null,\"frequency_hz\":null,\"energy_wh\":null,\"dht\":null}}"
+],
+"up-vals|True|/telemetry/mystique/power": [
+503,
+"application/json",
+"{\"detail\":\"no power_w yet\"}"
+],
+"up-vals|True|/telemetry/mystique/power/history": [
+503,
+"application/json",
+"{\"detail\":\"no power_w history yet\"}"
+],
+"up-vals|True|/telemetry/mystique/power/peak": [
+503,
+"application/json",
+"{\"detail\":\"no power peak today yet\"}"
+],
+"up-vals|True|/telemetry/mystique/voltage": [
+503,
+"application/json",
+"{\"detail\":\"no voltage_v yet\"}"
+],
+"up-vals|True|/telemetry/sabretooth/dht": [
+503,
+"application/json",
+"{\"detail\":\"no dht yet\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/auto": [
+200,
+"application/json",
+"{\"auto\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/cmd-230v": [
+200,
+"application/json",
+"{\"cmd_230v\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/d1": [
+200,
+"application/json",
+"{\"d1\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/d2": [
+200,
+"application/json",
+"{\"d2\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/d3": [
+200,
+"application/json",
+"{\"d3\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/d4": [
+200,
+"application/json",
+"{\"d4\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/d5": [
+200,
+"application/json",
+"{\"d5\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/d6": [
+200,
+"application/json",
+"{\"d6\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/d7": [
+200,
+"application/json",
+"{\"d7\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/d8": [
+200,
+"application/json",
+"{\"d8\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/d9": [
+200,
+"application/json",
+"{\"d9\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/door": [
+200,
+"application/json",
+"{\"door\":\"CLOSED\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/id1": [
+200,
+"application/json",
+"{\"id1\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/inputs": [
+200,
+"application/json",
+"{\"status\":\"online\",\"status_link_down\":false,\"leaves\":{\"k1\":\"ON\",\"k2\":\"OFF\",\"k3\":\"OFF\",\"k4\":\"OFF\",\"k5\":\"OFF\",\"k6\":\"OFF\",\"k7\":\"OFF\",\"k8\":\"OFF\",\"k9\":\"OFF\",\"manual\":\"ON\",\"auto\":\"OFF\"},\"link_down\":[],\"mqtt_down_for_s\":null,\"as_of_t\":1792200000.0}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/k1": [
+200,
+"application/json",
+"{\"k1\":\"ON\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/k2": [
+200,
+"application/json",
+"{\"k2\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/k3": [
+200,
+"application/json",
+"{\"k3\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/k4": [
+200,
+"application/json",
+"{\"k4\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/k5": [
+200,
+"application/json",
+"{\"k5\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/k6": [
+200,
+"application/json",
+"{\"k6\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/k7": [
+200,
+"application/json",
+"{\"k7\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/k8": [
+200,
+"application/json",
+"{\"k8\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/k9": [
+200,
+"application/json",
+"{\"k9\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/kb": [
+200,
+"application/json",
+"{\"kb\":\"OFF\"}"
+],
+"up-vals|True|/telemetry/sabretooth/sentinel/manual": [
+200,
+"application/json",
+"{\"manual\":\"ON\"}"
+],
+"up-vals|True|/telemetry/sabretooth/status": [
+200,
+"application/json",
+"{\"status\":\"online\"}"
+]
+},
+"routes": [
+"/health",
+"/telemetry/mystique/power",
+"/telemetry/mystique/power/peak",
+"/telemetry/mystique/power/history",
+"/events",
+"/loadshed/dryrun",
+"/loadshed/dryrun/summary",
+"/telemetry/mystique/voltage",
+"/telemetry/mystique/current",
+"/telemetry/mystique/frequency",
+"/telemetry/mystique/energy",
+"/telemetry/mystique/energy/today",
+"/telemetry/mystique/energy/hours",
+"/telemetry/mystique/energy/days",
+"/telemetry/mystique/ingest",
+"/telemetry/mystique/energy/bill-check",
+"/telemetry/sabretooth/status",
+"/telemetry/sabretooth/dht",
+"/telemetry/sabretooth/sentinel/door",
+"/telemetry/sabretooth/sentinel/manual",
+"/telemetry/sabretooth/sentinel/auto",
+"/telemetry/sabretooth/sentinel/cmd-230v",
+"/telemetry/sabretooth/sentinel/d1",
+"/telemetry/sabretooth/sentinel/d2",
+"/telemetry/sabretooth/sentinel/d3",
+"/telemetry/sabretooth/sentinel/d4",
+"/telemetry/sabretooth/sentinel/d5",
+"/telemetry/sabretooth/sentinel/d6",
+"/telemetry/sabretooth/sentinel/d7",
+"/telemetry/sabretooth/sentinel/d8",
+"/telemetry/sabretooth/sentinel/d9",
+"/telemetry/sabretooth/sentinel/kb",
+"/telemetry/sabretooth/sentinel/k1",
+"/telemetry/sabretooth/sentinel/k2",
+"/telemetry/sabretooth/sentinel/k3",
+"/telemetry/sabretooth/sentinel/k4",
+"/telemetry/sabretooth/sentinel/k5",
+"/telemetry/sabretooth/sentinel/k6",
+"/telemetry/sabretooth/sentinel/k7",
+"/telemetry/sabretooth/sentinel/k8",
+"/telemetry/sabretooth/sentinel/k9",
+"/telemetry/sabretooth/sentinel/id1",
+"/telemetry/sabretooth/sentinel/inputs",
+"/telemetry/apocalypse/status",
+"/telemetry/mystique/energy/days?days=7",
+"/telemetry/mystique/energy/days?days=1",
+"/events?limit=5"
+],
+"unfrozen": []
+}

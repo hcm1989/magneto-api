@@ -844,3 +844,19 @@ Web / desktop (Next/Tauri UI), new MQTT topics (no other `qe/apocalypse/` leaves
 ## Out of scope (v0.19)
 
 Other Sentinel leaves (d1–d9, kb, k1–k9, id1 — all since served, k5–k9 / id1 from v0.41), HA YAML, firmware, Next/Tauri UI, desktop, Apocalypse, new MQTT topics, `/set`, kubectl, bot apply on Pi.
+
+## v1.10 — `GET /telemetry/sabretooth/sentinel/snapshot` (0.103.0)
+
+One read-only, lock-consistent snapshot of Sabretooth status plus all 24 Sentinel leaves, so a later client slice can replace the 25 Sabretooth requests of every 12 s render with one. Same bearer token as every leaf (401 without or with a wrong token); always 200 when authorized.
+
+```json
+{"status": "online", "status_link_down": false,
+ "leaves": {"door": "CLOSED", "manual": "ON", "auto": "OFF", "cmd-230v": "OFF",
+            "d1": "OFF", "…": "…", "d9": "OFF", "kb": "OFF", "k1": "ON", "…": "…", "k9": "OFF", "id1": "OFF"},
+ "link_down": [], "mqtt_down_for_s": null, "as_of_t": 1792200000.4}
+```
+
+- Keys are the route segments, in route order (`cmd-230v`, not the single route's body key `cmd_230v`).
+- Per leaf, the same envelope as v1.06 `/inputs`: never seen → `null`, not in `link_down` (route 503); seen while the MQTT link is down past the grace → `null` and listed in `link_down` (route 504); else the value. Never-seen beats link-down.
+- No new topics, no publish, no new dependencies. Every existing GET body is byte-identical to e2adf60 (`tests/fixtures/v110_existing_golden.json`); `/openapi.json` differs only by the new path and `info.version`.
+- Tests: `tests/test_sentinel_snapshot.py`.

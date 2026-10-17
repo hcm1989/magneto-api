@@ -1,0 +1,2249 @@
+{
+"components": {
+"schemas": {
+"HTTPValidationError": {
+"properties": {
+"detail": {
+"items": {
+"$ref": "#/components/schemas/ValidationError"
+},
+"title": "Detail",
+"type": "array"
+}
+},
+"title": "HTTPValidationError",
+"type": "object"
+},
+"ValidationError": {
+"properties": {
+"ctx": {
+"title": "Context",
+"type": "object"
+},
+"input": {
+"title": "Input"
+},
+"loc": {
+"items": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "integer"
+}
+]
+},
+"title": "Location",
+"type": "array"
+},
+"msg": {
+"title": "Message",
+"type": "string"
+},
+"type": {
+"title": "Error Type",
+"type": "string"
+}
+},
+"required": [
+"loc",
+"msg",
+"type"
+],
+"title": "ValidationError",
+"type": "object"
+}
+}
+},
+"info": {
+"title": "magneto-api",
+"version": "0.102.0"
+},
+"openapi": "3.1.0",
+"paths": {
+"/events": {
+"get": {
+"description": "v0.70: capped HEALTH transition log (newest first). No 504.",
+"operationId": "events_events_get",
+"parameters": [
+{
+"in": "query",
+"name": "limit",
+"required": false,
+"schema": {
+"default": 200,
+"maximum": 200,
+"minimum": 1,
+"title": "Limit",
+"type": "integer"
+}
+},
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Events Events Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Events"
+}
+},
+"/health": {
+"get": {
+"operationId": "health_health_get",
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Health Health Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+}
+},
+"summary": "Health"
+}
+},
+"/loadshed/dryrun": {
+"get": {
+"description": "v0.98a: read-only DRY-RUN load-shed status. GET only; no command path exists.",
+"operationId": "loadshed_dryrun_loadshed_dryrun_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Loadshed Dryrun Loadshed Dryrun Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Loadshed Dryrun"
+}
+},
+"/loadshed/dryrun/summary": {
+"get": {
+"description": "v0.100: read-only DRY-RUN daily summary. GET only; no command path exists.",
+"operationId": "loadshed_dryrun_summary_loadshed_dryrun_summary_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Loadshed Dryrun Summary Loadshed Dryrun Summary Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Loadshed Dryrun Summary"
+}
+},
+"/telemetry/apocalypse/status": {
+"get": {
+"operationId": "apocalypse_status_telemetry_apocalypse_status_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Apocalypse Status Telemetry Apocalypse Status Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Apocalypse Status"
+}
+},
+"/telemetry/mystique/current": {
+"get": {
+"operationId": "mystique_current_telemetry_mystique_current_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "number"
+},
+"title": "Response Mystique Current Telemetry Mystique Current Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Current"
+}
+},
+"/telemetry/mystique/energy": {
+"get": {
+"operationId": "mystique_energy_telemetry_mystique_energy_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "number"
+},
+"title": "Response Mystique Energy Telemetry Mystique Energy Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Energy"
+}
+},
+"/telemetry/mystique/energy/bill-check": {
+"get": {
+"description": "v0.75: compare stored midnight energy snapshots to Helder's bills.json.\n\nErrors: 401 \u2192 503 no bills yet \u2192 503 bills invalid. No 504 (file + snapshots only).",
+"operationId": "mystique_energy_bill_check_telemetry_mystique_energy_bill_check_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Mystique Energy Bill Check Telemetry Mystique Energy Bill Check Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Energy Bill Check"
+}
+},
+"/telemetry/mystique/energy/days": {
+"get": {
+"description": "v0.85: last N Lisbon calendar days of Wh/kWh (dense; sealed + live today).\n\nError order (same family as /energy/today): 401 \u2192 503 no energy_wh yet \u2192\n504 link / TTL / restored \u2192 503 no energy days yet.\nQuery ``days`` default 7, range 1\u201331 (422 outside).",
+"operationId": "mystique_energy_days_telemetry_mystique_energy_days_get",
+"parameters": [
+{
+"in": "query",
+"name": "days",
+"required": false,
+"schema": {
+"default": 7,
+"maximum": 31,
+"minimum": 1,
+"title": "Days",
+"type": "integer"
+}
+},
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Mystique Energy Days Telemetry Mystique Energy Days Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Energy Days"
+}
+},
+"/telemetry/mystique/energy/hours": {
+"get": {
+"description": "v0.80: kWh per Europe/Lisbon local hour (today + yesterday), accepted-live only.\n\nError order (same family as /energy/today): 401 \u2192 503 no energy_wh yet \u2192\n504 link / TTL / restored \u2192 503 no energy hours yet.",
+"operationId": "mystique_energy_hours_telemetry_mystique_energy_hours_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Mystique Energy Hours Telemetry Mystique Energy Hours Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Energy Hours"
+}
+},
+"/telemetry/mystique/energy/today": {
+"get": {
+"description": "v0.73/v0.79: today (+ yesterday) at 0.1 kWh from LIVE energy_wh baselines.\n\nError order (same family as /energy): 401 \u2192 503 no energy_wh yet \u2192\n504 link / TTL / restored (energy_wh stale:\u2026) \u2192 503 no energy today yet.\nStale/restored beats waiting (no-baseline).",
+"operationId": "mystique_energy_today_telemetry_mystique_energy_today_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Mystique Energy Today Telemetry Mystique Energy Today Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Energy Today"
+}
+},
+"/telemetry/mystique/frequency": {
+"get": {
+"operationId": "mystique_frequency_telemetry_mystique_frequency_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "number"
+},
+"title": "Response Mystique Frequency Telemetry Mystique Frequency Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Frequency"
+}
+},
+"/telemetry/mystique/ingest": {
+"get": {
+"description": "v0.82: read-only ingest health (nonfinite / absorb / coarse / rebaseline / live ages).\n\nAlways 200 when authorized. Memory counters reset on process restart;\nfine_seen may remain true from persisted energy_day.",
+"operationId": "mystique_ingest_telemetry_mystique_ingest_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Mystique Ingest Telemetry Mystique Ingest Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Ingest"
+}
+},
+"/telemetry/mystique/power": {
+"get": {
+"operationId": "mystique_power_telemetry_mystique_power_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "number"
+},
+"title": "Response Mystique Power Telemetry Mystique Power Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Power"
+}
+},
+"/telemetry/mystique/power/history": {
+"get": {
+"description": "v0.69: bounded live power_w samples (no 504 link/TTL \u2014 past data during outages).",
+"operationId": "mystique_power_history_telemetry_mystique_power_history_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Mystique Power History Telemetry Mystique Power History Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Power History"
+}
+},
+"/telemetry/mystique/power/peak": {
+"get": {
+"description": "v0.91: today's (MAGNETO_TZ local day) peak live power_w and when it happened.\n\n401 \u2192 503 no power peak today yet. No 504 link/TTL: past data stays valid in outages.\nLive, finite, 0..PEAK_MAX_W samples only; first power_w after each link-up skipped.",
+"operationId": "mystique_power_peak_telemetry_mystique_power_peak_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Mystique Power Peak Telemetry Mystique Power Peak Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Power Peak"
+}
+},
+"/telemetry/mystique/voltage": {
+"get": {
+"operationId": "mystique_voltage_telemetry_mystique_voltage_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "number"
+},
+"title": "Response Mystique Voltage Telemetry Mystique Voltage Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Mystique Voltage"
+}
+},
+"/telemetry/sabretooth/dht": {
+"get": {
+"operationId": "sabretooth_dht_telemetry_sabretooth_dht_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "number"
+},
+"title": "Response Sabretooth Dht Telemetry Sabretooth Dht Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sabretooth Dht"
+}
+},
+"/telemetry/sabretooth/sentinel/auto": {
+"get": {
+"operationId": "sentinel_auto_telemetry_sabretooth_sentinel_auto_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel Auto Telemetry Sabretooth Sentinel Auto Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel Auto"
+}
+},
+"/telemetry/sabretooth/sentinel/cmd-230v": {
+"get": {
+"operationId": "sentinel_cmd_230v_telemetry_sabretooth_sentinel_cmd_230v_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel Cmd 230V Telemetry Sabretooth Sentinel Cmd 230V Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel Cmd 230V"
+}
+},
+"/telemetry/sabretooth/sentinel/d1": {
+"get": {
+"operationId": "sentinel_d1_telemetry_sabretooth_sentinel_d1_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel D1 Telemetry Sabretooth Sentinel D1 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel D1"
+}
+},
+"/telemetry/sabretooth/sentinel/d2": {
+"get": {
+"operationId": "sentinel_d2_telemetry_sabretooth_sentinel_d2_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel D2 Telemetry Sabretooth Sentinel D2 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel D2"
+}
+},
+"/telemetry/sabretooth/sentinel/d3": {
+"get": {
+"operationId": "sentinel_d3_telemetry_sabretooth_sentinel_d3_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel D3 Telemetry Sabretooth Sentinel D3 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel D3"
+}
+},
+"/telemetry/sabretooth/sentinel/d4": {
+"get": {
+"operationId": "sentinel_d4_telemetry_sabretooth_sentinel_d4_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel D4 Telemetry Sabretooth Sentinel D4 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel D4"
+}
+},
+"/telemetry/sabretooth/sentinel/d5": {
+"get": {
+"operationId": "sentinel_d5_telemetry_sabretooth_sentinel_d5_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel D5 Telemetry Sabretooth Sentinel D5 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel D5"
+}
+},
+"/telemetry/sabretooth/sentinel/d6": {
+"get": {
+"operationId": "sentinel_d6_telemetry_sabretooth_sentinel_d6_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel D6 Telemetry Sabretooth Sentinel D6 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel D6"
+}
+},
+"/telemetry/sabretooth/sentinel/d7": {
+"get": {
+"operationId": "sentinel_d7_telemetry_sabretooth_sentinel_d7_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel D7 Telemetry Sabretooth Sentinel D7 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel D7"
+}
+},
+"/telemetry/sabretooth/sentinel/d8": {
+"get": {
+"operationId": "sentinel_d8_telemetry_sabretooth_sentinel_d8_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel D8 Telemetry Sabretooth Sentinel D8 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel D8"
+}
+},
+"/telemetry/sabretooth/sentinel/d9": {
+"get": {
+"operationId": "sentinel_d9_telemetry_sabretooth_sentinel_d9_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel D9 Telemetry Sabretooth Sentinel D9 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel D9"
+}
+},
+"/telemetry/sabretooth/sentinel/door": {
+"get": {
+"operationId": "sentinel_door_telemetry_sabretooth_sentinel_door_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel Door Telemetry Sabretooth Sentinel Door Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel Door"
+}
+},
+"/telemetry/sabretooth/sentinel/id1": {
+"get": {
+"operationId": "sentinel_id1_telemetry_sabretooth_sentinel_id1_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel Id1 Telemetry Sabretooth Sentinel Id1 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel Id1"
+}
+},
+"/telemetry/sabretooth/sentinel/inputs": {
+"get": {
+"description": "v1.06: one read-only snapshot of Sabretooth status + K1\u2013K9/manual/auto (the 5 s inputs line).\n\nSame bearer token as every leaf (401 without). Always 200 when authorized; per-leaf null /\nlink_down mirror the single routes' 503 / 504. GET only \u2014 no command path exists.",
+"operationId": "sentinel_inputs_telemetry_sabretooth_sentinel_inputs_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": true,
+"title": "Response Sentinel Inputs Telemetry Sabretooth Sentinel Inputs Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel Inputs"
+}
+},
+"/telemetry/sabretooth/sentinel/k1": {
+"get": {
+"operationId": "sentinel_k1_telemetry_sabretooth_sentinel_k1_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel K1 Telemetry Sabretooth Sentinel K1 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel K1"
+}
+},
+"/telemetry/sabretooth/sentinel/k2": {
+"get": {
+"operationId": "sentinel_k2_telemetry_sabretooth_sentinel_k2_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel K2 Telemetry Sabretooth Sentinel K2 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel K2"
+}
+},
+"/telemetry/sabretooth/sentinel/k3": {
+"get": {
+"operationId": "sentinel_k3_telemetry_sabretooth_sentinel_k3_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel K3 Telemetry Sabretooth Sentinel K3 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel K3"
+}
+},
+"/telemetry/sabretooth/sentinel/k4": {
+"get": {
+"operationId": "sentinel_k4_telemetry_sabretooth_sentinel_k4_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel K4 Telemetry Sabretooth Sentinel K4 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel K4"
+}
+},
+"/telemetry/sabretooth/sentinel/k5": {
+"get": {
+"operationId": "sentinel_k5_telemetry_sabretooth_sentinel_k5_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel K5 Telemetry Sabretooth Sentinel K5 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel K5"
+}
+},
+"/telemetry/sabretooth/sentinel/k6": {
+"get": {
+"operationId": "sentinel_k6_telemetry_sabretooth_sentinel_k6_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel K6 Telemetry Sabretooth Sentinel K6 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel K6"
+}
+},
+"/telemetry/sabretooth/sentinel/k7": {
+"get": {
+"operationId": "sentinel_k7_telemetry_sabretooth_sentinel_k7_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel K7 Telemetry Sabretooth Sentinel K7 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel K7"
+}
+},
+"/telemetry/sabretooth/sentinel/k8": {
+"get": {
+"operationId": "sentinel_k8_telemetry_sabretooth_sentinel_k8_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel K8 Telemetry Sabretooth Sentinel K8 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel K8"
+}
+},
+"/telemetry/sabretooth/sentinel/k9": {
+"get": {
+"operationId": "sentinel_k9_telemetry_sabretooth_sentinel_k9_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel K9 Telemetry Sabretooth Sentinel K9 Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel K9"
+}
+},
+"/telemetry/sabretooth/sentinel/kb": {
+"get": {
+"operationId": "sentinel_kb_telemetry_sabretooth_sentinel_kb_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel Kb Telemetry Sabretooth Sentinel Kb Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel Kb"
+}
+},
+"/telemetry/sabretooth/sentinel/manual": {
+"get": {
+"operationId": "sentinel_manual_telemetry_sabretooth_sentinel_manual_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sentinel Manual Telemetry Sabretooth Sentinel Manual Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sentinel Manual"
+}
+},
+"/telemetry/sabretooth/status": {
+"get": {
+"operationId": "sabretooth_status_telemetry_sabretooth_status_get",
+"parameters": [
+{
+"in": "header",
+"name": "authorization",
+"required": false,
+"schema": {
+"anyOf": [
+{
+"type": "string"
+},
+{
+"type": "null"
+}
+],
+"title": "Authorization"
+}
+}
+],
+"responses": {
+"200": {
+"content": {
+"application/json": {
+"schema": {
+"additionalProperties": {
+"type": "string"
+},
+"title": "Response Sabretooth Status Telemetry Sabretooth Status Get",
+"type": "object"
+}
+}
+},
+"description": "Successful Response"
+},
+"422": {
+"content": {
+"application/json": {
+"schema": {
+"$ref": "#/components/schemas/HTTPValidationError"
+}
+}
+},
+"description": "Validation Error"
+}
+},
+"summary": "Sabretooth Status"
+}
+}
+}
+}
