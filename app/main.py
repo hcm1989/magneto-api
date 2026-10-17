@@ -47,6 +47,8 @@ v0.98a: GET /loadshed/dryrun — DRY-RUN "would shed" status (MAGNETO_LOADSHED o
 v0.100: GET /loadshed/dryrun/summary — today + yesterday (MAGNETO_TZ local days, DST-safe):
        would_shed / would_restore counts (total + per K), last would_shed, seconds held per
        reason. Optional state.json key loadshed_summary. /loadshed/dryrun body unchanged.
+v1.13: GET /telemetry/mystique/snapshot — Mystique's five leaves in one lock-consistent read
+       (null + link_down / stale[leaf] = the single route's 504 detail). No new topics.
 """
 from __future__ import annotations
 
@@ -100,6 +102,8 @@ from app.mqtt_cache import (
     get_last_sentinel_manual,
     get_last_voltage_v,
     events_worker,
+    fresh_detail,
+    link_detail,
     get_events_snapshot,
     get_loadshed_snapshot,
     get_loadshed_summary,
@@ -108,8 +112,6 @@ from app.mqtt_cache import (
     live_age_s,
     load_state_at_boot,
     mqtt_worker,
-    restored_wall_age_s,
-    stale_ttl_for,
     state_worker,
 )
 
@@ -160,40 +162,21 @@ def _require_fresh(leaf: str, *topics: str) -> None:
     """v0.50/v0.72: periodic leaves — 504 when not live-fresh (restored / retain / TTL).
 
     v0.90: per-leaf TTL (power_w MAGNETO_POWER_STALE_TTL_S, default 12 s).
+    v1.13: the rule lives in mqtt_cache.fresh_detail (shared with the Mystique snapshot).
     """
-    ttl = stale_ttl_for(leaf)
-    if ttl <= 0:
-        return
-    age = live_age_s(*topics)
-    if age is None:
-        restored_age = restored_wall_age_s(leaf)
-        if restored_age is not None:
-            # Negative ages clamped to 0 inside restored_wall_age_s
-            detail = f"{leaf} stale: restored, last update {restored_age:.0f} s ago"
-        else:
-            detail = f"{leaf} stale: retained value, age unknown (ttl {ttl:g} s)"
-    elif age > ttl:
-        detail = f"{leaf} stale: last update {age:.0f} s ago (ttl {ttl:g} s)"
-    else:
-        return
-    raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
+    detail = fresh_detail(leaf, *topics)
+    if detail is not None:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
 def _require_link(leaf: str) -> None:
     """v0.54: every telemetry leaf — 504 once the MQTT link has been down longer than the grace."""
-    grace = link_grace_s()
-    if grace <= 0:
-        return
-    down = link_down_for_s()
-    if down is None or down <= grace:
-        return
-    raise HTTPException(
-        status_code=status.HTTP_504_GATEWAY_TIMEOUT,
-        detail=f"{leaf} stale: mqtt link down {down:.0f} s (grace {grace:g} s)",
-    )
+    detail = link_detail(leaf)
+    if detail is not None:
+        raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.103.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.104.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -813,6 +796,18 @@ async def sentinel_snapshot(_: None = Depends(require_bearer_token)) -> dict[str
     from app.mqtt_cache import get_sentinel_snapshot
 
     return await get_sentinel_snapshot()
+
+
+@app.get("/telemetry/mystique/snapshot")
+async def mystique_snapshot(_: None = Depends(require_bearer_token)) -> dict[str, object]:
+    """v1.13: one read-only snapshot of Mystique power/V/A/Hz/Wh (+ energy_kwh).
+
+    Same bearer token as every leaf (401 without). Always 200 when authorized; per leaf null with
+    link_down / stale[leaf] mirroring the single routes' 503 / 504 (never-seen beats link-down). GET only.
+    """
+    from app.mqtt_cache import get_mystique_snapshot
+
+    return await get_mystique_snapshot()
 
 
 @app.get("/telemetry/apocalypse/status")

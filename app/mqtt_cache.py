@@ -606,6 +606,79 @@ async def get_sentinel_snapshot() -> dict[str, object]:
     }
 
 
+# v1.13: Mystique's five live leaves (the single routes' order, app/main.py), no dht.
+MYSTIQUE_SNAPSHOT_KEYS: tuple[str, ...] = ("power_w", "voltage_v", "current_a", "frequency_hz", "energy_wh")
+
+
+def fresh_detail(leaf: str, *topics: str) -> str | None:
+    """v0.50/v0.72/v0.90 TTL rule as a pure check: the 504 detail, or None when live-fresh.
+
+    Shared by app.main._require_fresh and get_mystique_snapshot so both say exactly the same thing.
+    """
+    ttl = stale_ttl_for(leaf)
+    if ttl <= 0:
+        return None
+    age = live_age_s(*topics)
+    if age is None:
+        restored_age = restored_wall_age_s(leaf)
+        if restored_age is not None:
+            # Negative ages clamped to 0 inside restored_wall_age_s
+            return f"{leaf} stale: restored, last update {restored_age:.0f} s ago"
+        return f"{leaf} stale: retained value, age unknown (ttl {ttl:g} s)"
+    if age > ttl:
+        return f"{leaf} stale: last update {age:.0f} s ago (ttl {ttl:g} s)"
+    return None
+
+
+def link_detail(leaf: str) -> str | None:
+    """v0.54 link rule as a pure check: the 504 detail, or None when the link is within the grace."""
+    grace = link_grace_s()
+    if grace <= 0:
+        return None
+    down = link_down_for_s()
+    if down is None or down <= grace:
+        return None
+    return f"{leaf} stale: mqtt link down {down:.0f} s (grace {grace:g} s)"
+
+
+async def get_mystique_snapshot() -> dict[str, object]:
+    """v1.13: one lock-consistent read of Mystique's five leaves. Read-only, no I/O.
+
+    Per leaf, the single route's outcome at the same instant (order 503 -> link 504 -> TTL 504):
+    never seen -> null (route 503; never-seen beats link-down); link down past the grace -> null and
+    named in link_down; not live-fresh -> null and stale[leaf] = the route's exact 504 detail; else the
+    value. energy_kwh = round(energy_wh / 1000, 3), null with energy_wh.
+    """
+    async with _lock:
+        vals = {k: globals()["_last_" + k] for k in MYSTIQUE_SNAPSHOT_KEYS}
+        details: dict[str, str] = {}
+        down_keys: list[str] = []
+        for k in MYSTIQUE_SNAPSHOT_KEYS:
+            if vals[k] is None:
+                continue
+            ld = link_detail(k)
+            if ld is not None:
+                down_keys.append(k)
+                vals[k] = None
+                continue
+            fd = fresh_detail(k, *_leaf_topics(k))
+            if fd is not None:
+                details[k] = fd
+                vals[k] = None
+        grace = link_grace_s()
+        down = link_down_for_s()
+    leaves: dict[str, float | None] = dict(vals)
+    wh = vals["energy_wh"]
+    leaves["energy_kwh"] = None if wh is None else round(wh / 1000, 3)
+    return {
+        "leaves": leaves,
+        "stale": details,
+        "link_down": down_keys,
+        "mqtt_down_for_s": None if grace <= 0 or down is None else round(down),
+        "as_of_t": time.time(),
+    }
+
+
 async def get_events_snapshot(limit: int = 200) -> tuple[float, list[dict[str, object]]]:
     """Return (boot_t, events newest-first) under _lock."""
     n = max(1, min(int(limit), EVENTS_MAXLEN))

@@ -169,6 +169,7 @@ Mystique publishes `power_w` every ~2 s since v0.89 (`mystique@cce003d` `lib/pol
 | --- | --- | --- | --- |
 | `GET` | `/health` | none | `200` `{"status":"ok"}`; v0.54 adds `"mqtt":"up"\|"down"` and `"mqtt_down_for_s"` (see v0.54) |
 | `GET` | `/telemetry/mystique/power` | Bearer | MQTT `qe/asteroid-m/mystique/power_w` → `{"power_w": N}` |
+| `GET` | `/telemetry/mystique/snapshot` | Bearer | v1.13 the five Mystique leaves in one read → `leaves` + `stale` + `link_down` (always 200; see v1.13) |
 | `GET` | `/events` | Bearer | v0.70 HEALTH transition log → `boot_t` + `events` (cap 200; newest first; no 504) |
 | `GET` | `/telemetry/mystique/power/peak` | Bearer | v0.91 today's peak live power_w → `day`/`tz`/`peak_w`/`peak_t`/`peak_at`/`hhmm` (503 before first; persisted; no 504) |
 | `GET` | `/telemetry/mystique/power/history` | Bearer | v0.69/v0.72 live samples → `window_s`/`samples`/`min_w`/`max_w`/`now_w` (cap 1800 since v0.89; persisted; no 504) |
@@ -860,3 +861,18 @@ One read-only, lock-consistent snapshot of Sabretooth status plus all 24 Sentine
 - Per leaf, the same envelope as v1.06 `/inputs`: never seen → `null`, not in `link_down` (route 503); seen while the MQTT link is down past the grace → `null` and listed in `link_down` (route 504); else the value. Never-seen beats link-down.
 - No new topics, no publish, no new dependencies. Every existing GET body is byte-identical to e2adf60 (`tests/fixtures/v110_existing_golden.json`); `/openapi.json` differs only by the new path and `info.version`.
 - Tests: `tests/test_sentinel_snapshot.py`.
+
+## v1.13 — `GET /telemetry/mystique/snapshot` (0.104.0)
+
+One read-only, lock-consistent snapshot of Mystique's five leaves (power_w, voltage_v, current_a, frequency_hz, energy_wh) plus `energy_kwh`, so a later client slice can replace five GETs with one. Same bearer token as every leaf (401 without or with a wrong token); always 200 when authorized. Mystique only (no Sabretooth DHT).
+
+```json
+{"leaves": {"power_w": 2410.0, "voltage_v": 231.4, "current_a": 10.1, "frequency_hz": 50.01,
+            "energy_wh": 1234567.0, "energy_kwh": 1234.567},
+ "stale": {}, "link_down": [], "mqtt_down_for_s": null, "as_of_t": 1792220000.0}
+```
+
+- Per leaf, the single route's outcome at the same instant (order 503 → link 504 → TTL 504): never seen → `null` (route 503; never-seen beats link-down); MQTT link down past the grace → `null` and listed in `link_down`; not live-fresh (TTL, retained-only, restored) → `null` and `stale[leaf]` = the route's exact 504 detail (e.g. `"power_w stale: last update 20 s ago (ttl 12 s)"`). `energy_kwh` is `null` whenever `energy_wh` is.
+- The TTL and link rules now live in `mqtt_cache.fresh_detail` / `link_detail`, shared by the single routes and the snapshot; single-route bodies are unchanged.
+- No new topics, no publish, no new dependencies. Every existing GET (48) is byte-identical to 6138bbe (`tests/fixtures/v113_existing_golden.json`); `/openapi.json` differs only by the new path and `info.version`. `pyproject.toml` stays 0.11.0.
+- Tests: `tests/test_mystique_snapshot.py`.

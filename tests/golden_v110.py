@@ -27,7 +27,7 @@ os.environ.setdefault("MAGNETO_TEST_FAST", "1")
 
 SOURCE = "magneto-api e2adf60"
 DOCS = ("/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc")
-NEW = ("/telemetry/sabretooth/sentinel/snapshot",)
+NEW = ("/telemetry/sabretooth/sentinel/snapshot", "/telemetry/mystique/snapshot")  # v1.13: + mystique snapshot
 EXTRA_QUERIES = ("/telemetry/mystique/energy/days?days=7", "/telemetry/mystique/energy/days?days=1",
                  "/events?limit=5")
 SENT = ["door", "manual", "auto", "cmd-230v", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9",

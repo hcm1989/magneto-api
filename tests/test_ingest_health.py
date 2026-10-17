@@ -181,7 +181,7 @@ def test_uptime_s_uses_monotonic_not_wall(client, monkeypatch):
 
 def test_openapi_version_082(client):
     r = client.get("/openapi.json")
-    assert r.json()["info"]["version"] == "0.103.0"
+    assert r.json()["info"]["version"] == "0.104.0"
 
 
 # --- inject-path counters ----------------------------------------------------
