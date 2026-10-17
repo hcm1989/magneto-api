@@ -1,0 +1,46 @@
+"""v1.13 helper: every existing GET at main 6138bbe (48 routes incl. the v1.10 snapshot), byte-pinned.
+
+Reuses the v1.10 frozen-clock scenes (tests/golden_v110.py) and only changes which path is "new".
+Recorded on main 6138bbe with
+`PYTHONPATH=. python -m tests.golden_v113 > tests/fixtures/v113_existing_golden.json`.
+"""
+from __future__ import annotations
+
+import json
+import time
+
+from tests import golden_v110 as g10
+
+SOURCE = "magneto-api 6138bbe"
+NEW = ("/telemetry/mystique/snapshot",)
+
+
+def existing_gets(app) -> list[str]:
+    ps = [r.path for r in app.routes if "GET" in getattr(r, "methods", set())]
+    return [p for p in ps if p not in g10.DOCS and p not in NEW] + list(g10.EXTRA_QUERIES)
+
+
+def dump(client, token: str) -> dict:
+    real = g10.existing_gets
+    g10.existing_gets = existing_gets
+    try:
+        return g10.dump(client, token)
+    finally:
+        g10.existing_gets = real
+
+
+if __name__ == "__main__":
+    from fastapi.testclient import TestClient
+    from app.main import app
+
+    tok = g10.os.environ["MAGNETO_API_TOKEN"]
+    c = TestClient(app)
+    a = dump(c, tok)
+    time.sleep(1.2)
+    b = dump(c, tok)
+    moving = g10.unfrozen_keys(a, b)
+    for k in a:
+        if k.split("|", 2)[-1] in moving:
+            a[k][2] = None
+    print(json.dumps({"_source": SOURCE, "unfrozen": moving, "routes": existing_gets(app), "bodies": a},
+                     indent=0, sort_keys=True))
