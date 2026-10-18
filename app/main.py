@@ -176,7 +176,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.106.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.107.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -816,6 +816,18 @@ async def sentinel_inputs(_: None = Depends(require_bearer_token)) -> dict[str, 
     from app.mqtt_cache import get_sentinel_inputs_snapshot
 
     return await get_sentinel_inputs_snapshot()
+
+
+@app.get("/telemetry/sabretooth/relays")
+async def sabretooth_relays(_: None = Depends(require_bearer_token)) -> dict[str, object]:
+    """v1.27 (R1): read-only state of relays 00-15 + name map (00 KB, 01-09 K1-K9, 10-15 Reserva 1-6).
+
+    Always 200 when authorized. stale from the status LWT / link grace / not seen since reconnect;
+    echo_only_arming_unconfirmed is always true (an unarmed live16 board echoes in dry-run). GET only.
+    """
+    from app.mqtt_cache import get_relays_snapshot
+
+    return await get_relays_snapshot()
 
 
 @app.get("/telemetry/sabretooth/sentinel/snapshot")

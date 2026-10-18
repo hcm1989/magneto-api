@@ -19,7 +19,9 @@ import pytest
 APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 FORBIDDEN_NAMES = {"publish", "_publish", "will", "Will", "will_set", "publish_multiple",
                    "single", "multiple"}
-GREP = re.compile(r"\.publish\(|will=|relay/|/set\b|ENABLE_RELAYS", re.IGNORECASE)
+# v1.27: relay/NN/state (read-only, exact) is allowed; relay wildcards, any /set, publish, Will, ENABLE_RELAYS are not
+GREP = re.compile(r"\.publish\(|will=|relay/(\+|#)|/set\b|ENABLE_RELAYS", re.IGNORECASE)
+RELAY_OK = re.compile(r"relay/(\d\d|\{rid\})?/state$")  # f-string folds to relay//state
 STDLIB_OK = {"__future__", "collections", "dataclasses", "json", "math", "os"}
 # v0.100: the summary also needs day maths (stdlib only); same app rule (loadshed_config only)
 STDLIB_OK_SUMMARY = STDLIB_OK | {"datetime", "logging", "re", "zoneinfo"}
@@ -104,10 +106,15 @@ def _fold(node):
 def test_ast_no_relay_or_set_string_even_when_split():
     hits = []
     for f, tree in _trees():
+        # v1.27: a literal piece of an f-string is judged as part of its folded f-string
+        inner = {id(v) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for v in n.values}
         for node in ast.walk(tree):
+            if id(node) in inner:
+                continue
             if isinstance(node, (ast.Constant, ast.BinOp, ast.JoinedStr)):
                 v = _fold(node)
-                if v and (re.search(r"relay", v, re.I) or re.search(r"/set\b", v)
+                if v and ((re.search(r"relay/", v, re.I) and not RELAY_OK.search(v))
+                          or re.search(r"relay/(\+|#)", v) or re.search(r"/set\b", v)
                           or "enable_relays" in v.lower()):
                     hits.append((f.name, node.lineno, v[:60]))
     assert hits == []
@@ -191,5 +198,6 @@ def test_worker_topics_have_no_relay_or_set():
     from app import mqtt_cache as mc
 
     assert all(t.startswith("qe/") for t in mc.TOPICS)
-    assert not any("relay" in t or t.endswith("/set") or "+" in t or "#" in t for t in mc.TOPICS)
-    assert len(mc.TOPICS) == 33  # unchanged: no new topics in v0.98a
+    assert not any(t.endswith("/set") or "+" in t or "#" in t for t in mc.TOPICS)
+    assert all(RELAY_OK.search(t) for t in mc.TOPICS if "relay" in t)  # v1.27: only exact relay/NN/state
+    assert len(mc.TOPICS) == 49  # v1.27: + 16 exact relay/NN/state (read-only)

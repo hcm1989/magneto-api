@@ -12,7 +12,7 @@ import time
 from tests import golden_v110 as g10
 
 SOURCE = "magneto-api 6138bbe"
-NEW = ("/telemetry/mystique/snapshot", "/telemetry/mystique/energy/snapshot", "/telemetry/mystique/power/recent")  # v1.19: + energy snapshot; v1.21: + power/recent
+NEW = ("/telemetry/mystique/snapshot", "/telemetry/mystique/energy/snapshot", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays")  # v1.19: + energy snapshot; v1.21: + power/recent; v1.27: + relays
 
 
 def existing_gets(app) -> list[str]:

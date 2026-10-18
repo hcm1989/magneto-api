@@ -70,6 +70,20 @@ SENTINEL_K8_TOPIC = "qe/asteroid-m/sabretooth/sentinel/k8"
 SENTINEL_K9_TOPIC = "qe/asteroid-m/sabretooth/sentinel/k9"
 SENTINEL_ID1_TOPIC = "qe/asteroid-m/sabretooth/sentinel/id1"
 
+# v1.27 (R1): the 16 existing retained relay state leaves (asteroid-m contracts/mqtt.md:15-20),
+# exact topics only (SubscribeOnlyClient refuses wildcards). Read-only: never a command topic.
+RELAY_IDS: tuple[str, ...] = tuple(f"{n:02d}" for n in range(16))
+RELAY_STATE_TOPICS: tuple[str, ...] = tuple(
+    f"qe/asteroid-m/sabretooth/relay/{rid}/state" for rid in RELAY_IDS
+)
+# v1.27: fixed name map (Helder, v1.26): 00 KB, 01-09 K1-K9, 10-15 Reserva 1-6. Code only, no edit path.
+RELAY_NAMES: dict[str, str] = {
+    "00": "KB",
+    **{f"{n:02d}": f"K{n}" for n in range(1, 10)},
+    **{f"{n:02d}": f"Reserva {n - 9}" for n in range(10, 16)},
+}
+_RELAY_BY_TOPIC: dict[str, str] = dict(zip(RELAY_STATE_TOPICS, RELAY_IDS))
+
 TOPICS = (
     POWER_TOPIC,
     STATUS_TOPIC,
@@ -104,7 +118,15 @@ TOPICS = (
     SENTINEL_K8_TOPIC,
     SENTINEL_K9_TOPIC,
     SENTINEL_ID1_TOPIC,
-)
+) + RELAY_STATE_TOPICS
+
+# v1.27: last accepted relay state per id + receipt wall time + retain flag + seen since (re)connect.
+_relay_state: dict[str, str | None] = {rid: None for rid in RELAY_IDS}
+_relay_last_seen_t: dict[str, float | None] = {rid: None for rid in RELAY_IDS}
+_relay_from_retained: dict[str, bool] = {rid: False for rid in RELAY_IDS}
+_relay_seen_since_connect: dict[str, bool] = {rid: False for rid in RELAY_IDS}
+_relay_rejects: dict[str, int] = {rid: 0 for rid in RELAY_IDS}
+_relay_reject_warn_mono: dict[str, float] = {}
 
 _last_power_w: float | None = None
 # v0.69: bounded live power_w history (wall-clock t, watts)
@@ -511,6 +533,7 @@ async def get_ingest_health_snapshot() -> dict[str, object]:
         boot = float(_boot_t)
         boot_mono = float(_boot_mono)
         rejects = {k: int(_reject_counts.get(k, 0)) for k in NONFINITE_REJECT_FIELDS}
+        relay_rejects = {rid: int(_relay_rejects.get(rid, 0)) for rid in RELAY_IDS}
         ages: dict[str, float | None] = {}
         for leaf in _LEAF_KEYS:
             topics = _leaf_topics(leaf)
@@ -523,6 +546,7 @@ async def get_ingest_health_snapshot() -> dict[str, object]:
         "boot_t": boot,
         "uptime_s": float(now_mono - boot_mono),
         "nonfinite_rejects": rejects,
+        "relay_state_rejects": relay_rejects,
         "fine_seen": energy["fine_seen"],
         "last_absorb": energy["last_absorb"],
         "coarse_hold": energy["coarse_hold"],
@@ -603,6 +627,65 @@ async def get_sentinel_snapshot() -> dict[str, object]:
         "link_down": link_down,
         "mqtt_down_for_s": None if grace <= 0 or down is None else round(down),
         "as_of_t": time.time(),
+    }
+
+
+def ingest_relay_state(rid: str, raw: str, *, retain: bool) -> bool:
+    """v1.27: accept exactly ON|OFF (after strip) for relay *rid*; else keep the old value and count."""
+    if raw not in ("ON", "OFF"):
+        _relay_rejects[rid] = _relay_rejects.get(rid, 0) + 1
+        now = time.monotonic()
+        last = _relay_reject_warn_mono.get(rid)
+        if last is None or now - last >= _REJECT_WARN_INTERVAL_S:
+            _relay_reject_warn_mono[rid] = now
+            log.warning("ignore bad relay %s state payload: %r (count=%d)", rid, raw, _relay_rejects[rid])
+        return False
+    _relay_state[rid] = raw
+    _relay_last_seen_t[rid] = time.time()  # receipt time, also on retained replay
+    _relay_from_retained[rid] = bool(retain)
+    _relay_seen_since_connect[rid] = True
+    return True
+
+
+async def _ingest_relay_state_locked(rid: str, raw: str, retain: bool) -> bool:
+    async with _lock:
+        return ingest_relay_state(rid, raw, retain=retain)
+
+
+async def get_relays_snapshot() -> dict[str, object]:
+    """v1.27: read-only state of the 16 relays + name map. No I/O.
+
+    stale = status offline (LWT) / unknown, or link down past the grace, or not seen since the last
+    (re)connect. Stale keeps the last value. echo_only_arming_unconfirmed is always True: the API
+    cannot see serial and an unarmed live16 board echoes state in dry-run.
+    """
+    async with _lock:
+        st = _last_status
+        rows = [
+            (rid, _relay_state[rid], _relay_last_seen_t[rid], _relay_from_retained[rid], _relay_seen_since_connect[rid])
+            for rid in RELAY_IDS
+        ]
+    grace = link_grace_s()
+    down = link_down_for_s()
+    past = grace > 0 and down is not None and down > grace
+    status_link_down = st is not None and past
+    status = None if status_link_down else st
+    relays = []
+    for rid, val, seen_t, from_ret, seen in rows:
+        stale = status != "online" or past or not seen or val is None
+        relays.append({
+            "id": rid,
+            "name": RELAY_NAMES[rid],
+            "state": val if val is not None else "unknown",
+            "last_seen_t": seen_t,
+            "from_retained": from_ret,
+            "stale": stale,
+        })
+    return {
+        "status": status,
+        "status_link_down": status_link_down,
+        "echo_only_arming_unconfirmed": True,
+        "relays": relays,
     }
 
 
@@ -752,6 +835,9 @@ def _mark_link_up() -> None:
     # Next status message per device key (retained replay or first live) = silent baseline
     for dkey in ("sabretooth", "apocalypse"):
         _device_seen_since_connect[dkey] = False
+    # v1.27: every relay state is unverified until it is seen again after this (re)connect
+    for rid in RELAY_IDS:
+        _relay_seen_since_connect[rid] = False
     # v0.91 Q2: first power_w after each link-up never counts for the peak
     from app import power_peak as pp
 
@@ -1524,6 +1610,11 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
 
                         if pp.consume_save_request():
                             await save_state_now()
+                    elif topic in _RELAY_BY_TOPIC:
+                        rid = _RELAY_BY_TOPIC[topic]
+                        ok = await _ingest_relay_state_locked(rid, raw, bool(message.retain))
+                        if ok:
+                            log.debug("cached relay %s=%s retained=%s", rid, raw, bool(message.retain))
                     elif topic == STATUS_TOPIC:
                         if raw not in ("online", "offline"):
                             log.warning("ignore bad sabretooth status payload: %r", raw)
@@ -2222,6 +2313,13 @@ def reset_for_tests() -> None:
         _device_pending_tasks[dkey] = None
     _reject_warn_mono.clear()
     _reject_counts.clear()
+    for rid in RELAY_IDS:
+        _relay_state[rid] = None
+        _relay_last_seen_t[rid] = None
+        _relay_from_retained[rid] = False
+        _relay_seen_since_connect[rid] = False
+        _relay_rejects[rid] = 0
+    _relay_reject_warn_mono.clear()
     _boot_t = time.time()
     _boot_mono = time.monotonic()
     _loadshed_reset()

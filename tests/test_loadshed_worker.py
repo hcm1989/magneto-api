@@ -106,7 +106,7 @@ def _assert_zero_publish(broker: FakeBroker):
     assert broker.total("CONNECT") >= 1 and broker.total("SUBSCRIBE") >= 1
     assert not any(broker.will_flags.values()), "Last Will set (a will is a publish)"
     for topics in broker.subs.values():
-        assert all("relay" not in t and not t.endswith("/set") for t in topics)
+        assert all(not t.endswith("/set") and "+" not in t and "#" not in t for t in topics)  # v1.27: relay/NN/state allowed
 
 
 def test_full_day_replay_over_broker_zero_publish(monkeypatch, tmp_path):
