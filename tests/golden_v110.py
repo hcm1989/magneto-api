@@ -28,7 +28,7 @@ os.environ.setdefault("MAGNETO_TEST_FAST", "1")
 SOURCE = "magneto-api e2adf60"
 DOCS = ("/openapi.json", "/docs", "/docs/oauth2-redirect", "/redoc")
 NEW = ("/telemetry/sabretooth/sentinel/snapshot", "/telemetry/mystique/snapshot",
-       "/telemetry/mystique/energy/snapshot", "/telemetry/mystique/power/recent")  # v1.13: + mystique snapshot; v1.19: + energy snapshot; v1.21: + power/recent
+       "/telemetry/mystique/energy/snapshot", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays")  # v1.13: + mystique snapshot; v1.19: + energy snapshot; v1.21: + power/recent; v1.27: + relays
 EXTRA_QUERIES = ("/telemetry/mystique/energy/days?days=7", "/telemetry/mystique/energy/days?days=1",
                  "/events?limit=5")
 SENT = ["door", "manual", "auto", "cmd-230v", "d1", "d2", "d3", "d4", "d5", "d6", "d7", "d8", "d9",
@@ -84,7 +84,23 @@ def _dump_scene(out, client, token, mc, et, scene: str, link: str, values: bool,
         for p in paths:
             for auth in (True, False):
                 r = client.get(p, headers={"Authorization": f"Bearer {token}"} if auth else {})
-                out[f"{scene}|{auth}|{p}"] = [r.status_code, r.headers.get("content-type"), r.text]
+                out[f"{scene}|{auth}|{p}"] = [r.status_code, r.headers.get("content-type"), _v127_strip(p, r.text)]
+
+
+def _v127_strip(path: str, text: str) -> str:
+    """v1.27: ingest health gained an additive `relay_state_rejects` key (16 ids). It is checked
+    by tests/test_relays_state.py; here it is removed only when it is exactly all-zero, so every other
+    byte of the frozen ingest body is still compared."""
+    if path != "/telemetry/mystique/ingest":
+        return text
+    try:
+        d = json.loads(text)
+    except ValueError:
+        return text
+    if isinstance(d, dict) and d.get("relay_state_rejects") == {f"{i:02d}": 0 for i in range(16)}:
+        del d["relay_state_rejects"]
+        return json.dumps(d, ensure_ascii=False, allow_nan=False, separators=(",", ":"))
+    return text
 
 
 SCENES = [(f"{link}-{'vals' if v else 'empty'}{'-myst' if m else ''}", link, v, m)

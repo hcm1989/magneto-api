@@ -339,13 +339,13 @@ Unchanged clients render the 504 as a red error (they do not read the body): web
 v0.54 adds **MQTT link-down marking** on all 32 telemetry routes. When the API's **own** MQTT session to Mosquitto has been down longer than a grace period, cached values are no longer served as live. Architecture `ceabf2b`; no new topics, no contract / MQTT / HA / firmware / web / desktop change; no new dependencies. Version `0.54.0`.
 
 - **Gap closed:** before v0.54 the worker reconnected every 3 s and never flagged the cache, so with the broker or link down Sabretooth status kept answering `online`, and the 24 Sentinel routes and Apocalypse status kept their last value forever (only the 6 v0.50 covered routes aged out, after 30 s).
-- **Link down (definition):** from the moment the worker's session ends (aiomqtt error / disconnect, or the process start before the first connect) until a reconnect where CONNACK **and all 33 SUBACKs** succeeded. Failed reconnect attempts keep the **first-failure** time. Clock: `time.monotonic()` (the same `_clock` as v0.50; no RTC / NTP jumps).
+- **Link down (definition):** from the moment the worker's session ends (aiomqtt error / disconnect, or the process start before the first connect) until a reconnect where CONNACK **and all 49 SUBACKs (33 before v1.27)** succeeded. Failed reconnect attempts keep the **first-failure** time. Clock: `time.monotonic()` (the same `_clock` as v0.50; no RTC / NTP jumps).
 - **Grace:** env `MAGNETO_LINK_GRACE_S` in seconds, default `15`. `0` or less disables the feature: **exact v0.50 behaviour** on all 33 routes, `/health` included. An invalid or non-finite value falls back to `15`. A normal blip (3 s retry wait + connect / subscribe in ms; measured ≤ ~4 s) never reaches it; a Mosquitto restart (~1–2 s, one failed attempt, ~6 s) does not either.
 - **Guarded routes (32):** Mystique power / voltage / current / frequency / energy, Sabretooth status, Sabretooth DHT, Apocalypse status, and the 24 Sentinel routes (door, manual, auto, cmd-230v, d1–d9, kb, k1–k9, id1).
 - **Order:** auth `401` / `500` (unchanged) → empty cache `503` `no <leaf> yet` (unchanged; also right after start before the first connect) → **link down > grace → `504`** → v0.50 TTL (6 covered routes) → `200`. When both the link and the TTL apply, the **link detail wins**. After a reconnect the retained redelivery restores Sentinel / status / Apocalypse values at once (`200`); the 6 covered routes keep the v0.50 TTL detail until their next live publish (≤ ~10 s), because retained deliveries never stamp.
 - **Detail:** `504` `{"detail":"<leaf> stale: mqtt link down N s (grace G s)"}` (N rounded to whole seconds like v0.50; longest detail 57 chars). Leaves: `power_w`, `voltage_v`, `current_a`, `frequency_hz`, `energy_wh`, `dht` (as v0.50), `sabretooth status`, `apocalypse status`, `sentinel <leaf>` (e.g. `sentinel door`, `sentinel cmd-230v`, `sentinel id1`). 503 is not used for this: clients render 503 as "no X yet".
 - **`/health`:** still `200` with `status` `"ok"` (process liveness), plus additive fields: `{"status":"ok","mqtt":"up","mqtt_down_for_s":null}` or `{"status":"ok","mqtt":"down","mqtt_down_for_s":N}`. With the grace `<= 0` it is exactly `{"status":"ok"}`.
-- **Log:** `MQTT link up (33 topics subscribed)` after every successful connect + subscribe; the existing `MQTT error: …; retry in 3s` on each failure.
+- **Log:** `MQTT link up (49 topics subscribed)` (33 before v1.27) after every successful connect + subscribe; the existing `MQTT error: …; retry in 3s` on each failure.
 
 | State | 6 covered routes | 26 other telemetry routes | `/health` |
 | --- | --- | --- | --- |
@@ -616,7 +616,7 @@ printf '[Service]\nEnvironmentFile=/run/magneto-api-v054-prove.env\n' | sudo tee
 printf 'MQTT_HOST=127.0.0.1\nMQTT_PORT=18830\n' | sudo tee /run/magneto-api-v054-prove.env
 sudo systemctl daemon-reload && sudo systemctl restart magneto-api
 systemctl show magneto-api -p DropInPaths                # lists /run/systemd/system/magneto-api.service.d/v054-prove.conf
-journalctl -u magneto-api -n 20 --no-pager | grep -E 'MQTT connecting|MQTT link up'   # 127.0.0.1:18830 … link up (33 topics subscribed)
+journalctl -u magneto-api -n 20 --no-pager | grep -E 'MQTT connecting|MQTT link up'   # 127.0.0.1:18830 … link up (49 topics subscribed; 33 before v1.27)
 #    Terminal 1 prints "relay open from ('127.0.0.1', …)". Wait ~30 s: the covered routes pass the v0.50
 #    "retained value, age unknown" phase (≤ ~10 s); then all 32 telemetry routes are 200:
 for p in mystique/power mystique/voltage mystique/current mystique/frequency mystique/energy sabretooth/dht \
@@ -650,7 +650,7 @@ mosquitto_sub -h 192.168.68.109 -t qe/asteroid-m/mystique/power_w -C 2 -W 25
 # If the broker requires auth, add: -u "$MQTT_USER" -P "$MQTT_PASSWORD"  (values from /etc/magneto-api.env; never commit)
 
 # 6. Restore: in terminal 1 re-run the step 2 command
-#    → ≤ ~4 s: journal "MQTT link up (33 topics subscribed)", /health "mqtt":"up","mqtt_down_for_s":null;
+#    → ≤ ~4 s: journal "MQTT link up (49 topics subscribed)", /health "mqtt":"up","mqtt_down_for_s":null;
 #      status / Sentinel / Apocalypse 200 at once (retained redelivery); the 6 covered routes 504
 #      "<leaf> stale: last update N s ago (ttl 30 s)" until the next live publish (≤ ~10 s), then 200.
 #      Clients: everything back at the next auto-refresh (≤ 12 s later), no clicks.
@@ -885,3 +885,34 @@ One read-only, lock-consistent read of the three `energy_wh`-gated energy routes
 - Reply (always 200 with the token): `parts` (`today`, `hours`, `days` = each route's 200 body or `null`), `unavailable` (part → the route's exact 503 detail), `stale` (part → the route's exact TTL 504 detail), `link_down` (parts behind the route's link 504), `mqtt_down_for_s`, `days`, `as_of_t`.
 - Same bearer token: 401 without / wrong. GET only. No new topic, no publish, no state; the builders are unchanged.
 - Tests: `tests/test_energy_snapshot.py` (per-part parity with the single routes over 12 scenes, atomicity, auth / 422 / 405, every existing GET byte-identical to main 6737dbf via `tests/fixtures/v119_existing_golden.json`, OpenAPI differs only by the new path and version).
+
+## v1.27 — `GET /telemetry/sabretooth/relays` (0.107.0)
+
+R1: read-only relay state and name map. Paper `/workspace/v127-relay-state/paper.md` (Helder ACCEPT with defaults, plus Benje's `from_retained`).
+
+**Subscriptions.** The worker now subscribes to 16 more **exact** topics, `qe/asteroid-m/sabretooth/relay/00/state` … `/15/state` (existing retained leaves, `ON` | `OFF`, QoS 1; asteroid-m contracts/mqtt.md:15-20). That makes 33 + 16 = **49**.
+- It is still `SubscribeOnlyClient`: no wildcard, no publish, no Will.
+- No command topic, no ACL change (the API already has `read qe/asteroid-m/#`), no new topics, no new deps.
+
+**Ingest.**
+- Exactly `ON` or `OFF` is accepted, after the usual strip.
+- Anything else keeps the old value and counts in `GET /telemetry/mystique/ingest` → `relay_state_rejects` (`"00"` … `"15"`, zeros when unseen).
+
+**Route.** `GET /telemetry/sabretooth/relays` uses the bearer token (401 without) and always returns 200 when authorized:
+`{status, status_link_down, echo_only_arming_unconfirmed: true, relays: [16 × {id, name, state, last_seen_t, from_retained, stale}]}`.
+- **Names (fixed, in code):** `00` KB, `01`-`09` K1-K9, `10`-`15` Reserva 1-6.
+- **`state`:** `ON` | `OFF` | `unknown` (never seen).
+- **`last_seen_t`:** receipt epoch seconds, also on retained replay, or `null`.
+- **`from_retained`:** `true` when the last accepted state came from a retained message; a later live publish flips it to `false`.
+- **`stale`:** `true` when any of these holds:
+  - status is not `online` (LWT `offline`, or unknown);
+  - the link has been down past the grace;
+  - the relay has not been seen since the last (re)connect (unverified).
+
+  A stale relay keeps its last value.
+- **`echo_only_arming_unconfirmed` is always `true`.** The API cannot see serial (`LIVE relays 00-15 armed`), and an unarmed live16 board echoes `state` in dry-run.
+
+**Verify (Nadinho, Magneto):**
+- `journalctl -u magneto-api -n 20 --no-pager | grep 'MQTT link up'` shows `49 topics subscribed`.
+- `curl -sS -H "Authorization: Bearer $MAGNETO_API_TOKEN" $B/telemetry/sabretooth/relays` returns 16 entries.
+- `curl -sS -H "Authorization: Bearer $MAGNETO_API_TOKEN" $B/telemetry/mystique/ingest` has `relay_state_rejects` all 0.

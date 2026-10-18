@@ -14,7 +14,7 @@ import time
 from tests import golden_v110 as g10
 
 SOURCE = "magneto-api 276e859"
-NEW = ("/telemetry/mystique/power/recent",)
+NEW = ("/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays")  # v1.27: + relays
 EXTRA = ("/telemetry/mystique/energy/snapshot?days=1", "/telemetry/mystique/energy/snapshot?days=31")
 
 
