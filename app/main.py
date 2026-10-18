@@ -176,7 +176,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.107.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.108.0", lifespan=lifespan)
 
 
 @app.get("/health")

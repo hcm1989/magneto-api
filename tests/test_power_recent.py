@@ -248,7 +248,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
     main = json.loads(raw)
     now = TestClient(api.app).get("/openapi.json").json()
     assert main["info"] == {"title": "magneto-api", "version": "0.105.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.107.0"}
+    assert now["info"] == {"title": "magneto-api", "version": "0.108.0"}
     assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/sabretooth/relays"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
@@ -260,8 +260,8 @@ def test_t6_openapi_only_new_path_and_version_differ():
 
 # --- T7 pins --------------------------------------------------------------------------------------------
 def test_t7_pins():
-    assert api.app.version == "0.107.0"
-    assert re.search(r'^app = FastAPI\(title="magneto-api", version="0\.107\.0", lifespan=lifespan\)$',
+    assert api.app.version == "0.108.0"
+    assert re.search(r'^app = FastAPI\(title="magneto-api", version="0\.108\.0", lifespan=lifespan\)$',
                      (ROOT / "app/main.py").read_text(), re.M)
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     writes = [r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}]

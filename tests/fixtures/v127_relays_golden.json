@@ -1,0 +1,821 @@
+{
+ "never": {
+  "body": {
+   "status": "online",
+   "status_link_down": false,
+   "echo_only_arming_unconfirmed": true,
+   "relays": [
+    {
+     "id": "00",
+     "name": "KB",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "01",
+     "name": "K1",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "02",
+     "name": "K2",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "03",
+     "name": "K3",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "04",
+     "name": "K4",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "05",
+     "name": "K5",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "06",
+     "name": "K6",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "07",
+     "name": "K7",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "08",
+     "name": "K8",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "09",
+     "name": "K9",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "10",
+     "name": "Reserva 1",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "11",
+     "name": "Reserva 2",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "12",
+     "name": "Reserva 3",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "13",
+     "name": "Reserva 4",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "14",
+     "name": "Reserva 5",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "15",
+     "name": "Reserva 6",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    }
+   ]
+  },
+  "keys": [
+   [
+    "status",
+    "status_link_down",
+    "echo_only_arming_unconfirmed",
+    "relays"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ]
+  ]
+ },
+ "mixed": {
+  "body": {
+   "status": "online",
+   "status_link_down": false,
+   "echo_only_arming_unconfirmed": true,
+   "relays": [
+    {
+     "id": "00",
+     "name": "KB",
+     "state": "ON",
+     "last_seen_t": true,
+     "from_retained": true,
+     "stale": false
+    },
+    {
+     "id": "01",
+     "name": "K1",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "02",
+     "name": "K2",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "03",
+     "name": "K3",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "04",
+     "name": "K4",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "05",
+     "name": "K5",
+     "state": "OFF",
+     "last_seen_t": true,
+     "from_retained": false,
+     "stale": false
+    },
+    {
+     "id": "06",
+     "name": "K6",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "07",
+     "name": "K7",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "08",
+     "name": "K8",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "09",
+     "name": "K9",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "10",
+     "name": "Reserva 1",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "11",
+     "name": "Reserva 2",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "12",
+     "name": "Reserva 3",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "13",
+     "name": "Reserva 4",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "14",
+     "name": "Reserva 5",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "15",
+     "name": "Reserva 6",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    }
+   ]
+  },
+  "keys": [
+   [
+    "status",
+    "status_link_down",
+    "echo_only_arming_unconfirmed",
+    "relays"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ]
+  ]
+ },
+ "offline": {
+  "body": {
+   "status": "offline",
+   "status_link_down": false,
+   "echo_only_arming_unconfirmed": true,
+   "relays": [
+    {
+     "id": "00",
+     "name": "KB",
+     "state": "ON",
+     "last_seen_t": true,
+     "from_retained": true,
+     "stale": true
+    },
+    {
+     "id": "01",
+     "name": "K1",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "02",
+     "name": "K2",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "03",
+     "name": "K3",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "04",
+     "name": "K4",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "05",
+     "name": "K5",
+     "state": "OFF",
+     "last_seen_t": true,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "06",
+     "name": "K6",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "07",
+     "name": "K7",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "08",
+     "name": "K8",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "09",
+     "name": "K9",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "10",
+     "name": "Reserva 1",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "11",
+     "name": "Reserva 2",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "12",
+     "name": "Reserva 3",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "13",
+     "name": "Reserva 4",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "14",
+     "name": "Reserva 5",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    },
+    {
+     "id": "15",
+     "name": "Reserva 6",
+     "state": "unknown",
+     "last_seen_t": false,
+     "from_retained": false,
+     "stale": true
+    }
+   ]
+  },
+  "keys": [
+   [
+    "status",
+    "status_link_down",
+    "echo_only_arming_unconfirmed",
+    "relays"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ],
+   [
+    "id",
+    "name",
+    "state",
+    "last_seen_t",
+    "from_retained",
+    "stale"
+   ]
+  ]
+ }
+}

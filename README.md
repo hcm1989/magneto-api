@@ -916,3 +916,33 @@ R1: read-only relay state and name map. Paper `/workspace/v127-relay-state/paper
 - `journalctl -u magneto-api -n 20 --no-pager | grep 'MQTT link up'` shows `49 topics subscribed`.
 - `curl -sS -H "Authorization: Bearer $MAGNETO_API_TOKEN" $B/telemetry/sabretooth/relays` returns 16 entries.
 - `curl -sS -H "Authorization: Bearer $MAGNETO_API_TOKEN" $B/telemetry/mystique/ingest` has `relay_state_rejects` all 0.
+
+## v1.30 — box selector mode on `GET /telemetry/sabretooth/relays` (0.108.0)
+
+R2, API read-only first. Paper `/workspace/v130-relay-mode-api/paper.md` (Helder ACCEPT with defaults; reviewed by Teca and Daniel).
+
+**Change.** The relays body gains fields; nothing is removed. The v1.27 fields stay byte-compatible: `tests/fixtures/v127_relays_golden.json` was recorded on main `05af175`.
+- Top level: `box_mode: {mode, manual, auto, stale}`, placed before `relays`.
+  - `mode` is `manual` | `auto` | `invalid` | `unknown`.
+  - `manual` and `auto` are the last cached `ON` | `OFF` | `null`.
+- Each relay gains `mode: "unknown"` and `mode_source: null`. **No per-relay mode source exists.**
+
+**Rules (exact).**
+- `unknown`: either leaf (`sentinel/manual`, `sentinel/auto`) has not been seen since the API (re)connected. One leaf never seen is `unknown`, never `invalid`.
+- `invalid`: both leaves are fresh and are both `ON` or both `OFF`. The later card shows it as "invalid (both/neither)".
+- `manual`: manual `ON` and auto `OFF`. `auto`: auto `ON` and manual `OFF`.
+- `stale` is `true` when `sabretooth/status` is `offline` (the LWT) or unknown, when the link has been down past the grace period, or when a leaf hasn't been seen since reconnect. It is never based on age alone, because the leaves are retained.
+- Bits are active-LOW on the board, so `ON` means asserted (sabretooth `src/sentinel.cpp:97-98`).
+
+**Load-shed is unchanged.** `loadshed.derive_mode` still maps both-same to `unknown` for its gate. `box_mode()` is display only.
+
+**Read-only.**
+- No subscription change: 49 exact topics, and `manual`/`auto` were already subscribed.
+- No publish, no Will, no `/set`, no ACL change, no new topics, no new deps.
+
+**Helder (2026-10-18).**
+- `manual` is the **panel hand switch that overrides everything**.
+- There are **no per-relay physical Manual/Auto switches**, so option (c), a per-relay mode leaf, is **closed for good**.
+- Per Daniel, mode is Magneto decision logic and the firmware stays a plain executor. The selector is not proven to gate coils in hardware, so clients must never imply that it blocks or enables a coil.
+
+**Tests:** `tests/test_relays_mode.py`: 15 tests, all on the fake broker on 127.0.0.1.

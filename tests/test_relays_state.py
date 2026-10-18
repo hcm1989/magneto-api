@@ -108,7 +108,7 @@ def test_t1_route_ids_names_auth(monkeypatch):
         s = await _snap()
         assert [e["id"] for e in s["relays"]] == IDS
         assert [e["name"] for e in s["relays"]] == NAMES
-        assert all(set(e) == {"id", "name", "state", "last_seen_t", "from_retained", "stale"} for e in s["relays"])
+        assert all(set(e) == {"id", "name", "state", "last_seen_t", "from_retained", "stale", "mode", "mode_source"} for e in s["relays"])  # v1.30: + mode, mode_source
     run(monkeypatch, body)
 
 

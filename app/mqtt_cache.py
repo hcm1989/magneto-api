@@ -126,6 +126,8 @@ _relay_last_seen_t: dict[str, float | None] = {rid: None for rid in RELAY_IDS}
 _relay_from_retained: dict[str, bool] = {rid: False for rid in RELAY_IDS}
 _relay_seen_since_connect: dict[str, bool] = {rid: False for rid in RELAY_IDS}
 _relay_rejects: dict[str, int] = {rid: 0 for rid in RELAY_IDS}
+# v1.30: box selector leaves (sentinel manual / auto) seen since the last (re)connect.
+_box_seen_since_connect: dict[str, bool] = {"manual": False, "auto": False}
 _relay_reject_warn_mono: dict[str, float] = {}
 
 _last_power_w: float | None = None
@@ -652,6 +654,22 @@ async def _ingest_relay_state_locked(rid: str, raw: str, retain: bool) -> bool:
         return ingest_relay_state(rid, raw, retain=retain)
 
 
+def box_mode(manual: str | None, auto: str | None, manual_fresh: bool, auto_fresh: bool) -> str:
+    """v1.30: box selector mode for display (never the load-shed gate; that stays loadshed.derive_mode).
+
+    unknown = either leaf not seen since the API (re)connected (one leaf never seen is unknown, never
+    invalid). invalid = both fresh and both ON or both OFF. Bits are active-LOW on the board; the
+    payload ON means asserted (sabretooth src/sentinel.cpp:97-98).
+    """
+    if not (manual_fresh and auto_fresh) or manual not in ("ON", "OFF") or auto not in ("ON", "OFF"):
+        return "unknown"
+    if manual == "ON" and auto == "OFF":
+        return "manual"
+    if auto == "ON" and manual == "OFF":
+        return "auto"
+    return "invalid"
+
+
 async def get_relays_snapshot() -> dict[str, object]:
     """v1.27: read-only state of the 16 relays + name map. No I/O.
 
@@ -665,6 +683,8 @@ async def get_relays_snapshot() -> dict[str, object]:
             (rid, _relay_state[rid], _relay_last_seen_t[rid], _relay_from_retained[rid], _relay_seen_since_connect[rid])
             for rid in RELAY_IDS
         ]
+        b_manual, b_auto = _last_sentinel_manual, _last_sentinel_auto
+        b_mf, b_af = _box_seen_since_connect["manual"], _box_seen_since_connect["auto"]
     grace = link_grace_s()
     down = link_down_for_s()
     past = grace > 0 and down is not None and down > grace
@@ -680,11 +700,17 @@ async def get_relays_snapshot() -> dict[str, object]:
             "last_seen_t": seen_t,
             "from_retained": from_ret,
             "stale": stale,
+            "mode": "unknown",  # v1.30: no per-relay mode source exists (option c closed)
+            "mode_source": None,
         })
+    # v1.30: stale on status offline (LWT) / unknown, link down past grace, or a leaf unseen since
+    # (re)connect -- never on age alone: the leaves are retained, so a stale 'auto' can look live.
+    b_stale = status != "online" or past or not (b_mf and b_af)
     return {
         "status": status,
         "status_link_down": status_link_down,
         "echo_only_arming_unconfirmed": True,
+        "box_mode": {"mode": box_mode(b_manual, b_auto, b_mf, b_af), "manual": b_manual, "auto": b_auto, "stale": b_stale},
         "relays": relays,
     }
 
@@ -838,6 +864,9 @@ def _mark_link_up() -> None:
     # v1.27: every relay state is unverified until it is seen again after this (re)connect
     for rid in RELAY_IDS:
         _relay_seen_since_connect[rid] = False
+    # v1.30: the box selector leaves are unverified until seen again after this (re)connect
+    for k in _box_seen_since_connect:
+        _box_seen_since_connect[k] = False
     # v0.91 Q2: first power_w after each link-up never counts for the peak
     from app import power_peak as pp
 
@@ -1425,12 +1454,14 @@ async def _set_sentinel_manual(value: str) -> None:
     global _last_sentinel_manual
     async with _lock:
         _last_sentinel_manual = value
+        _box_seen_since_connect["manual"] = True
 
 
 async def _set_sentinel_auto(value: str) -> None:
     global _last_sentinel_auto
     async with _lock:
         _last_sentinel_auto = value
+        _box_seen_since_connect["auto"] = True
 
 
 async def _set_sentinel_cmd_230v(value: str) -> None:
@@ -2319,6 +2350,8 @@ def reset_for_tests() -> None:
         _relay_from_retained[rid] = False
         _relay_seen_since_connect[rid] = False
         _relay_rejects[rid] = 0
+    for k in _box_seen_since_connect:
+        _box_seen_since_connect[k] = False
     _relay_reject_warn_mono.clear()
     _boot_t = time.time()
     _boot_mono = time.monotonic()
