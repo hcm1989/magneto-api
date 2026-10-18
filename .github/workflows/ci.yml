@@ -31,6 +31,8 @@ jobs:
           if grep -rnEi '\.publish\(|will=|relay/|/set\b|ENABLE_RELAYS' app/; then
             echo "publish/relay path found in app/"; exit 1
           fi
+      - name: Served version pins
+        run: python scripts/check_served_version.py
       - name: Tests
         env:
           MAGNETO_API_TOKEN: ci-dummy-token-not-a-secret
