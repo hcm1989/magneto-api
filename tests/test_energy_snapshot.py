@@ -341,7 +341,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
     main = json.loads(raw)
     now = TestClient(api.app).get("/openapi.json").json()
     assert main["info"] == {"title": "magneto-api", "version": "0.104.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.107.0"}  # v1.21
+    assert now["info"] == {"title": "magneto-api", "version": "0.108.0"}  # v1.21
     assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
@@ -351,7 +351,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
 
 # --- T7 pins --------------------------------------------------------------------------------------------
 def test_t7_pins():
-    assert api.app.version == "0.107.0"  # v1.21
+    assert api.app.version == "0.108.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     writes = [r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}]
     assert writes == []
@@ -372,7 +372,7 @@ BUILDERS = {
     "app/energy_today.py": "1deac6c68535a2ec3df88ca2bb8b6fce24b77bf884b472b5dbae18c3a0dda078",
     "app/energy_hours.py": "bc05021fa905bb0a1594a6e8be9669f59dc90c5adf7cbb505a6ca00ff4315011",
     "app/energy_days.py": "d1f67413901ff570630cb5174715279b13e15325b8c41ba9209835667903810b",
-    "app/mqtt_cache.py": "63cd74904bd8df829684bf7d29d5cb637627423786629332cf56e66963f1d005",  # v1.21: + get_mystique_power_recent; v1.27: + relay state (builders untouched)
+    "app/mqtt_cache.py": "97d8022e360a8a006fbb11434f92cd4b76fc319c3eda6a8a904d839deca5c9ec",  # v1.21: + get_mystique_power_recent; v1.27: + relay state; v1.30: + box_mode (builders untouched)
 }
 
 
