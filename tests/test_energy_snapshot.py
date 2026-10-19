@@ -341,8 +341,8 @@ def test_t6_openapi_only_new_path_and_version_differ():
     main = json.loads(raw)
     now = TestClient(api.app).get("/openapi.json").json()
     assert main["info"] == {"title": "magneto-api", "version": "0.104.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.108.0"}  # v1.21
-    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays"} and set(main["paths"]) <= set(now["paths"])
+    assert now["info"] == {"title": "magneto-api", "version": "0.109.0"}  # v1.21
+    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
     rest = lambda d: {k: v for k, v in d.items() if k not in ("info", "paths")}
@@ -351,10 +351,10 @@ def test_t6_openapi_only_new_path_and_version_differ():
 
 # --- T7 pins --------------------------------------------------------------------------------------------
 def test_t7_pins():
-    assert api.app.version == "0.108.0"  # v1.21
+    assert api.app.version == "0.109.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
-    writes = [r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}]
-    assert writes == []
+    writes = sorted([r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}])
+    assert writes == ["/control/sabretooth/relays/{rid}"]  # v1.36 R3
     sha = lambda p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
     assert sha("requirements.txt") == "16c2a48c26633f5d858422b17d371caa4b37b6432bedc9f78588551604f934de"
     assert sha("requirements-dev.txt") == "51e4ef4a504dc59794e153e9e338a87fde4c75ae03efe11cbe53fffdb52d2b97"
@@ -364,15 +364,17 @@ def test_t7_pins():
     topics = sorted(set(re.findall(r'"(qe/[^"]+)"', src)))
     assert len(topics) == 34  # v1.27: 33 literals + the relay/{rid}/state template (16 exact subs)
     assert all(t.startswith("qe/asteroid-m/") or t == "qe/apocalypse/status" for t in topics)
-    assert not re.search(r"\.publish\(|relay/(\+|#)|/set\b",  # v1.27: relay/NN/state allowed
-                          (ROOT / "app/main.py").read_text() + src)
+    # v1.36: command /set lives in relay_command.py (not in this concat). Keep publish/wildcards out of main+cache.
+    blob = (ROOT / "app/main.py").read_text() + src
+    assert not re.search(r"\.publish\(|relay/(\+|#)|will=", blob)
+    assert "/set" not in (ROOT / "app/mqtt_cache.py").read_text()
 
 
 BUILDERS = {
     "app/energy_today.py": "1deac6c68535a2ec3df88ca2bb8b6fce24b77bf884b472b5dbae18c3a0dda078",
     "app/energy_hours.py": "bc05021fa905bb0a1594a6e8be9669f59dc90c5adf7cbb505a6ca00ff4315011",
     "app/energy_days.py": "d1f67413901ff570630cb5174715279b13e15325b8c41ba9209835667903810b",
-    "app/mqtt_cache.py": "97d8022e360a8a006fbb11434f92cd4b76fc319c3eda6a8a904d839deca5c9ec",  # v1.21: + get_mystique_power_recent; v1.27: + relay state; v1.30: + box_mode (builders untouched)
+    "app/mqtt_cache.py": "b85394c2532f0998704031a812237b91615ae392f51c5db56fc7aec06dc73f04",  # v1.36: identifier=magneto-api on SubscribeOnlyClient
 }
 
 

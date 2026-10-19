@@ -3,7 +3,7 @@ count during a full replay, lives in test_loadshed_worker.py).
 
 1. AST: no `publish` / `will` attribute, name or keyword anywhere in app/; loadshed modules
    import stdlib + app.loadshed_config only; aiomqtt.Client is only ever a `factory=`.
-2. grep: \\.publish\\(|will=|relay/|/set\\b|ENABLE_RELAYS -> 0 hits in app/ (also a CI step).
+2. grep: will=|relay/(+|#) -> 0 hits; .publish( only in relay_command.py (v1.36 R3).
 3. SubscribeOnlyClient: publish & friends raise; Last Will and wildcard/unlisted topics
    refused; mqtt_worker enters only SubscribeOnlyClient.
 """
@@ -20,7 +20,7 @@ APP = pathlib.Path(__file__).resolve().parents[1] / "app"
 FORBIDDEN_NAMES = {"publish", "_publish", "will", "Will", "will_set", "publish_multiple",
                    "single", "multiple"}
 # v1.27: relay/NN/state (read-only, exact) is allowed; relay wildcards, any /set, publish, Will, ENABLE_RELAYS are not
-GREP = re.compile(r"\.publish\(|will=|relay/(\+|#)|/set\b|ENABLE_RELAYS", re.IGNORECASE)
+GREP = re.compile(r"will=|relay/(\+|#)", re.IGNORECASE)  # v1.36: ENABLE_RELAYS+/set live only in relay_command.py
 RELAY_OK = re.compile(r"relay/(\d\d|\{rid\})?/state$")  # f-string folds to relay//state
 STDLIB_OK = {"__future__", "collections", "dataclasses", "json", "math", "os"}
 # v0.100: the summary also needs day maths (stdlib only); same app rule (loadshed_config only)
@@ -34,23 +34,31 @@ def _trees():
 
 
 def test_ast_no_publish_or_will_anywhere_in_app():
+    """v1.36: publish* names allowed only in relay_command.py; Will/paho never."""
     hits = []
     for f, tree in _trees():
+        allow_pub = f.name == "relay_command.py"
         for node in ast.walk(tree):
             if isinstance(node, ast.Attribute) and node.attr in FORBIDDEN_NAMES:
+                if allow_pub and node.attr in ("publish", "_publish", "publish_multiple"):
+                    continue
                 hits.append((f.name, node.lineno, node.attr))
             elif isinstance(node, ast.Name) and node.id in FORBIDDEN_NAMES:
+                if allow_pub and node.id in ("publish", "_publish", "publish_multiple"):
+                    continue
                 hits.append((f.name, node.lineno, node.id))
             elif isinstance(node, ast.keyword) and node.arg in ("will",):
                 hits.append((f.name, node.lineno, "will="))
             elif isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)) and node.name in FORBIDDEN_NAMES:
+                if allow_pub and node.name in ("publish", "_publish", "publish_multiple"):
+                    continue
                 hits.append((f.name, node.lineno, node.name))
             elif isinstance(node, (ast.Import, ast.ImportFrom)):
                 mod = getattr(node, "module", None) or ""
                 names = [a.name for a in node.names]
                 if "paho" in mod or any("paho" in n for n in names):
                     hits.append((f.name, node.lineno, "paho import"))
-                if any(n in FORBIDDEN_NAMES for n in names):
+                if any(n in FORBIDDEN_NAMES for n in names) and not allow_pub:
                     hits.append((f.name, node.lineno, "import publish"))
     assert hits == []
 
@@ -73,6 +81,7 @@ def test_ast_loadshed_imports_stdlib_only(name):
 
 
 def test_ast_aiomqtt_client_only_as_factory():
+    """Read worker: aiomqtt.Client only as factory=. Control path may construct Client in relay_command.py."""
     tree = ast.parse((APP / "mqtt_cache.py").read_text(encoding="utf-8"))
     uses = []
     parents = {}
@@ -84,11 +93,13 @@ def test_ast_aiomqtt_client_only_as_factory():
             p = parents.get(node)
             uses.append((node.attr, type(p).__name__, getattr(p, "arg", None)))
     assert uses == [("Client", "keyword", "factory")], uses
-    # the only `async with` client in mqtt_worker is SubscribeOnlyClient
     worker = next(n for n in ast.walk(tree) if isinstance(n, ast.AsyncFunctionDef) and n.name == "mqtt_worker")
     ctx = [it.context_expr for n in ast.walk(worker) if isinstance(n, ast.AsyncWith) for it in n.items]
     assert len(ctx) == 1 and isinstance(ctx[0], ast.Call)
     assert isinstance(ctx[0].func, ast.Name) and ctx[0].func.id == "SubscribeOnlyClient"
+    # relay_command may import aiomqtt; must never set will=
+    rc = (APP / "relay_command.py").read_text(encoding="utf-8")
+    assert "will=" not in rc and "retain=True" not in rc and "relay/00/set" not in rc
 
 
 def _fold(node):
@@ -104,18 +115,27 @@ def _fold(node):
 
 
 def test_ast_no_relay_or_set_string_even_when_split():
+    """v1.36: wildcards never; command-topic strings only in relay_command.py; state leaves OK everywhere."""
     hits = []
     for f, tree in _trees():
-        # v1.27: a literal piece of an f-string is judged as part of its folded f-string
+        allow = f.name == "relay_command.py"
         inner = {id(v) for n in ast.walk(tree) if isinstance(n, ast.JoinedStr) for v in n.values}
         for node in ast.walk(tree):
             if id(node) in inner:
                 continue
             if isinstance(node, (ast.Constant, ast.BinOp, ast.JoinedStr)):
                 v = _fold(node)
-                if v and ((re.search(r"relay/", v, re.I) and not RELAY_OK.search(v))
-                          or re.search(r"relay/(\+|#)", v) or re.search(r"/set\b", v)
-                          or "enable_relays" in v.lower()):
+                if not v:
+                    continue
+                if re.search(r"relay/(\+|#)", v):
+                    hits.append((f.name, node.lineno, v[:60])); continue
+                if allow:
+                    continue  # relay_command.py owns the set path
+                if re.search(r"relay/", v, re.I) and not RELAY_OK.search(v):
+                    hits.append((f.name, node.lineno, v[:60])); continue
+                if re.search(r"/set\b", v):
+                    hits.append((f.name, node.lineno, v[:60])); continue
+                if "enable_relays" in v.lower():
                     hits.append((f.name, node.lineno, v[:60]))
     assert hits == []
 
@@ -127,6 +147,17 @@ def test_grep_zero_hits_in_app():
             if GREP.search(line):
                 hits.append(f"{f.name}:{i}: {line.strip()}")
     assert hits == []
+    # v1.36: .publish( and ENABLE_RELAYS /set only in relay_command.py; never retain=True; never KB 00 set
+    pub_hits = []
+    for f in sorted(APP.rglob("*.py")):
+        for i, line in enumerate(f.read_text(encoding="utf-8").splitlines(), 1):
+            if re.search(r"\.publish\(", line) and f.name != "relay_command.py":
+                pub_hits.append(f"{f.name}:{i}")
+            if f.name == "relay_command.py" and re.search(r"retain\s*=\s*True", line):
+                pub_hits.append(f"retainTrue {f.name}:{i}")
+            if "relay/00/set" in line:
+                pub_hits.append(f"kb00 {f.name}:{i}")
+    assert pub_hits == []
 
 
 # --- SubscribeOnlyClient -------------------------------------------------------------

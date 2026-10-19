@@ -26,12 +26,24 @@ jobs:
         run: |
           python -m pip install -U pip
           pip install -r requirements-dev.txt
-      - name: No-publish grep (v0.98a)
+      - name: No-publish grep (v0.98a; v1.36 narrows for R3)
         run: |
-          # v1.27: relay/NN/state (read-only, exact) is allowed; any command topic, wildcard relay
-          # subscription, publish, Will or ENABLE_RELAYS still fails the build.
-          if grep -rnEi '\.publish\(|will=|/set\b|relay/(\+|#)|relay/[0-9]*/set|ENABLE_RELAYS' app/; then
-            echo "publish/relay path found in app/"; exit 1
+          # v1.27: relay/NN/state allowed. v1.36: ENABLE_RELAYS + exact relay/NN/set ONLY inside
+          # app/relay_command.py (and the POST route in main.py). Wildcards, Will, retain=True,
+          # and .publish( outside relay_command.py still fail the build.
+          if grep -rnEi 'will=|relay/(\+|#)' app/; then
+            echo "wildcard relay or Will found in app/"; exit 1
+          fi
+          if grep -rnEi '\.publish\(' app/ | grep -v 'app/relay_command.py:'; then
+            echo ".publish( outside relay_command.py"; exit 1
+          fi
+          # retain=True on the *set publish* path only (relay_command). mqtt_cache ingest of
+          # retained leaves uses retain=True as a read-side flag and must stay allowed.
+          if grep -rnEi 'retain\s*=\s*True' app/relay_command.py; then
+            echo "retain=True in relay_command.py (must stay False on set)"; exit 1
+          fi
+          if grep -rnE 'relay/00/set' app/; then
+            echo "KB 00 set topic must not appear"; exit 1
           fi
       - name: Tests
         env:

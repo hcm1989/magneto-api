@@ -316,8 +316,8 @@ def test_t6_openapi_only_new_path_and_version_differ():
     main = json.loads((ROOT / "tests/fixtures/v113_openapi_main.json").read_text())
     now = TestClient(api.app).get("/openapi.json").json()
     assert main["info"] == {"title": "magneto-api", "version": "0.103.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.108.0"}  # v1.19, v1.21
-    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/energy/snapshot", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays"} and set(main["paths"]) <= set(now["paths"])
+    assert now["info"] == {"title": "magneto-api", "version": "0.109.0"}  # v1.19, v1.21
+    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/energy/snapshot", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
     rest = lambda d: {k: v for k, v in d.items() if k not in ("info", "paths")}
@@ -326,10 +326,10 @@ def test_t6_openapi_only_new_path_and_version_differ():
 
 # --- T7 pins -----------------------------------------------------------------------------------------
 def test_t7_pins():
-    assert api.app.version == "0.108.0"  # v1.21
+    assert api.app.version == "0.109.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
-    writes = [r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}]
-    assert writes == []
+    writes = sorted([r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}])
+    assert writes == ["/control/sabretooth/relays/{rid}"]  # v1.36 R3
     sha = lambda p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
     assert sha("requirements.txt") == "16c2a48c26633f5d858422b17d371caa4b37b6432bedc9f78588551604f934de"
     assert sha("requirements-dev.txt") == "51e4ef4a504dc59794e153e9e338a87fde4c75ae03efe11cbe53fffdb52d2b97"

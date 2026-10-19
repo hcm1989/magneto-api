@@ -56,9 +56,10 @@ import asyncio
 import logging
 from contextlib import asynccontextmanager
 
-from fastapi import Depends, FastAPI, HTTPException, Query, status
+from fastapi import Request, Depends, FastAPI, HTTPException, Query, status
+from fastapi.responses import JSONResponse
 
-from app.auth import require_bearer_token
+from app.auth import require_bearer_token, require_control_token
 from app.mqtt_cache import (
     CURRENT_TOPIC,
     DHT_HUM_TOPIC,
@@ -176,7 +177,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.108.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.109.0", lifespan=lifespan)
 
 
 @app.get("/health")
@@ -828,6 +829,30 @@ async def sabretooth_relays(_: None = Depends(require_bearer_token)) -> dict[str
     from app.mqtt_cache import get_relays_snapshot
 
     return await get_relays_snapshot()
+
+@app.post("/control/sabretooth/relays/{rid}")
+async def sabretooth_relay_command(
+    rid: str,
+    body: dict[str, object],
+    request: Request,
+    _: None = Depends(require_control_token),
+) -> JSONResponse:
+    """v1.36 (R3): command channels 01-15. Sends ON|OFF on the existing firmware command topic when the env flag is on.
+    Returns result='sent' (never 'confirmed'). KB 00 excluded. No new topics.
+    """
+    from app.mqtt_cache import get_relays_snapshot
+    from app.relay_command import command_relay, get_publisher
+
+    state = body.get("state") if isinstance(body, dict) else None
+    if not isinstance(state, str):
+        return JSONResponse(status_code=422, content={"result": "refused", "reason": "invalid_body", "id": rid})
+    # Audit source: client host/label only — never a token fragment (Teca nit).
+    client = request.client
+    source = f"lan:{client.host}" if client and client.host else "lan:unknown"
+    snap = await get_relays_snapshot()
+    code, out = await command_relay(rid, state, snapshot=snap, publisher=get_publisher(), source=source)
+    return JSONResponse(status_code=code, content=out)
+
 
 
 @app.get("/telemetry/sabretooth/sentinel/snapshot")
