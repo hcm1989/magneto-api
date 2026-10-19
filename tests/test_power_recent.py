@@ -249,7 +249,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
     now = TestClient(api.app).get("/openapi.json").json()
     assert main["info"] == {"title": "magneto-api", "version": "0.105.0"}
     assert now["info"] == {"title": "magneto-api", "version": "0.109.0"}
-    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/sabretooth/relays"} and set(main["paths"]) <= set(now["paths"])
+    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
     q = now["paths"][P]["get"]["parameters"][0]
@@ -261,11 +261,11 @@ def test_t6_openapi_only_new_path_and_version_differ():
 # --- T7 pins --------------------------------------------------------------------------------------------
 def test_t7_pins():
     assert api.app.version == "0.109.0"
-    assert re.search(r'^app = FastAPI\(title="magneto-api", version="0\.108\.0", lifespan=lifespan\)$',
+    assert re.search(r'^app = FastAPI\(title="magneto-api", version="0\.109\.0", lifespan=lifespan\)$',
                      (ROOT / "app/main.py").read_text(), re.M)
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
-    writes = [r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}]
-    assert writes == []
+    writes = sorted([r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}])
+    assert writes == ["/control/sabretooth/relays/{rid}"]  # v1.36 R3
     sha = lambda p: hashlib.sha256((ROOT / p).read_bytes()).hexdigest()
     assert sha("requirements.txt") == "16c2a48c26633f5d858422b17d371caa4b37b6432bedc9f78588551604f934de"
     assert sha("requirements-dev.txt") == "51e4ef4a504dc59794e153e9e338a87fde4c75ae03efe11cbe53fffdb52d2b97"
@@ -273,4 +273,7 @@ def test_t7_pins():
     topics = sorted(set(re.findall(r'"(qe/[^"]+)"', src)))
     assert len(topics) == 34  # v1.27: 33 literals + the relay/{rid}/state template (16 exact subs)
     assert all(t.startswith("qe/asteroid-m/") or t == "qe/apocalypse/status" for t in topics)  # = main
-    assert not re.search(r"\.publish\(|relay/(\+|#)|/set\b", (ROOT / "app/main.py").read_text() + src)
+    # v1.36: /set command path is in relay_command.py; main may reference the route.
+    blob = (ROOT / "app/main.py").read_text() + src
+    assert not re.search(r"\.publish\(|relay/(\+|#)|will=", blob)
+    assert "/set" not in (ROOT / "app/mqtt_cache.py").read_text()
