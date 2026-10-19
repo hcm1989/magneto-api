@@ -1614,6 +1614,7 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                 port=port,
                 username=username,
                 password=password,
+                identifier="magneto-api",  # v1.36: distinct from magneto-api-relay-cmd
                 keepalive=10,
             ) as client:
                 for topic in TOPICS:

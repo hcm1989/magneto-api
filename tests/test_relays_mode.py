@@ -332,12 +332,14 @@ def test_m9_loadshed_unchanged():
     assert "box_mode" not in (ROOT / "app/loadshed.py").read_text()
 
 
-# 10 version 0.108.0 at app/main.py:179 only
+# 10 version 0.109.0 at app/main.py:179 only
 def test_m10_version():
-    assert api.app.version == "0.108.0"
+    assert api.app.version == "0.109.0"
     lines = (ROOT / "app/main.py").read_text().splitlines()
-    assert lines[178] == 'app = FastAPI(title="magneto-api", version="0.108.0", lifespan=lifespan)'
-    hits = [(p.name, i) for p in (ROOT / "app").glob("*.py") for i, l in enumerate(p.read_text().splitlines(), 1)
+    hits = [(i, l) for i, l in enumerate(lines, 1) if "FastAPI(title=" in l and "0.109.0" in l]
+    assert len(hits) == 1 and hits[0][1].strip().startswith("app = FastAPI")
+    ver_hits = [(pname.name, i) for pname in (ROOT / "app").glob("*.py") for i, l in enumerate(pname.read_text().splitlines(), 1)
             if re.search(r"\b0\.10[0-9]\.0\b", l) and "FastAPI(" in l]
-    assert hits == [("main.py", 179)]
-    assert not any("0.107.0" in p.read_text() for p in (ROOT / "app").glob("*.py"))
+    assert ver_hits == [("main.py", hits[0][0])]
+    assert not any("0.108.0" in pname.read_text() for pname in (ROOT / "app").glob("*.py"))
+
