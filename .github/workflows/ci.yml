@@ -37,8 +37,10 @@ jobs:
           if grep -rnEi '\.publish\(' app/ | grep -v 'app/relay_command.py:'; then
             echo ".publish( outside relay_command.py"; exit 1
           fi
-          if grep -rnEi 'retain\s*=\s*True' app/; then
-            echo "retain=True found (must stay False on set)"; exit 1
+          # retain=True on the *set publish* path only (relay_command). mqtt_cache ingest of
+          # retained leaves uses retain=True as a read-side flag and must stay allowed.
+          if grep -rnEi 'retain\s*=\s*True' app/relay_command.py; then
+            echo "retain=True in relay_command.py (must stay False on set)"; exit 1
           fi
           if grep -rnE 'relay/00/set' app/; then
             echo "KB 00 set topic must not appear"; exit 1
