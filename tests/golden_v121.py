@@ -37,10 +37,11 @@ if __name__ == "__main__":
     from app.main import app
 
     c = TestClient(app)
-    if sys.argv[1:] == ["openapi"]:
-        print(json.dumps(c.get("/openapi.json").json(), indent=0, sort_keys=True))
-        raise SystemExit(0)
     tok = g10.os.environ["MAGNETO_API_TOKEN"]
+    if sys.argv[1:] == ["openapi"]:  # v1.43: /openapi.json is behind the bearer token
+        r = c.get("/openapi.json", headers={"Authorization": f"Bearer {tok}"})
+        print(json.dumps(r.json(), indent=0, sort_keys=True))
+        raise SystemExit(0)
     a = dump(c, tok)
     time.sleep(1.2)
     b = dump(c, tok)

@@ -464,7 +464,7 @@ done
 # Optional: flip one of D1–D4 on the panel and re-run both (Sentinel polls ~1 s).
 curl -sS -i $B/telemetry/sabretooth/sentinel/d1                                # 401 without token
 curl -sS -i -H "Authorization: Bearer wrong" $B/telemetry/sabretooth/sentinel/d1   # 401 wrong token
-curl -sS $B/openapi.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])'   # 0.29.0
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/openapi.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])'   # 0.29.0
 # Regression — existing routes unchanged:
 curl -sS $B/health; echo                                                       # {"status":"ok"}
 for p in sabretooth/sentinel/door sabretooth/sentinel/manual sabretooth/sentinel/auto sabretooth/sentinel/cmd-230v \
@@ -490,7 +490,7 @@ done
 # Optional: flip D5 / D6 / D7 / KB on the panel (P05 / P06 / P07 / P04) and re-run both within ~1 s.
 curl -sS -i $B/telemetry/sabretooth/sentinel/kb                                   # 401 without token
 curl -sS -i -H "Authorization: Bearer wrong" $B/telemetry/sabretooth/sentinel/kb  # 401 wrong token
-curl -sS $B/openapi.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])'   # 0.32.0
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/openapi.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])'   # 0.32.0
 # Regression — /health plus all 16 existing telemetry routes unchanged:
 curl -sS $B/health; echo                                                          # {"status":"ok"}
 for p in mystique/power mystique/voltage mystique/current mystique/frequency mystique/energy \
@@ -523,7 +523,7 @@ done
 # Optional: flip D8 (P17) / D9 (P16) on the panel and re-run both within ~1 s.
 curl -sS -i $B/telemetry/sabretooth/sentinel/d8                                   # 401 without token
 curl -sS -i -H "Authorization: Bearer wrong" $B/telemetry/sabretooth/sentinel/d9  # 401 wrong token
-curl -sS $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.35.0 23 22
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.35.0 23 22
 # Regression:
 curl -sS $B/health; echo                                                          # {"status":"ok"}
 for p in sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sabretooth/sentinel/d4 \
@@ -556,7 +556,7 @@ B=http://192.168.68.109:8000
 MAGNETO_API_TOKEN=…   # same value as in /etc/magneto-api.env; never commit
 H="Authorization: Bearer $MAGNETO_API_TOKEN"
 curl -sS $B/health; echo                                 # {"status":"ok","mqtt":"up","mqtt_down_for_s":null}
-curl -sS $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.54.0 33 32
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.54.0 33 32
 curl -sS -o /dev/null -w '%{http_code}\n' $B/telemetry/sabretooth/status   # 401 without token
 
 # 1. Relay script (stdlib only; the exact file proven on the box)
@@ -708,7 +708,7 @@ for p in mystique/power mystique/voltage mystique/current mystique/frequency mys
          sabretooth/sentinel/k6 sabretooth/sentinel/k7 sabretooth/sentinel/k8 sabretooth/sentinel/k9 sabretooth/sentinel/id1; do
   curl -sS -w ' %{http_code}\n' -H "$H" $B/telemetry/$p; done
 curl -sS -o /dev/null -w '%{http_code}\n' $B/telemetry/mystique/power             # 401 without token
-curl -sS $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.50.0 33 32
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.50.0 33 32
 # 3. Retain flag on the Pi's Mosquitto (read-only): first line "1 <value>" (retained), next live line "0 <value>"
 mosquitto_sub -h 192.168.68.109 -p 1883 -t qe/asteroid-m/mystique/power_w -F '%r %p' -C 2
 # If the broker requires auth, add: -u "$MQTT_USER" -P "$MQTT_PASSWORD"  (values from /etc/magneto-api.env; never commit)
@@ -745,7 +745,7 @@ done
 # If the broker requires auth, add: -u "$MQTT_USER" -P "$MQTT_PASSWORD"  (values from /etc/magneto-api.env; never commit)
 curl -sS -i $B/telemetry/sabretooth/sentinel/k5                                    # 401 without token
 curl -sS -i -H "Authorization: Bearer wrong" $B/telemetry/sabretooth/sentinel/id1  # 401 wrong token
-curl -sS $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.41.0 33 32
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.41.0 33 32
 journalctl -u magneto-api -n 50 --no-pager | grep 'topics='                        # 33 topics listed
 # Regression:
 curl -sS $B/health; echo                                                           # {"status":"ok"}
@@ -794,7 +794,7 @@ done
 # (K1 = P15, K2 = P14, K3 = P13, K4 = P12) and re-run the loop within ~1 s — only that leaf flips.
 curl -sS -i $B/telemetry/sabretooth/sentinel/k1                                  # 401 without token
 curl -sS -i -H "Authorization: Bearer wrong" $B/telemetry/sabretooth/sentinel/k4 # 401 wrong token
-curl -sS $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.38.0 27 26
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/openapi.json | python3 -c 'import json,sys;d=json.load(sys.stdin);p=d["paths"];print(d["info"]["version"],len(p),sum(k.startswith("/telemetry/") for k in p))'   # 0.38.0 27 26
 # Regression:
 curl -sS $B/health; echo                                                          # {"status":"ok"}
 for p in sabretooth/sentinel/d1 sabretooth/sentinel/d2 sabretooth/sentinel/d3 sabretooth/sentinel/d4 \
@@ -946,3 +946,25 @@ R2, API read-only first. Paper `/workspace/v130-relay-mode-api/paper.md` (Helder
 - Per Daniel, mode is Magneto decision logic and the firmware stays a plain executor. The selector is not proven to gate coils in hardware, so clients must never imply that it blocks or enables a coil.
 
 **Tests:** `tests/test_relays_mode.py`: 15 tests, all on the fake broker on 127.0.0.1.
+
+## v1.43 — `/openapi.json` behind the API bearer token; docs off (0.110.0)
+
+- `GET /openapi.json` now needs `Authorization: Bearer <MAGNETO_API_TOKEN>` (the same `require_bearer_token` as telemetry):
+  - no header → `401` `Missing or invalid Authorization header` + `WWW-Authenticate: Bearer`;
+  - wrong token → `401` `Invalid token`;
+  - token not configured → `500`;
+  - right token → `200`, the same schema as before (`app.openapi()`), byte-identical apart from `info.version`. `HEAD` is now `405` (GET only).
+- `/docs`, `/redoc` and `/docs/oauth2-redirect` are **off** (`404`, with or without a token): `FastAPI(..., openapi_url=None, docs_url=None, redoc_url=None)`. A browser cannot send the bearer header, and the pages loaded JS from a CDN.
+- `/health` is unchanged and still public: `{"status":"ok"}` (+ `mqtt` / `mqtt_down_for_s`), **no version field**. The served version is read from the authed `/openapi.json`.
+- Read the version without putting the token in argv or history: send the header as curl config on stdin (`printf` is a shell builtin, so the token never shows in `ps`). The older ready-when lines above use this form too.
+
+```bash
+B=http://192.168.68.109:8000
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/openapi.json | python3 -c 'import json,sys; print(json.load(sys.stdin)["info"]["version"])'   # 0.110.0
+curl -sS -o /dev/null -w '%{http_code}\n' $B/openapi.json   # 401
+curl -sS -o /dev/null -w '%{http_code}\n' $B/docs           # 404
+```
+
+- No new routes besides the hidden schema route (`include_in_schema=False`), no new topics, no publish, no new deps; magneto-web and magneto-desktop never called these paths. `pyproject.toml` stays 0.11.0.
+- Pi prove steps (Helder): `[P0]` / `[P1]` / `[P2]` in the v1.43 paper (token read from `/etc/magneto-api.env`, header via `curl -K -` on stdin).
+- **Tests:** `tests/test_docs_auth.py` (D1–D9). The 11 existing schema reads send the bearer header. The 4 golden comparisons assert the `docs|` keys are now `[404, "application/json", null]`, with the fixtures untouched.

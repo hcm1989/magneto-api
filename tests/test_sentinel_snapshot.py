@@ -228,15 +228,18 @@ def test_t7_existing_responses_byte_identical():
     assert g10.existing_gets(api.app) == golden["routes"]  # same route list, /inputs included
     assert "/telemetry/sabretooth/sentinel/inputs" in golden["routes"] and len(golden["routes"]) == 47
     now = g10.dump(c, TOKEN)
+    for k in ("docs|/docs", "docs|/docs/oauth2-redirect", "docs|/redoc"):  # v1.43: docs off (fixture keeps 200)
+        assert now[k] == [404, "application/json", None]
+        now[k] = golden["bodies"][k]
     diff = [k for k in golden["bodies"] if golden["bodies"][k] != now.get(k)]
     assert diff == [] and set(now) == set(golden["bodies"]), diff[:5]
 
 
 def test_t7_openapi_only_new_path_and_version_differ():
     main = json.loads((ROOT / "tests/fixtures/v110_openapi_main.json").read_text())
-    now = TestClient(api.app).get("/openapi.json").json()
+    now = TestClient(api.app).get("/openapi.json", headers=H).json()
     assert main["info"] == {"title": "magneto-api", "version": "0.102.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.109.0"}  # v1.19, v1.21
+    assert now["info"] == {"title": "magneto-api", "version": "0.110.0"}  # v1.19, v1.21
     assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/snapshot", "/telemetry/mystique/energy/snapshot", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
@@ -246,7 +249,7 @@ def test_t7_openapi_only_new_path_and_version_differ():
 
 # --- T8 pins -------------------------------------------------------------------------------
 def test_t8_pins():
-    assert api.app.version == "0.109.0"  # v1.21
+    assert api.app.version == "0.110.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     gets = sorted(r.path for r in api.app.routes if "GET" in getattr(r, "methods", set()) and r.path.startswith("/telemetry/sabretooth/sentinel/"))
     assert P in gets and len(gets) == 26  # 24 leaves + inputs + snapshot
