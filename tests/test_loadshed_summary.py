@@ -74,7 +74,7 @@ def test_route_auth_get_only_and_shape(monkeypatch, tmp_path):
                       "held_s", "last_would_shed"}
     assert list(d["held_s"]) == REASONS
     assert d["would_shed"] == {"total": 0, "by_k": {}} and d["last_would_shed"] is None
-    paths = c.get("/openapi.json").json()["paths"]
+    paths = c.get("/openapi.json", headers=AUTH).json()["paths"]
     assert set(paths[URL]) == {"get"}
 
 

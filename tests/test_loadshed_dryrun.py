@@ -532,7 +532,7 @@ def test_endpoint_auth_and_get_only(monkeypatch, tmp_path):
     assert set(body) == {"mode", "config_error", "table_n", "gate", "raised", "by", "value",
                          "would_shed", "sheds_last_hour", "dryrun"}
     assert body["table_n"] == 3
-    paths = c.get("/openapi.json").json()["paths"]
+    paths = c.get("/openapi.json", headers=AUTH).json()["paths"]
     assert [p for p in paths if p.startswith("/loadshed")] == ["/loadshed/dryrun", "/loadshed/dryrun/summary"]
     assert set(paths["/loadshed/dryrun"]) == {"get"}
 
@@ -548,7 +548,7 @@ def test_events_route_carries_loadshed_entries(monkeypatch, tmp_path):
 
 
 def test_version_is_0_100_0():
-    assert api.app.version == "0.109.0"
+    assert api.app.version == "0.110.0"
 
 
 def test_vi_inert_while_power_fresh_and_low(monkeypatch, tmp_path):

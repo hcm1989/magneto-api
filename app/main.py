@@ -177,7 +177,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.109.0", lifespan=lifespan)
+app = FastAPI(title="magneto-api", version="0.110.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -190,6 +190,12 @@ async def health() -> dict[str, object]:
         "mqtt": "up" if down is None else "down",
         "mqtt_down_for_s": None if down is None else round(down),
     }
+
+
+@app.get("/openapi.json", include_in_schema=False)
+async def openapi_json(_: None = Depends(require_bearer_token)) -> JSONResponse:
+    """v1.43: the schema behind the API bearer token; /docs, /redoc, /docs/oauth2-redirect are off (404)."""
+    return JSONResponse(app.openapi())
 
 
 @app.get("/telemetry/mystique/power")

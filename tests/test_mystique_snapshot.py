@@ -308,15 +308,18 @@ def test_t6_existing_responses_byte_identical():
     assert g13.existing_gets(api.app) == golden["routes"] and len(golden["routes"]) == 48
     assert "/telemetry/sabretooth/sentinel/snapshot" in golden["routes"] and P not in golden["routes"]
     now = g13.dump(c, TOKEN)
+    for k in ("docs|/docs", "docs|/docs/oauth2-redirect", "docs|/redoc"):  # v1.43: docs off (fixture keeps 200)
+        assert now[k] == [404, "application/json", None]
+        now[k] = golden["bodies"][k]
     diff = [k for k in golden["bodies"] if golden["bodies"][k] != now.get(k)]
     assert diff == [] and set(now) == set(golden["bodies"]), diff[:5]
 
 
 def test_t6_openapi_only_new_path_and_version_differ():
     main = json.loads((ROOT / "tests/fixtures/v113_openapi_main.json").read_text())
-    now = TestClient(api.app).get("/openapi.json").json()
+    now = TestClient(api.app).get("/openapi.json", headers=H).json()
     assert main["info"] == {"title": "magneto-api", "version": "0.103.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.109.0"}  # v1.19, v1.21
+    assert now["info"] == {"title": "magneto-api", "version": "0.110.0"}  # v1.19, v1.21
     assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/energy/snapshot", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
@@ -326,7 +329,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
 
 # --- T7 pins -----------------------------------------------------------------------------------------
 def test_t7_pins():
-    assert api.app.version == "0.109.0"  # v1.21
+    assert api.app.version == "0.110.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     writes = sorted([r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}])
     assert writes == ["/control/sabretooth/relays/{rid}"]  # v1.36 R3
