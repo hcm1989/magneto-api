@@ -181,6 +181,7 @@ Mystique publishes `power_w` every ~2 s since v0.89 (`mystique@cce003d` `lib/pol
 | `GET` | `/telemetry/mystique/energy/today` | Bearer | v0.73 whole-kWh today/yesterday |
 | `GET` | `/telemetry/mystique/energy/bill-check` | Bearer | v0.75 bills.json vs midnight snapshots |
 | `GET` | `/telemetry/sabretooth/status` | Bearer | MQTT `qe/asteroid-m/sabretooth/status` (@`3141b0b`) → `{"status":"online"\|"offline"}` |
+| `GET` | `/telemetry/sabretooth/link-health` | Bearer | v1.44 Sabretooth link health from the same status topic → `state` + transitions / time per 1 h and 24 h window + `totals` + `api_mqtt` (always 200; memory only; see v1.44) |
 | `GET` | `/telemetry/sabretooth/dht` | Bearer | MQTT DHT temp/humidity (@`a9bf6e1`) → `{"temperature_c": N, "humidity_pct": N}` |
 | `GET` | `/telemetry/sabretooth/sentinel/door` | Bearer | MQTT `.../sentinel/door` → `{"door":"OPEN"\|"CLOSED"}` |
 | `GET` | `/telemetry/sabretooth/sentinel/manual` | Bearer | MQTT `.../sentinel/manual` → `{"manual":"ON"\|"OFF"}` |
@@ -968,3 +969,26 @@ curl -sS -o /dev/null -w '%{http_code}\n' $B/docs           # 404
 - No new routes besides the hidden schema route (`include_in_schema=False`), no new topics, no publish, no new deps; magneto-web and magneto-desktop never called these paths. `pyproject.toml` stays 0.11.0.
 - Pi prove steps (Helder): `[P0]` / `[P1]` / `[P2]` in the v1.43 paper (token read from `/etc/magneto-api.env`, header via `curl -K -` on stdin).
 - **Tests:** `tests/test_docs_auth.py` (D1–D9). The 11 existing schema reads send the bearer header. The 4 golden comparisons assert the `docs|` keys are now `[404, "application/json", null]`, with the fixtures untouched.
+
+## v1.44 — `GET /telemetry/sabretooth/link-health` (0.111.0)
+
+Read-only Sabretooth MQTT link health from what magneto-api already receives on `qe/asteroid-m/sabretooth/status` (retained birth `online` + LWT `offline`, QoS 1; contract v0.1 @`3141b0b`). Bearer token like the other telemetry routes; **always 200** when authorized (401 without/with a wrong token, 500 if the token is not configured).
+
+- **Memory only.** Counters start at process start (`counter.boot_t`, the same `_boot_t` as `/telemetry/mystique/ingest`) and reset on restart. Nothing goes into `state.json`.
+- **Counted transition:** a live (`retain=0`) payload that is not the first status since the API's last connect and differs from the last known state. **Baseline** (never counted): `retain=1`, or the first status since connect (same rule as the `/events` log). A baseline sets `since` to null.
+- **No debounce** (unlike `/events`, which drops a reversal inside 10 s). Use this route, not `/events`, for churn.
+- `totals.repeat_online` / `repeat_offline`: a live payload equal to the current state. `repeat_online` depends on Sabretooth firmware publishing a birth on every connect (sabretooth `src/mqtt_status.cpp:98` @`c080afcd`); the contract does not guarantee it. **It is not a reconnect count.**
+- `totals.changed_across_api_gap`: +1 when the first status after an API link gap differs from the state before the gap. A **lower bound**: at least 1, possibly 0 if it flapped back.
+- `windows["1h"|"24h"]`: transitions and `online_s` / `offline_s` / `unknown_s` (they add up to `window_s`; `unknown_s` covers time before the counter start, before the first status, during API link gaps and after a reconnect until the first status), `api_link_down_s`, `covered_s`, `complete`. `24h.sessions`: complete online sessions (counted `offline->online` to the next counted `online->offline`, no API gap in between) that ended in the window: `complete`, `last_s`, `min_s`, `median_s`, `max_s`.
+- `state`: `unknown`/`never_seen` before the first status; `stale`/`api_mqtt_link_down` once the API's own MQTT link has been down for `MAGNETO_LINK_GRACE_S` (at once when it is <= 0); `stale`/`not_seen_since_reconnect` after a reconnect until the first status; otherwise the last known `online`/`offline`. No age TTL.
+- Durations use the monotonic clock (immune to NTP jumps); times are shown as epoch `*_t` and ISO in `MAGNETO_TZ`. Bounded memory: one ring of 8192 entries (`ring.cap`, fixed in code); `ring.truncated_24h` marks a 24 h window that lost entries to the cap (`24h.complete: false`); `totals` stay exact.
+- **Limits:** a stray `offline` delivered after a newer birth shows Sabretooth offline, and counts a transition, until its next birth. The LWT can arrive up to ~45 s after the loss.
+- No new topic, subscription or publish (49 exact topics, `SubscribeOnlyClient`); no Mosquitto, HA or contract change; no new env vars or deps. `pyproject.toml` stays 0.11.0.
+
+```bash
+B=http://192.168.68.109:8000
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/telemetry/sabretooth/link-health | python3 -m json.tool
+curl -sS -o /dev/null -w '%{http_code}\n' $B/telemetry/sabretooth/link-health   # 401
+```
+
+- **Tests:** `tests/test_sabretooth_link.py` (paper §7.1 items 1–20, worker path + fake clocks + fake broker on 127.0.0.1). Version pins 0.110.0 -> 0.111.0 and the four "new paths" sets gain this path; fixtures untouched.

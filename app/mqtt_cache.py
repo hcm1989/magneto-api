@@ -7,6 +7,8 @@ v0.72: optional JSON persistence (MAGNETO_STATE_PATH) for the six TTL leaves, po
 v0.73: energy today baselines (optional energy_day in state.json; schema_version 1).
 v0.80: optional energy_hours sibling (today+yesterday buckets; schema_version 1).
 v0.85: optional energy_days sibling (sealed Lisbon days, cap 62; schema_version 1).
+v1.44: in-memory Sabretooth link-health tracker (app/sabretooth_link.py) fed by the status
+       branch and the link up/down hooks. Not persisted; no new topic.
 """
 from __future__ import annotations
 
@@ -23,6 +25,7 @@ from app import loadshed as _ls
 from app import loadshed_config as _lscfg
 from app import loadshed_summary as _lssum
 from app.mqtt_subscribe_only import SubscribeOnlyClient
+from app.sabretooth_link import SabretoothLinkTracker
 
 log = logging.getLogger("magneto_api.mqtt")
 
@@ -432,6 +435,8 @@ DEVICE_DEBOUNCE_S = 10.0
 EVENTS_TICK_S = 5.0
 _boot_t: float = time.time()
 _boot_mono: float = time.monotonic()  # v0.82: uptime_s (Pi NTP wall jumps)
+# v1.44: Sabretooth link health (memory only; counter start = _boot_t / _boot_mono)
+_st_link = SabretoothLinkTracker(_boot_mono, _boot_t)
 _events: deque[dict[str, object]] = deque(maxlen=EVENTS_MAXLEN)
 _event_last_state: dict[str, str] = {}  # key -> last *logged* state (dedupe)
 # MQTT link event state
@@ -555,6 +560,25 @@ async def get_ingest_health_snapshot() -> dict[str, object]:
         "rebaseline": energy["rebaseline"],
         "live_age_s": ages,
     }
+
+
+async def get_sabretooth_link_snapshot() -> dict[str, object]:
+    """v1.44: lock-safe Sabretooth link-health body (no I/O, no await inside lock)."""
+    from app import energy_today as et
+
+    tz = et.load_zone()
+    grace = link_grace_s()
+    async with _lock:
+        now_mono = _clock()
+        now_wall = time.time()
+        return _st_link.snapshot(
+            now_mono,
+            now_wall,
+            link_down_for_s(),
+            grace,
+            tz,
+            last_live_wall=_live_wall_at.get(STATUS_TOPIC),
+        )
 
 
 # v1.06: the 11 Sentinel inputs the clients' 5 s inputs line reads (K1–K9 + manual/auto).
@@ -858,6 +882,7 @@ def _mark_link_up() -> None:
     _mqtt_down_event_t = None
     _link_down_since = None
     _link_down_wall = None
+    _st_link.on_api_link_up(up_mono, up_t)  # v1.44
     # Next status message per device key (retained replay or first live) = silent baseline
     for dkey in ("sabretooth", "apocalypse"):
         _device_seen_since_connect[dkey] = False
@@ -892,6 +917,7 @@ def _mark_link_down() -> None:
     if _link_down_since is None:
         _link_down_since = _clock()
         _link_down_wall = time.time()
+        _st_link.on_api_link_down(_link_down_since, _link_down_wall)  # v1.44: up -> down only
     # Cancel pending device debounces — link cut should not emit device flaps
     for key in ("sabretooth", "apocalypse"):
         task = _device_pending_tasks.get(key)
@@ -1650,8 +1676,12 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                     elif topic == STATUS_TOPIC:
                         if raw not in ("online", "offline"):
                             log.warning("ignore bad sabretooth status payload: %r", raw)
+                            _st_link.on_rejected()  # v1.44
                             continue
+                        # v1.44: read before _note_device_status sets it
+                        first = not _device_seen_since_connect["sabretooth"]
                         await _set_status(raw)
+                        _st_link.on_status(raw, bool(message.retain), first, _clock(), time.time())
                         _note_device_status("sabretooth", raw, live=not message.retain)
                         log.debug("cached sabretooth status=%s", raw)
                     elif topic == DHT_TEMP_TOPIC:
@@ -2356,6 +2386,7 @@ def reset_for_tests() -> None:
     _relay_reject_warn_mono.clear()
     _boot_t = time.time()
     _boot_mono = time.monotonic()
+    _st_link.reset(_boot_mono, _boot_t)  # v1.44: link down until connect, as above
     _loadshed_reset()
 
 

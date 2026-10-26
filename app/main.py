@@ -49,6 +49,7 @@ v0.100: GET /loadshed/dryrun/summary — today + yesterday (MAGNETO_TZ local day
        reason. Optional state.json key loadshed_summary. /loadshed/dryrun body unchanged.
 v1.13: GET /telemetry/mystique/snapshot — Mystique's five leaves in one lock-consistent read
        (null + link_down / stale[leaf] = the single route's 504 detail). No new topics.
+v1.44: GET /telemetry/sabretooth/link-health — read-only Sabretooth link health (memory only).
 """
 from __future__ import annotations
 
@@ -177,7 +178,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.110.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.111.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -510,6 +511,26 @@ async def sabretooth_status(_: None = Depends(require_bearer_token)) -> dict[str
         )
     _require_link("sabretooth status")
     return {"status": value}
+
+
+@app.get("/telemetry/sabretooth/link-health")
+async def sabretooth_link_health(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.44: read-only Sabretooth link health from qe/asteroid-m/sabretooth/status
+    (retained birth + LWT, QoS 1; contract v0.1 @3141b0b). Always 200 when authorized.
+    Memory counters reset on process restart; nothing is persisted.
+    Limit: a stray 'offline' delivered after a newer birth shows Sabretooth offline, and
+    counts a transition, until its next birth. The LWT can arrive up to ~45 s after the loss.
+    repeat_online depends on Sabretooth firmware publishing a birth on every connect
+    (sabretooth src/mqtt_status.cpp:98 @c080afcd). The MQTT contract does not guarantee it.
+    It is not a reconnect count.
+    changed_across_api_gap is a lower bound: at least 1, possibly 0 if it flapped back.
+    A gap that ends in the same state counts 0 even if Sabretooth flapped during it.
+    """
+    from app.mqtt_cache import get_sabretooth_link_snapshot
+
+    return await get_sabretooth_link_snapshot()
 
 
 @app.get("/telemetry/sabretooth/dht")

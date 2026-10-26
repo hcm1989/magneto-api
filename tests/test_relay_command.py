@@ -202,7 +202,7 @@ def test_never_returns_confirmed(pub, monkeypatch):
 def test_version_bumped_pyproject_untouched():
     import re
     root = Path(__file__).resolve().parents[1]
-    assert api.app.version == "0.110.0"
+    assert api.app.version == "0.111.0"
     assert re.search(r'^version = "0\.11\.0"$', (root / "pyproject.toml").read_text(), re.M)
 
 
