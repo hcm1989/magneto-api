@@ -239,7 +239,7 @@ def test_bill_our_kwh_uses_wh_delta(tmp_path, monkeypatch, client):
 
 def test_openapi_version_079(client):
     r = client.get("/openapi.json", headers=_auth())
-    assert r.json()["info"]["version"] == "0.110.0"
+    assert r.json()["info"]["version"] == "0.111.0"
 
 
 def test_kwh_tenths_half_up_matches_bill():

@@ -344,8 +344,8 @@ def test_t6_openapi_only_new_path_and_version_differ():
     main = json.loads(raw)
     now = TestClient(api.app).get("/openapi.json", headers=H).json()
     assert main["info"] == {"title": "magneto-api", "version": "0.104.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.110.0"}  # v1.21
-    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}"} and set(main["paths"]) <= set(now["paths"])
+    assert now["info"] == {"title": "magneto-api", "version": "0.111.0"}  # v1.21
+    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}", "/telemetry/sabretooth/link-health"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
     rest = lambda d: {k: v for k, v in d.items() if k not in ("info", "paths")}
@@ -354,7 +354,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
 
 # --- T7 pins --------------------------------------------------------------------------------------------
 def test_t7_pins():
-    assert api.app.version == "0.110.0"  # v1.21
+    assert api.app.version == "0.111.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     writes = sorted([r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}])
     assert writes == ["/control/sabretooth/relays/{rid}"]  # v1.36 R3
@@ -377,7 +377,7 @@ BUILDERS = {
     "app/energy_today.py": "1deac6c68535a2ec3df88ca2bb8b6fce24b77bf884b472b5dbae18c3a0dda078",
     "app/energy_hours.py": "bc05021fa905bb0a1594a6e8be9669f59dc90c5adf7cbb505a6ca00ff4315011",
     "app/energy_days.py": "d1f67413901ff570630cb5174715279b13e15325b8c41ba9209835667903810b",
-    "app/mqtt_cache.py": "b85394c2532f0998704031a812237b91615ae392f51c5db56fc7aec06dc73f04",  # v1.36: identifier=magneto-api on SubscribeOnlyClient
+    "app/mqtt_cache.py": "371467a1e5fef3aeede4ad46f755436604e5442e4a30ded79390a289dc968f52",  # v1.36: identifier=magneto-api on SubscribeOnlyClient; v1.44: + Sabretooth link-health hooks (builders untouched)
 }
 
 
