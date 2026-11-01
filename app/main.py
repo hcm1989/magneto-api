@@ -50,6 +50,7 @@ v0.100: GET /loadshed/dryrun/summary — today + yesterday (MAGNETO_TZ local day
 v1.13: GET /telemetry/mystique/snapshot — Mystique's five leaves in one lock-consistent read
        (null + link_down / stale[leaf] = the single route's 504 detail). No new topics.
 v1.44: GET /telemetry/sabretooth/link-health — read-only Sabretooth link health (memory only).
+v1.50: GET /telemetry/leaves/age and GET /telemetry/sabretooth/dht/stats — read-only, memory only.
 """
 from __future__ import annotations
 
@@ -178,7 +179,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.111.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.112.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -531,6 +532,41 @@ async def sabretooth_link_health(
     from app.mqtt_cache import get_sabretooth_link_snapshot
 
     return await get_sabretooth_link_snapshot()
+
+
+@app.get("/telemetry/leaves/age")
+async def leaves_age(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.50: read-only age of the last live (retain=0) payload on each of the 49 subscribed topics,
+    a live payload count per topic, and a per-device rollup (newest / oldest leaf age).
+    Always 200 when authorized. age_s null = no live payload since the API started (retained
+    replays are not counted). Memory only; counters reset on process restart. No 504.
+    """
+    from app.mqtt_cache import get_leaves_age_snapshot
+
+    return await get_leaves_age_snapshot()
+
+
+@app.get("/telemetry/sabretooth/dht/stats")
+async def sabretooth_dht_stats(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.50: read-only Sabretooth DHT stats over the last 1 h and 24 h (live samples only):
+    min / max (with time) / mean / last per field, sample count, largest gap between live
+    temperature samples. 401 -> 503 no live dht samples yet. No 504: past samples stay valid
+    during outages; see last.age_s and api_mqtt. Memory only; resets on process restart.
+    A DHT11 reading is the air at the sensor inside the panel, not room ambient.
+    """
+    from app.mqtt_cache import get_dht_stats_snapshot
+
+    body = await get_dht_stats_snapshot()
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no live dht samples yet",
+        )
+    return body
 
 
 @app.get("/telemetry/sabretooth/dht")
