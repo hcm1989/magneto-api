@@ -9,6 +9,8 @@ v0.80: optional energy_hours sibling (today+yesterday buckets; schema_version 1)
 v0.85: optional energy_days sibling (sealed Lisbon days, cap 62; schema_version 1).
 v1.44: in-memory Sabretooth link-health tracker (app/sabretooth_link.py) fed by the status
        branch and the link up/down hooks. Not persisted; no new topic.
+v1.50: per-topic live counts + Sabretooth DHT window stats (app/leaf_health.py), fed where every
+       valid live payload is stamped. Not persisted; no new topic; TOPICS unchanged.
 """
 from __future__ import annotations
 
@@ -26,6 +28,7 @@ from app import loadshed_config as _lscfg
 from app import loadshed_summary as _lssum
 from app.mqtt_subscribe_only import SubscribeOnlyClient
 from app.sabretooth_link import SabretoothLinkTracker
+from app import leaf_health as _lh
 
 log = logging.getLogger("magneto_api.mqtt")
 
@@ -437,6 +440,8 @@ _boot_t: float = time.time()
 _boot_mono: float = time.monotonic()  # v0.82: uptime_s (Pi NTP wall jumps)
 # v1.44: Sabretooth link health (memory only; counter start = _boot_t / _boot_mono)
 _st_link = SabretoothLinkTracker(_boot_mono, _boot_t)
+_live_count: dict[str, int] = {}  # v1.50: valid live (retain=0) payloads per topic since start
+_dht_stats = _lh.DhtStats(_boot_mono, _boot_t)  # v1.50
 _events: deque[dict[str, object]] = deque(maxlen=EVENTS_MAXLEN)
 _event_last_state: dict[str, str] = {}  # key -> last *logged* state (dedupe)
 # MQTT link event state
@@ -560,6 +565,40 @@ async def get_ingest_health_snapshot() -> dict[str, object]:
         "rebaseline": energy["rebaseline"],
         "live_age_s": ages,
     }
+
+
+async def get_leaves_age_snapshot() -> dict[str, object]:
+    """v1.50: lock-safe per-topic live ages and counts (no I/O, no await inside lock)."""
+    from app import energy_today as et
+
+    tz = et.load_zone()
+    grace = link_grace_s()
+    async with _lock:
+        return _lh.leaves_age_body(
+            TOPICS,
+            dict(_live_at),
+            dict(_live_wall_at),
+            dict(_live_count),
+            now_mono=_clock(),
+            now_wall=time.time(),
+            start_mono=_boot_mono,
+            start_wall=_boot_t,
+            link_down_for_s=link_down_for_s(),
+            grace_s=grace,
+            tz=tz,
+        )
+
+
+async def get_dht_stats_snapshot() -> dict[str, object] | None:
+    """v1.50: lock-safe DHT window stats; None when no live DHT sample since start."""
+    from app import energy_today as et
+
+    tz = et.load_zone()
+    grace = link_grace_s()
+    async with _lock:
+        if not _dht_stats.has_samples():
+            return None
+        return _dht_stats.snapshot(_clock(), time.time(), link_down_for_s(), grace, tz)
 
 
 async def get_sabretooth_link_snapshot() -> dict[str, object]:
@@ -1450,6 +1489,16 @@ def _note_dht_raw(*, temp_raw: str | None = None, hum_raw: str | None = None, re
 
 def _stamp_live_wall(topic: str) -> None:
     _live_wall_at[topic] = time.time()
+    _note_live_v150(topic)
+
+
+def _note_live_v150(topic: str) -> None:
+    """v1.50: count the live payload; feed DHT stats. Called right after both live stamps."""
+    _live_count[topic] = _live_count.get(topic, 0) + 1
+    if topic == DHT_TEMP_TOPIC and _last_temperature_c is not None:
+        _dht_stats.on_sample("temperature_c", _last_temperature_c, _live_at[topic], _live_wall_at[topic])
+    elif topic == DHT_HUM_TOPIC and _last_humidity_pct is not None:
+        _dht_stats.on_sample("humidity_pct", _last_humidity_pct, _live_at[topic], _live_wall_at[topic])
 
 
 
@@ -2387,6 +2436,8 @@ def reset_for_tests() -> None:
     _boot_t = time.time()
     _boot_mono = time.monotonic()
     _st_link.reset(_boot_mono, _boot_t)  # v1.44: link down until connect, as above
+    _live_count.clear()  # v1.50
+    _dht_stats.reset(_boot_mono, _boot_t)  # v1.50
     _loadshed_reset()
 
 

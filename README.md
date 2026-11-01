@@ -992,3 +992,61 @@ curl -sS -o /dev/null -w '%{http_code}\n' $B/telemetry/sabretooth/link-health   
 ```
 
 - **Tests:** `tests/test_sabretooth_link.py` (paper §7.1 items 1–20, worker path + fake clocks + fake broker on 127.0.0.1). Version pins 0.110.0 -> 0.111.0 and the four "new paths" sets gain this path; fixtures untouched.
+
+## v1.50 — `GET /telemetry/leaves/age` and `GET /telemetry/sabretooth/dht/stats` (0.112.0)
+
+Read-only, memory-only views of what magneto-api already receives. Bearer token like the other telemetry routes (`require_bearer_token`). No new topic, subscription or publish (49 exact topics, `SubscribeOnlyClient`); no Mosquitto, ACL, HA or contract change; no new env vars or deps. Counters start at process start (`counter.boot_t`, the same `_boot_t` as `/telemetry/sabretooth/link-health`) and reset on restart; nothing goes into `state.json`. `pyproject.toml` stays 0.11.0.
+
+### `GET /telemetry/leaves/age`
+
+Age of the last live payload on each of the 49 subscribed topics, a live count per topic, and a per-device rollup. **Always 200** when authorized; a leaf with no live payload since start has `age_s: null`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `schema_version` | int | 1 |
+| `as_of` / `as_of_t` | str ISO (MAGNETO_TZ) / float epoch | read time |
+| `counter.boot_t` / `.start` / `.uptime_s` | float / str / float | API process start; the same value in both new routes and in link-health. `memory_only: true`, `reset_on_restart: true` |
+| `api_mqtt.link` / `.down_for_s` / `.grace_s` | "up"\|"down" / float\|null / float | API's own broker session (`link_down_for_s` mqtt_cache.py:424, grace default 15 at :406) |
+| `devices.<mystique\|sabretooth\|apocalypse>` | object | `leaves` int, `heard_live` int, `newest_age_s` float\|null, `newest_leaf` str\|null, `oldest_age_s` float\|null (oldest **among those heard**) |
+| `leaves[]` (49, TOPICS order) | array | `device` str, `leaf` str (e.g. `power_w`, `dht/temperature`, `relay/04/state`), `topic` str, `live_count` int (valid retain=0 payloads since start), `last_live_at` str\|null, `last_live_at_t` float\|null, `age_s` float\|null (1 decimal) |
+
+### `GET /telemetry/sabretooth/dht/stats`
+
+Sabretooth DHT temperature / humidity over the last 1 h and 24 h from live samples kept in memory (ring of 10 800 per field, pruned at 24 h). 200 once a live DHT sample has arrived since start; **503** `{"detail":"no live dht samples yet"}` before that. `/telemetry/sabretooth/dht` is unchanged.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `schema_version`, `as_of`, `as_of_t`, `counter`, `api_mqtt` | as in A | |
+| `last.temperature_c` / `.humidity_pct` | float\|null | last live values |
+| `last.last_live_at` / `_t` / `.age_s` | str / float / float | last live DHT sample |
+| `windows.1h` / `windows.24h` | object | `window_s` int; `covered_s` float (time since start, capped at the window); `complete` bool (covered ≥ window **and** no ring truncation inside it); `max_gap_s` float\|null (largest gap between consecutive live temperature samples) |
+| `windows.*.temperature_c` / `.humidity_pct` | object | `samples` int, `min`/`max` float\|null, `min_at`/`max_at` str\|null (first time it was reached), `mean` float\|null (1 decimal), `last` float\|null |
+| `ring.cap` / `.kept_temperature_c` / `.kept_humidity_pct` / `.truncated_24h` | int / int / int / bool | 10 800 per field. Pruned at 24 h. Truncation sets `complete:false` |
+
+### Errors (both routes)
+
+| Code | When | Body / header |
+|---|---|---|
+| 401 | missing / non-Bearer header | `{"detail":"Missing or invalid Authorization header"}` + `WWW-Authenticate: Bearer` (auth.py:16-21) |
+| 401 | wrong token | `{"detail":"Invalid token"}` + `WWW-Authenticate: Bearer` (auth.py:22-28) |
+| 500 | `MAGNETO_API_TOKEN` not configured | `{"detail":"MAGNETO_API_TOKEN is not configured"}` (auth.py:10-15) |
+| 405 | POST/PUT/DELETE | FastAPI default |
+| 503 | **dht/stats only**: no live DHT sample since start | `{"detail":"no live dht samples yet"}` |
+| 200 | otherwise (leaves/age always 200 when authorized) | bodies above |
+
+### Rules for clients
+
+- **Live only (rule).** Only live messages (retain=0) count, for `age_s`, `live_count` and every DHT sample. A retained message is the last known state, not proof that the device is alive. Retained replays after an API (re)connect never count and never reset an age.
+- **Quiet leaves (F12).** The relay and sentinel state leaves publish only when they change. After an API restart their `age_s` is `null`, and on a quiet day it is large. Clients must never read a large age as "device down". Only the Mystique leaves, Sabretooth status and the DHT leaves are periodic.
+- **`/telemetry/sabretooth/dht/stats` has no 504, by design.** Any future card works out staleness from `last.age_s` plus `api_mqtt.link`, never from the HTTP status. Keep-last-good does not apply to this route. The only non-200 states are 401, 500 and 503 "no live dht samples yet".
+- **DHT11 resolution.** The DHT11 resolves 1 °C and 1 %. A `mean` shown to 1 decimal is an average of whole-number readings, not extra precision.
+- **Frozen schema.** The field names of both routes are frozen under `schema_version: 1`. The v0.15 heat-trip ruling (≤ ~47 °C) cites `windows.*.max`.
+
+```bash
+B=http://192.168.68.109:8000
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/telemetry/leaves/age | python3 -m json.tool
+printf 'header = "Authorization: Bearer %s"\n' "$MAGNETO_API_TOKEN" | curl -sS -K - $B/telemetry/sabretooth/dht/stats | python3 -m json.tool
+curl -sS -o /dev/null -w '%{http_code}\n' $B/telemetry/leaves/age   # 401
+```
+
+- **Tests:** `tests/test_leaf_health.py` (16 tests: A1–A5 leaves/age, B1–B6 dht/stats, C1–C4 auth / OpenAPI / read-only / health, D1 worker end to end on a fake broker on 127.0.0.1; dummy token only). Version pins 0.111.0 -> 0.112.0, the "new paths" sets gain both paths (53 paths), and the `mqtt_cache.py` sha pin is updated; fixtures untouched.
