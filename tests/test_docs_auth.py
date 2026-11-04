@@ -95,10 +95,10 @@ def test_d8_app_urls_off():
     assert api.app.openapi_url is None and api.app.docs_url is None and api.app.redoc_url is None
 
 
-# D9 version 0.112.0 on the one constructor line; pyproject.toml stays 0.11.0
+# D9 version 0.113.0 on the one constructor line; pyproject.toml stays 0.11.0
 def test_d9_version_0_111_0():
-    assert api.app.version == "0.112.0"
+    assert api.app.version == "0.113.0"
     lines = (ROOT / "app/main.py").read_text().splitlines()
-    assert lines.count('app = FastAPI(title="magneto-api", version="0.112.0", lifespan=lifespan, '
+    assert lines.count('app = FastAPI(title="magneto-api", version="0.113.0", lifespan=lifespan, '
                        'openapi_url=None, docs_url=None, redoc_url=None)') == 1
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)

@@ -179,7 +179,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.112.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.113.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -447,6 +447,37 @@ async def mystique_energy_days(
         )
     return body
 
+
+@app.get("/telemetry/mystique/energy/cost")
+async def mystique_energy_cost(
+    days: int = Query(default=7, ge=1, le=31),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.53: per-day and total EUR for the last N Lisbon days at the locked EDP tariff
+    (app/bill_check.py: 0.1638 EUR/kWh + 0.2833 EUR/day; no VAT). Rows = /energy/days rows.
+
+    Error order (same as /energy/days): 401 -> 503 no energy_wh yet -> 504 link / TTL / restored
+    -> 503 no energy days yet. Query ``days`` default 7, range 1-31 (422 outside; 401 precedes 422).
+    totals.total_eur is a lower bound whenever days_missing > 0 or days_partial > 0. GET only.
+    """
+    from app import energy_days as edays
+    from app.energy_cost import build_cost
+
+    value = get_last_energy_wh()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy_wh yet",
+        )
+    _require_link("energy_wh")
+    _require_fresh("energy_wh", ENERGY_TOPIC)
+    body = edays.snapshot_days(value, days)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy days yet",
+        )
+    return build_cost(body)
 
 @app.get("/telemetry/mystique/energy/snapshot")
 async def mystique_energy_snapshot(
