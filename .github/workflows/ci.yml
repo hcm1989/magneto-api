@@ -45,6 +45,8 @@ jobs:
           if grep -rnE 'relay/00/set' app/; then
             echo "KB 00 set topic must not appear"; exit 1
           fi
+      - name: Served version pins
+        run: python scripts/check_served_version.py
       - name: Tests
         env:
           MAGNETO_API_TOKEN: ci-dummy-token-not-a-secret
