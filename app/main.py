@@ -179,7 +179,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.114.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.115.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -256,6 +256,28 @@ async def mystique_power_history(
     }
 
 
+@app.get("/telemetry/mystique/power/continuity")
+async def mystique_power_continuity(
+    window_s: int = Query(default=int(POWER_HISTORY_WINDOW_S), ge=60, le=3600),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.58: read-only Mystique power_w continuity from the live receive ring.
+
+    Same bearer as the other telemetry routes (401 without). ``window_s`` default 3600,
+    range 60–3600. 503 ``no power_w history yet`` when no sample falls in the window
+    (same detail as /power/history). No 504: past samples stay valid during outages.
+    A disconnect is "magneto-api did not receive a live power_w" within the power stale
+    TTL, not a Mystique reboot or link fact.
+    """
+    from app.mqtt_cache import get_mystique_continuity_snapshot
+
+    body = await get_mystique_continuity_snapshot(window_s)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no power_w history yet",
+        )
+    return body
 
 
 @app.get("/telemetry/mystique/power/recent")
