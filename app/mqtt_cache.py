@@ -524,7 +524,11 @@ def _topic_to_leaf(topic: str) -> str | None:
 
 
 def _append_event(key: str, state: str, t: float | None = None, dur_s: int | None = None) -> None:
-    """Append if state differs from last logged for key (dedupe)."""
+    """Append if state differs from last logged for key (dedupe).
+
+    v1.57: a sabretooth restore seeds this last state, so a later live repeat of
+    the restored state appends nothing (T9). Identical states are never re-logged.
+    """
     if _event_last_state.get(key) == state:
         return
     _event_last_state[key] = state
@@ -1073,13 +1077,19 @@ def _note_device_status(key: str, value: str, *, live: bool) -> None:
       (a) message.retain is True (classic subscription replay), or
       (b) this is the first message for the key since the last link-up / (re)subscribe
           — covers brokers that deliver retained payloads with retain=0 to a subscriber.
+    v1.57 exception, sabretooth only: if the last logged state is offline and the
+    silent value is online, append one close-only online event (no dur_s). t is an
+    upper-bound observation time for the close, not the true flip instant; the
+    client-visible span is an upper bound. Every other silent combination emits
+    nothing (including apocalypse, which stays on the history-only path).
     Later live changes use the 10 s flip debounce; link-down still suppresses.
     """
     if value not in ("online", "offline"):
         return
     silent = (not live) or (not _device_seen_since_connect.get(key, False))
     if silent:
-        # Refresh baseline to the true retained/current state; log nothing
+        # Refresh baseline to the true retained/current state and clear any
+        # pending debounce. Log nothing, except the sabretooth close-only case.
         _device_baseline[key] = value
         _device_seen_since_connect[key] = True
         task = _device_pending_tasks.get(key)
@@ -1087,6 +1097,26 @@ def _note_device_status(key: str, value: str, *, live: bool) -> None:
             task.cancel()
         _device_pending_tasks[key] = None
         _device_pending[key] = None
+        # v1.57 close-only. t is an upper-bound observation time for the close,
+        # not the true flip instant; the client-visible span is an upper bound.
+        # No dur_s. Every other silent combination emits nothing.
+        if (
+            key == "sabretooth"
+            and _event_last_state.get(key) == "offline"
+            and value == "online"
+        ):
+            offline_row_t: float | None = None
+            for ev in reversed(_events):
+                if ev.get("key") == "sabretooth" and ev.get("state") == "offline":
+                    offline_row_t = float(ev["t"])  # type: ignore[arg-type]
+                    break
+            if offline_row_t is None:
+                offline_row_t = time.time() - 1
+            _append_event(
+                "sabretooth",
+                "online",
+                t=max(time.time(), offline_row_t + 1),
+            )
         return
     if _link_is_down():
         return
@@ -2053,9 +2083,10 @@ def _parse_float_raw(raw: str) -> float | None:
 def apply_state_payload(data: dict) -> None:
     """Apply a validated envelope. Restored leaves never get _live_at.
 
-    Restore never appends events (loads into the deque only). Device online/offline
-    rows are history only — baselines and device dedupe are not seeded (v0.70
-    silent baseline on first post-connect message still applies).
+    Restore never appends events (loads into the deque only). Device rows still
+    do not seed baselines/debounce; sabretooth rows do seed _event_last_state
+    for dedupe and close-only; apocalypse stays history-only (v0.70 silent
+    baseline on first post-connect message still applies).
     Open restored leaf 'stale' seeds logged-stale so the first LIVE closes with
     'fresh'. Open restored mqtt 'down' seeds down-logged so first SUBACK closes
     with 'up' (dur_s includes API downtime) — v0.72 exception to 'first connect
@@ -2147,7 +2178,8 @@ def apply_state_payload(data: dict) -> None:
     events = data.get("events")
     if isinstance(events, list):
         _events.clear()
-        # Do not seed device dedupe or baselines from restored rows.
+        # Baselines and debounce stay unseeded. v1.57: sabretooth seeds
+        # _event_last_state for dedupe and close-only; apocalypse stays history-only.
         device_keys = {"sabretooth", "apocalypse"}
         for item in events:
             if not isinstance(item, dict):
@@ -2166,6 +2198,8 @@ def apply_state_payload(data: dict) -> None:
             if isinstance(dur, (int, float)) and math.isfinite(dur):
                 ev["dur_s"] = int(dur)
             _events.append(ev)
+            if key == "sabretooth":
+                _event_last_state["sabretooth"] = state
             if key in device_keys:
                 continue  # history only
             if key == "mqtt":
