@@ -332,11 +332,11 @@ def test_m9_loadshed_unchanged():
     assert "box_mode" not in (ROOT / "app/loadshed.py").read_text()
 
 
-# 10 version 0.114.0 at app/main.py:181 only (v1.44 header line)
+# 10 version 0.115.0 at app/main.py:181 only (v1.44 header line)
 def test_m10_version():
-    assert api.app.version == "0.114.0"
+    assert api.app.version == "0.115.0"
     lines = (ROOT / "app/main.py").read_text().splitlines()
-    hits = [(i, l) for i, l in enumerate(lines, 1) if "FastAPI(title=" in l and "0.114.0" in l]
+    hits = [(i, l) for i, l in enumerate(lines, 1) if "FastAPI(title=" in l and "0.115.0" in l]
     assert len(hits) == 1 and hits[0][1].strip().startswith("app = FastAPI")
     ver_hits = [(pname.name, i) for pname in (ROOT / "app").glob("*.py") for i, l in enumerate(pname.read_text().splitlines(), 1)
             if re.search(r"\b0\.1[0-9]{2}\.0\b", l) and "FastAPI(" in l]

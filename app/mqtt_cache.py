@@ -1542,6 +1542,46 @@ async def get_power_history_snapshot() -> list[tuple[float, float]]:
         return list(_power_history)
 
 
+async def get_mystique_continuity_snapshot(window_s: int) -> dict[str, object] | None:
+    """v1.58: read-only continuity from ``_power_history``, mqtt rows in ``_events``, and ``_boot_t``.
+
+    Copies under the cache lock and does not prune, publish, or persist. None when no
+    power_w sample falls inside the requested window (route detail: no power_w history yet).
+    """
+    from app import energy_today as et
+    from app.mystique_continuity import build_continuity
+
+    tz = et.load_zone()
+    grace = link_grace_s()
+    threshold = power_stale_ttl_s()
+    async with _lock:
+        samples = list(_power_history)
+        events = [dict(ev) for ev in _events]
+        boot_t = float(_boot_t)
+        boot_mono = float(_boot_mono)
+        now_mono = _clock()
+        down = link_down_for_s()
+        as_of = time.time()
+        ring_len = len(_power_history)
+    return build_continuity(
+        samples,
+        events,
+        as_of_t=as_of,
+        window_s=int(window_s),
+        gap_threshold_s=threshold,
+        boot_t=boot_t,
+        boot_mono=boot_mono,
+        now_mono=now_mono,
+        link_down_for_s=down,
+        grace_s=grace,
+        tz=tz,
+        ring_len=ring_len,
+        ring_cap=POWER_HISTORY_MAXLEN,
+        history_window_s=int(POWER_HISTORY_WINDOW_S),
+        topic=POWER_TOPIC,
+    )
+
+
 async def _set_status(value: str) -> None:
     global _last_status
     async with _lock:
