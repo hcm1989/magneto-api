@@ -211,6 +211,19 @@ fi
 cd "$ROOT"
 PIN=52cd5715d365989334f58c29f4c12b5b0e300794
 OLD=0745c4f7cf31a3fb22d7855ef3838058b48ef2c9
+need_obj() {
+  if ! /usr/bin/git cat-file -e "\$1" >/dev/null 2>&1; then
+    echo "STOP required git object missing: \$1" >&2
+    exit 2
+  fi
+}
+need_obj "\$OLD^{commit}"
+need_obj "\$PIN^{commit}"
+need_obj "\$OLD:app/main.py"
+need_obj "\$OLD:app/mqtt_cache.py"
+need_obj "\$PIN:app/main.py"
+need_obj "\$PIN:app/mqtt_cache.py"
+need_obj "\$PIN:app/power_stats.py"
 MAIN_BEFORE=898c0731e0862fd0e05841d5f9da3736b39ec90b
 CACHE_BEFORE=653b31e32805df910e92eb3a77a8cdc6723fc1ad
 MAIN_AFTER=8d7af3afa7a28fa076522aac86453173e89b4493
