@@ -365,24 +365,7 @@ v0.54 adds **MQTT link-down marking** on all 32 telemetry routes. When the API's
 
 ## Deploy (Helder only — bots do not apply)
 
-Do not run git inside `/opt/magneto-api` (no `git pull` there). Stage the approved commit's files on the laptop with `git show`, copy them with `scp` to `cyberhome@192.168.68.109`, then `install` them on the Pi. v1.61 is fail-closed on LF blob ids: `docs/v161-prove-steps.md` (stages W, P0, B, D, R, P1, RB). Restart `magneto-api` only, and only from that doc. No `rm`.
-
-```bash
-# laptop — exact LF bytes. Gates, backup, restart, and rollback: docs/v161-prove-steps.md
-mkdir -p "$HOME/v161/stage-$STAMP/app"
-git show "$PIN_NEW:app/main.py" > "$HOME/v161/stage-$STAMP/app/main.py"
-git show "$PIN_NEW:app/mqtt_cache.py" > "$HOME/v161/stage-$STAMP/app/mqtt_cache.py"
-git show "$PIN_NEW:app/power_stats.py" > "$HOME/v161/stage-$STAMP/app/power_stats.py"
-ssh cyberhome@192.168.68.109 "mkdir -p v161/stage-$STAMP"
-scp -r "$HOME/v161/stage-$STAMP/." cyberhome@192.168.68.109:v161/stage-$STAMP/
-# Pi — after the prove-doc blob gate; owner homeassistant
-sudo install -o homeassistant -g homeassistant -m 0644 \
-  "$HOME/v161/stage-$STAMP/app/main.py" /opt/magneto-api/app/main.py
-sudo install -o homeassistant -g homeassistant -m 0644 \
-  "$HOME/v161/stage-$STAMP/app/mqtt_cache.py" /opt/magneto-api/app/mqtt_cache.py
-sudo install -o homeassistant -g homeassistant -m 0644 \
-  "$HOME/v161/stage-$STAMP/app/power_stats.py" /opt/magneto-api/app/power_stats.py
-```
+Do not run git inside `/opt/magneto-api`. The only procedure is the frozen prove doc [`docs/v161-prove-steps.md`](docs/v161-prove-steps.md) (stages W, P0, B, D, R, P1, RB): staged copy to `cyberhome@192.168.68.109`, LF blob gates, restart of `magneto-api` only, and rollback. This README does not repeat those commands.
 
 ## Ready-when (Helder)
 
