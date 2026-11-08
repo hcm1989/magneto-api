@@ -11,6 +11,8 @@ v1.44: in-memory Sabretooth link-health tracker (app/sabretooth_link.py) fed by 
        branch and the link up/down hooks. Not persisted; no new topic.
 v1.50: per-topic live counts + Sabretooth DHT window stats (app/leaf_health.py), fed where every
        valid live payload is stamped. Not persisted; no new topic; TOPICS unchanged.
+v1.61: read-only power_w window stats (app/power_stats.py) from one locked copy of the
+       existing ring. Does not prune, persist, or publish.
 """
 from __future__ import annotations
 
@@ -1578,6 +1580,40 @@ async def get_mystique_continuity_snapshot(window_s: int) -> dict[str, object] |
         ring_len=ring_len,
         ring_cap=POWER_HISTORY_MAXLEN,
         history_window_s=int(POWER_HISTORY_WINDOW_S),
+        topic=POWER_TOPIC,
+    )
+
+
+async def get_mystique_power_stats_snapshot(window_s: int) -> dict[str, object] | None:
+    """v1.61: one locked snapshot of the power ring for ``/power/stats``.
+
+    Inside the lock: the ring copy, ``time.time()``, one ``_clock`` read, the
+    power topic's live stamp, ``_link_down_since``, and ``stale_ttl_for("power_w")``.
+    Does not call ``live_age_s`` or ``link_down_for_s`` (each would read the clock
+    again) and does not prune, mutate, persist, or publish. Zone and the stats
+    math run after the lock, on the copies, in ``app.power_stats``.
+    """
+    from app import energy_today as et
+    from app.power_stats import build_power_stats
+    from app.state_persist import state_path
+
+    async with _lock:
+        samples = list(_power_history)
+        as_of_t = time.time()
+        now_mono = _clock()
+        live_at = _live_at.get(POWER_TOPIC)
+        link_down_since = _link_down_since
+        ttl = stale_ttl_for("power_w")
+    return build_power_stats(
+        samples,
+        as_of_t=as_of_t,
+        window_s=int(window_s),
+        now_mono=now_mono,
+        live_at=live_at,
+        link_down_since=link_down_since,
+        power_ttl_s=ttl,
+        tz=et.load_zone(),
+        ring_persist_capable=state_path() is not None,
         topic=POWER_TOPIC,
     )
 

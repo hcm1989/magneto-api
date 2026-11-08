@@ -51,6 +51,7 @@ v1.13: GET /telemetry/mystique/snapshot — Mystique's five leaves in one lock-c
        (null + link_down / stale[leaf] = the single route's 504 detail). No new topics.
 v1.44: GET /telemetry/sabretooth/link-health — read-only Sabretooth link health (memory only).
 v1.50: GET /telemetry/leaves/age and GET /telemetry/sabretooth/dht/stats — read-only, memory only.
+v1.61: GET /telemetry/mystique/power/stats — read-only stats over the existing power_w ring.
 """
 from __future__ import annotations
 
@@ -179,7 +180,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.115.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.116.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -272,6 +273,29 @@ async def mystique_power_continuity(
     from app.mqtt_cache import get_mystique_continuity_snapshot
 
     body = await get_mystique_continuity_snapshot(window_s)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no power_w history yet",
+        )
+    return body
+
+
+@app.get("/telemetry/mystique/power/stats")
+async def mystique_power_stats(
+    window_s: int = Query(default=int(POWER_HISTORY_WINDOW_S), ge=60, le=3600),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.61: read-only Mystique power_w stats from the existing ring (live and restored).
+
+    Same bearer as the other telemetry routes (401 without; 401 precedes 422).
+    ``window_s`` default 3600, range 60–3600. 503 ``no power_w history yet`` when no
+    sample falls in the closed window (same detail as /power/history). No 504: past
+    samples stay valid during outages. GET only.
+    """
+    from app.mqtt_cache import get_mystique_power_stats_snapshot
+
+    body = await get_mystique_power_stats_snapshot(window_s)
     if body is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
