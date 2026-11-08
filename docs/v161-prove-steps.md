@@ -1,8 +1,8 @@
 # v1.61 prove steps — `GET /telemetry/mystique/power/stats` (frozen)
 
-Helder only. One paste per fenced block. Each block already contains its header. Do not `exit` the shell. A failing check prints `STOP` and the block writes no PASS marker for this attempt.
+Helder only. One paste per fenced block. Each block already contains its header. Do not `exit` the shell. A failing check prints `STOP`.
 
-Fail-closed: the work runs in `( set -euo pipefail; ... )`. The PASS marker is created only as the last command of that subshell. A failing check is not followed by an `echo` that would make the check succeed.
+Fail-closed: the work runs in `( set -euo pipefail; ... )`. A failing check is not followed by an `echo` that would make the check succeed.
 
 Do not delete files; move them aside. Do not run git against `/opt/magneto-api`. Restart `magneto-api` only. Never restart or reconfigure Mosquitto. Copy target is `cyberhome@192.168.68.109`.
 
@@ -16,13 +16,11 @@ LF blob ids (hardcoded). Live files are compared only after `tr -d '\r'`. Raw ha
 
 Before any block, in that shell, set `PIN_NEW` to the 40-character lowercase sha of the approved PR head, and set `STAMP` to a new value made of letters, digits, `_`, or `-`.
 
-[W] proves only the three app blobs at that exact head (`git rev-parse "$PIN_NEW:app/<file>"`) and hands over only those paths (`git show "$PIN_NEW:app/<file>"`). It does not stage the rest of the commit. [W] stops before `scp` unless those three blobs are the AFTER ids above.
+[W] proves only the three app blobs at that exact head (`git rev-parse "$PIN_NEW:app/<file>"`) and hands over only those paths (`git show "$PIN_NEW:app/<file>"`). It does not stage the rest of the commit. [W] stops before `scp` unless those three blobs are the AFTER ids above. A stage directory that already exists is a repeat and is rejected; pick a new `STAMP`.
 
-Markers, timestamps, and rollback metadata for a run live only under `$HOME/v161/run-$STAMP/`. Every PASS file records `STAMP` and `PIN_NEW`. The next phase reads the predecessor for this `STAMP` and accepts it only when both values match this shell. `TIMES.txt` and `ROLLBACK.txt` record the same pair. A marker from another `STAMP` is not read. A stage directory that already exists is a repeat and is rejected; pick a new `STAMP`.
+PASS files under `$HOME/v161/run-$STAMP/` are notes for the operator. [R] and [P1] do not read them. Immediately before restart, [R] re-checks this run's `ROLLBACK.txt` (stamp, pin, backups equal to the BEFORE ids), the three live files equal to the AFTER ids, and Mosquitto's start time equal to the captured `MOS0`. [P1] re-checks that `magneto-api` is active and its start time is newer than the `API0` recorded for this stamp and pin. A later phase cannot authorize [R] by clearing an earlier failure: [B] and [D] publish `BLOCKED` before any other move and refuse to replace one that is already there, and [R]/[P1] also refuse a leftover `.BLOCKED.*` from a publication that did not land. [RB] does not read `BLOCKED` or the PASS files. `BK` must be `/opt/magneto-api-aside/v161-$STAMP`. The check is `docs/sim/v161-marker-chain.sh`.
 
-Moving PASS files aside is not the authorization boundary: that cleanup can stop on the first failed move and leave a later PASS file in place. Before any of those moves, the attempt writes `$HOME/v161/run-$STAMP/BLOCKED` (temp file in that directory, then `mv -f` onto the name). If that write fails, the attempt prints `STOP` and does not start cleanup. [R] and [P1] print `STOP` while `BLOCKED` exists, including when a PASS file's `STAMP` or `PIN_NEW` does not match. `BLOCKED` stays after every failure. A phase removes it only after that attempt's own checks have all succeeded. [RB] does not read `BLOCKED` or the PASS files, and attempts do not remove `ROLLBACK.txt` or `TIMES.txt`. `BK` must be `/opt/magneto-api-aside/v161-$STAMP`. The marker-chain check is `docs/sim/v161-marker-chain.sh`.
-
-Chain: [W] writes `PASS-W` on the Pi → [P0] → [B] → [D] → [R] → [P1].
+Chain: [W] → [P0] → [B] → [D] → [R] → [P1].
 
 ## [W] laptop
 
@@ -41,23 +39,6 @@ else
     set -euo pipefail
     if ! printf '%s\n' "$PIN_NEW" | grep -Eq '^[0-9a-f]{40}$'; then echo STOP; false; fi
     if ! printf '%s\n' "$STAMP" | grep -Eq '^[A-Za-z0-9_-]+$'; then echo STOP; false; fi
-    # Block the run before any PASS-file move. A failed move must not leave [R] authorized.
-    if ! ssh cyberhome@192.168.68.109 "bash -s" <<EOF
-set -euo pipefail
-if ! mkdir -p "\$HOME/v161/run-$STAMP"; then echo STOP; false; fi
-tmp="\$HOME/v161/run-$STAMP/.BLOCKED.\$\$"
-if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "\$tmp"; then echo STOP; false; fi
-if ! mv -f -- "\$tmp" "\$HOME/v161/run-$STAMP/BLOCKED"; then echo STOP; false; fi
-for phase in W P0 B D R P1; do
-  mark="\$HOME/v161/run-$STAMP/PASS-\$phase"
-  if [ -e "\$mark" ]; then
-    dest="\$mark.aside-\$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "\$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "\$mark" "\$dest"; then echo STOP; false; fi
-  fi
-done
-EOF
-    then echo STOP; false; fi
     if ! main_blob=$(git rev-parse "$PIN_NEW:app/main.py"); then echo STOP; false; fi
     if ! cache_blob=$(git rev-parse "$PIN_NEW:app/mqtt_cache.py"); then echo STOP; false; fi
     if ! stats_blob=$(git rev-parse "$PIN_NEW:app/power_stats.py"); then echo STOP; false; fi
@@ -79,19 +60,9 @@ EOF
       if ! got=$(git hash-object -- "$f"); then echo STOP; false; fi
       if [ "$got" != "$want" ]; then echo STOP; false; fi
     done
-    if ! ssh cyberhome@192.168.68.109 "mkdir -p \"\$HOME/v161/stage-$STAMP\""; then echo STOP; false; fi
+    if ! ssh cyberhome@192.168.68.109 "mkdir -p \"\$HOME/v161/run-$STAMP\" \"\$HOME/v161/stage-$STAMP\""; then echo STOP; false; fi
     if ! scp -r "$STAGE/." cyberhome@192.168.68.109:v161/stage-$STAMP/; then echo STOP; false; fi
     if ! ssh cyberhome@192.168.68.109 "printf '%s\n' 'STAMP=$STAMP' 'PIN_NEW=$PIN_NEW' 'PHASE=W' > \"\$HOME/v161/run-$STAMP/PASS-W\""; then echo STOP; false; fi
-    if ! ssh cyberhome@192.168.68.109 "bash -s" <<EOF
-set -euo pipefail
-b="\$HOME/v161/run-$STAMP/BLOCKED"
-if [ -f "\$b" ]; then
-  dest="\$b.cleared-\$(date +%Y%m%d%H%M%S%N)"
-  if [ -e "\$dest" ]; then echo STOP; false; fi
-  if ! mv -n -- "\$b" "\$dest"; then echo STOP; false; fi
-fi
-EOF
-    then echo STOP; false; fi
   )
 fi
 ```
@@ -107,51 +78,6 @@ MAIN_AFTER=8d7af3afa7a28fa076522aac86453173e89b4493
 CACHE_AFTER=c8c2ebb854e13ac147994e201e984b5176c2b84e
 STATS_AFTER=6bb2930ad73f58e73db3c9b66d09430850e75ed0
 gid(){ sudo cat -- "$1" | tr -d '\r' | git hash-object --stdin; }
-require_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ ! -f "$mark" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^STAMP=//p' "$mark")" != "$STAMP" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^PIN_NEW=//p' "$mark")" != "$PIN_NEW" ]; then echo STOP; false; fi
-}
-aside_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ -e "$mark" ]; then
-    dest="$mark.aside-$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
-  fi
-}
-invalidate_from() {
-  on=0
-  for phase in W P0 B D R P1; do
-    if [ "$phase" = "$1" ]; then on=1; fi
-    if [ "$on" = 1 ]; then
-      aside_pass "$phase"
-    fi
-  done
-}
-block_run() {
-  dir="$HOME/v161/run-$STAMP"
-  if ! mkdir -p "$dir"; then echo STOP; false; fi
-  tmp="$dir/.BLOCKED.$$"
-  if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
-  if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
-}
-clear_block() {
-  b="$HOME/v161/run-$STAMP/BLOCKED"
-  if [ -f "$b" ]; then
-    dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
-  fi
-}
-refuse_if_blocked() {
-  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
-}
-write_pass() {
-  if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
-  printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
-}
 if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
   echo STOP
 else
@@ -159,10 +85,7 @@ else
     set -euo pipefail
     if ! printf '%s\n' "$PIN_NEW" | grep -Eq '^[0-9a-f]{40}$'; then echo STOP; false; fi
     if ! printf '%s\n' "$STAMP" | grep -Eq '^[A-Za-z0-9_-]+$'; then echo STOP; false; fi
-    block_run
-    invalidate_from P0
     if ! sudo -v; then echo STOP; false; fi
-    require_pass W
     STAGE="$HOME/v161/stage-$STAMP"
     if [ ! -f "$STAGE/app/main.py" ]; then echo STOP; false; fi
     if [ ! -f "$STAGE/app/mqtt_cache.py" ]; then echo STOP; false; fi
@@ -191,8 +114,7 @@ else
     printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "MOS0=$MOS0" "API0=$API0" > "$HOME/v161/run-$STAMP/TIMES.txt"
     if [ "$(sed -n 's/^STAMP=//p' "$HOME/v161/run-$STAMP/TIMES.txt")" != "$STAMP" ]; then echo STOP; false; fi
     if [ "$(sed -n 's/^PIN_NEW=//p' "$HOME/v161/run-$STAMP/TIMES.txt")" != "$PIN_NEW" ]; then echo STOP; false; fi
-    write_pass P0
-    clear_block
+    printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=P0" > "$HOME/v161/run-$STAMP/PASS-P0"
   )
 fi
 ```
@@ -208,37 +130,26 @@ MAIN_AFTER=8d7af3afa7a28fa076522aac86453173e89b4493
 CACHE_AFTER=c8c2ebb854e13ac147994e201e984b5176c2b84e
 STATS_AFTER=6bb2930ad73f58e73db3c9b66d09430850e75ed0
 gid(){ sudo cat -- "$1" | tr -d '\r' | git hash-object --stdin; }
-require_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ ! -f "$mark" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^STAMP=//p' "$mark")" != "$STAMP" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^PIN_NEW=//p' "$mark")" != "$PIN_NEW" ]; then echo STOP; false; fi
-}
-aside_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ -e "$mark" ]; then
-    dest="$mark.aside-$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
-  fi
-}
-invalidate_from() {
-  on=0
-  for phase in W P0 B D R P1; do
-    if [ "$phase" = "$1" ]; then on=1; fi
-    if [ "$on" = 1 ]; then
-      aside_pass "$phase"
-    fi
-  done
-}
-block_run() {
+open_attempt() {
   dir="$HOME/v161/run-$STAMP"
   if ! mkdir -p "$dir"; then echo STOP; false; fi
+  if [ -f "$dir/BLOCKED" ]; then echo STOP; false; fi
+  for frag in "$dir"/.BLOCKED.*; do
+    if [ -e "$frag" ]; then echo STOP; false; fi
+  done
   tmp="$dir/.BLOCKED.$$"
   if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
   if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
+  for phase in B D; do
+    mark="$dir/PASS-$phase"
+    if [ -e "$mark" ]; then
+      dest="$mark.aside-$(date +%Y%m%d%H%M%S%N)"
+      if [ -e "$dest" ]; then echo STOP; false; fi
+      if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
+    fi
+  done
 }
-clear_block() {
+close_attempt() {
   b="$HOME/v161/run-$STAMP/BLOCKED"
   if [ -f "$b" ]; then
     dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
@@ -246,22 +157,16 @@ clear_block() {
     if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
   fi
 }
-refuse_if_blocked() {
-  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
-}
-write_pass() {
-  if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
-  printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
-}
 if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
   echo STOP
 else
   (
     set -euo pipefail
-    block_run
-    invalidate_from B
     if ! sudo -v; then echo STOP; false; fi
-    require_pass P0
+    if [ ! -f "$HOME/v161/run-$STAMP/PASS-P0" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^STAMP=//p' "$HOME/v161/run-$STAMP/PASS-P0")" != "$STAMP" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^PIN_NEW=//p' "$HOME/v161/run-$STAMP/PASS-P0")" != "$PIN_NEW" ]; then echo STOP; false; fi
+    open_attempt
     BK="/opt/magneto-api-aside/v161-$STAMP"
     if [ -e "$BK" ]; then echo STOP; false; fi
     if ! sudo install -d "$BK"; then echo STOP; false; fi
@@ -277,15 +182,15 @@ else
     if [ "$(sed -n 's/^STAMP=//p' "$HOME/v161/run-$STAMP/ROLLBACK.txt")" != "$STAMP" ]; then echo STOP; false; fi
     if [ "$(sed -n 's/^PIN_NEW=//p' "$HOME/v161/run-$STAMP/ROLLBACK.txt")" != "$PIN_NEW" ]; then echo STOP; false; fi
     if [ "$(sed -n 's/^BK=//p' "$HOME/v161/run-$STAMP/ROLLBACK.txt")" != "$BK" ]; then echo STOP; false; fi
-    write_pass B
-    clear_block
+    printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=B" > "$HOME/v161/run-$STAMP/PASS-B"
+    close_attempt
   )
 fi
 ```
 
 ## [D] install
 
-Land the three files and check LF ids before any restart. If this block stops, the previous `PASS-D` for this run is already aside, so [R] will not run. Paste [RB] to put the tree back. Do not restart yet.
+Land the three files and record the current API start time as `API0`. Do not restart here. [D] does not replace a `BLOCKED` left by [B].
 
 ```bash
 # v1.61 header
@@ -296,37 +201,18 @@ MAIN_AFTER=8d7af3afa7a28fa076522aac86453173e89b4493
 CACHE_AFTER=c8c2ebb854e13ac147994e201e984b5176c2b84e
 STATS_AFTER=6bb2930ad73f58e73db3c9b66d09430850e75ed0
 gid(){ sudo cat -- "$1" | tr -d '\r' | git hash-object --stdin; }
-require_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ ! -f "$mark" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^STAMP=//p' "$mark")" != "$STAMP" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^PIN_NEW=//p' "$mark")" != "$PIN_NEW" ]; then echo STOP; false; fi
-}
-aside_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ -e "$mark" ]; then
-    dest="$mark.aside-$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
-  fi
-}
-invalidate_from() {
-  on=0
-  for phase in W P0 B D R P1; do
-    if [ "$phase" = "$1" ]; then on=1; fi
-    if [ "$on" = 1 ]; then
-      aside_pass "$phase"
-    fi
-  done
-}
-block_run() {
+open_attempt() {
   dir="$HOME/v161/run-$STAMP"
   if ! mkdir -p "$dir"; then echo STOP; false; fi
+  if [ -f "$dir/BLOCKED" ]; then echo STOP; false; fi
+  for frag in "$dir"/.BLOCKED.*; do
+    if [ -e "$frag" ]; then echo STOP; false; fi
+  done
   tmp="$dir/.BLOCKED.$$"
   if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
   if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
 }
-clear_block() {
+close_attempt() {
   b="$HOME/v161/run-$STAMP/BLOCKED"
   if [ -f "$b" ]; then
     dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
@@ -334,22 +220,16 @@ clear_block() {
     if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
   fi
 }
-refuse_if_blocked() {
-  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
-}
-write_pass() {
-  if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
-  printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
-}
 if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
   echo STOP
 else
   (
     set -euo pipefail
-    block_run
-    invalidate_from D
     if ! sudo -v; then echo STOP; false; fi
-    require_pass B
+    open_attempt
+    if [ ! -f "$HOME/v161/run-$STAMP/PASS-B" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^STAMP=//p' "$HOME/v161/run-$STAMP/PASS-B")" != "$STAMP" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^PIN_NEW=//p' "$HOME/v161/run-$STAMP/PASS-B")" != "$PIN_NEW" ]; then echo STOP; false; fi
     STAGE="$HOME/v161/stage-$STAMP"
     if ! sudo install -o homeassistant -g homeassistant -m 0644 "$STAGE/app/main.py" /opt/magneto-api/app/main.py; then echo STOP; false; fi
     if ! sudo install -o homeassistant -g homeassistant -m 0644 "$STAGE/app/mqtt_cache.py" /opt/magneto-api/app/mqtt_cache.py; then echo STOP; false; fi
@@ -360,13 +240,29 @@ else
     if [ "$got" != "$CACHE_AFTER" ]; then echo STOP; false; fi
     if ! got=$(gid /opt/magneto-api/app/power_stats.py); then echo STOP; false; fi
     if [ "$got" != "$STATS_AFTER" ]; then echo STOP; false; fi
-    write_pass D
-    clear_block
+    tf="$HOME/v161/run-$STAMP/TIMES.txt"
+    if [ ! -f "$tf" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^STAMP=//p' "$tf")" != "$STAMP" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^PIN_NEW=//p' "$tf")" != "$PIN_NEW" ]; then echo STOP; false; fi
+    if ! api_now=$(sudo systemctl show -p ActiveEnterTimestamp --value magneto-api); then echo STOP; false; fi
+    if [ -z "$api_now" ]; then echo STOP; false; fi
+    tmp="$tf.new.$$"
+    while IFS= read -r line; do
+      case "$line" in
+        API0=*) printf 'API0=%s\n' "$api_now" ;;
+        *) printf '%s\n' "$line" ;;
+      esac
+    done < "$tf" > "$tmp"
+    if ! mv -f -- "$tmp" "$tf"; then echo STOP; false; fi
+    printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=D" > "$HOME/v161/run-$STAMP/PASS-D"
+    close_attempt
   )
 fi
 ```
 
 ## [R] restart magneto-api only
+
+[R] does not read PASS files and does not publish `BLOCKED`. It re-checks the rollback, the live AFTER blobs, and Mosquitto, then restarts.
 
 ```bash
 # v1.61 header
@@ -376,72 +272,52 @@ CACHE_BEFORE=653b31e32805df910e92eb3a77a8cdc6723fc1ad
 MAIN_AFTER=8d7af3afa7a28fa076522aac86453173e89b4493
 CACHE_AFTER=c8c2ebb854e13ac147994e201e984b5176c2b84e
 STATS_AFTER=6bb2930ad73f58e73db3c9b66d09430850e75ed0
-require_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ ! -f "$mark" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^STAMP=//p' "$mark")" != "$STAMP" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^PIN_NEW=//p' "$mark")" != "$PIN_NEW" ]; then echo STOP; false; fi
-}
-aside_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ -e "$mark" ]; then
-    dest="$mark.aside-$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
-  fi
-}
-read_times() {
-  f="$HOME/v161/run-$STAMP/TIMES.txt"
-  if [ ! -f "$f" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^STAMP=//p' "$f")" != "$STAMP" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^PIN_NEW=//p' "$f")" != "$PIN_NEW" ]; then echo STOP; false; fi
-  API0=$(sed -n 's/^API0=//p' "$f")
-  MOS0=$(sed -n 's/^MOS0=//p' "$f")
-  if [ -z "$API0" ]; then echo STOP; false; fi
-  if [ -z "$MOS0" ]; then echo STOP; false; fi
-}
-invalidate_from() {
-  on=0
-  for phase in W P0 B D R P1; do
-    if [ "$phase" = "$1" ]; then on=1; fi
-    if [ "$on" = 1 ]; then
-      aside_pass "$phase"
-    fi
-  done
-}
-block_run() {
-  dir="$HOME/v161/run-$STAMP"
-  if ! mkdir -p "$dir"; then echo STOP; false; fi
-  tmp="$dir/.BLOCKED.$$"
-  if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
-  if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
-}
-clear_block() {
-  b="$HOME/v161/run-$STAMP/BLOCKED"
-  if [ -f "$b" ]; then
-    dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
-  fi
-}
+gid(){ sudo cat -- "$1" | tr -d '\r' | git hash-object --stdin; }
 refuse_if_blocked() {
-  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
-}
-write_pass() {
-  if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
-  printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
+  dir="$HOME/v161/run-$STAMP"
+  if [ -f "$dir/BLOCKED" ]; then echo STOP; false; fi
+  for frag in "$dir"/.BLOCKED.*; do
+    if [ -e "$frag" ]; then echo STOP; false; fi
+  done
 }
 if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
   echo STOP
 else
   (
     set -euo pipefail
-    refuse_if_blocked
-    block_run
-    invalidate_from R
     if ! sudo -v; then echo STOP; false; fi
-    require_pass D
-    read_times
+    refuse_if_blocked
+    rb="$HOME/v161/run-$STAMP/ROLLBACK.txt"
+    if [ ! -f "$rb" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^STAMP=//p' "$rb")" != "$STAMP" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^PIN_NEW=//p' "$rb")" != "$PIN_NEW" ]; then echo STOP; false; fi
+    bk=$(sed -n 's/^BK=//p' "$rb")
+    if [ "$bk" != "/opt/magneto-api-aside/v161-$STAMP" ]; then echo STOP; false; fi
+    if [ ! -f "$bk/main.py" ]; then echo STOP; false; fi
+    if [ ! -f "$bk/mqtt_cache.py" ]; then echo STOP; false; fi
+    if ! got=$(gid "$bk/main.py"); then echo STOP; false; fi
+    if [ "$got" != "$MAIN_BEFORE" ]; then echo STOP; false; fi
+    if ! got=$(gid "$bk/mqtt_cache.py"); then echo STOP; false; fi
+    if [ "$got" != "$CACHE_BEFORE" ]; then echo STOP; false; fi
+    if [ ! -f /opt/magneto-api/app/main.py ]; then echo STOP; false; fi
+    if [ ! -f /opt/magneto-api/app/mqtt_cache.py ]; then echo STOP; false; fi
+    if [ ! -f /opt/magneto-api/app/power_stats.py ]; then echo STOP; false; fi
+    if ! got=$(gid /opt/magneto-api/app/main.py); then echo STOP; false; fi
+    if [ "$got" != "$MAIN_AFTER" ]; then echo STOP; false; fi
+    if ! got=$(gid /opt/magneto-api/app/mqtt_cache.py); then echo STOP; false; fi
+    if [ "$got" != "$CACHE_AFTER" ]; then echo STOP; false; fi
+    if ! got=$(gid /opt/magneto-api/app/power_stats.py); then echo STOP; false; fi
+    if [ "$got" != "$STATS_AFTER" ]; then echo STOP; false; fi
+    tf="$HOME/v161/run-$STAMP/TIMES.txt"
+    if [ ! -f "$tf" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^STAMP=//p' "$tf")" != "$STAMP" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^PIN_NEW=//p' "$tf")" != "$PIN_NEW" ]; then echo STOP; false; fi
+    MOS0=$(sed -n 's/^MOS0=//p' "$tf")
+    API0=$(sed -n 's/^API0=//p' "$tf")
+    if [ -z "$MOS0" ]; then echo STOP; false; fi
+    if [ -z "$API0" ]; then echo STOP; false; fi
+    if ! mos=$(sudo systemctl show -p ActiveEnterTimestamp --value mosquitto); then echo STOP; false; fi
+    if [ "$mos" != "$MOS0" ]; then echo STOP; false; fi
     if ! sudo systemctl restart magneto-api; then echo STOP; false; fi
     st=""
     i=0
@@ -457,82 +333,50 @@ else
     if ! API1=$(sudo systemctl show -p ActiveEnterTimestamp --value magneto-api); then echo STOP; false; fi
     if ! MOS1=$(sudo systemctl show -p ActiveEnterTimestamp --value mosquitto); then echo STOP; false; fi
     if [ -z "$API1" ]; then echo STOP; false; fi
-    if [ "$API1" = "$API0" ]; then echo STOP; false; fi
+    if ! api0_s=$(date -d "$API0" +%s); then echo STOP; false; fi
+    if ! api1_s=$(date -d "$API1" +%s); then echo STOP; false; fi
+    if [ "$api1_s" -le "$api0_s" ]; then echo STOP; false; fi
     if [ "$MOS1" != "$MOS0" ]; then echo STOP; false; fi
-    write_pass R
-    clear_block
+    printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=R" > "$HOME/v161/run-$STAMP/PASS-R"
   )
 fi
 ```
 
 ## [P1] new-only proof
 
-Unauthenticated call first. The bearer is read inside `sudo` from `/etc/magneto-api.env`, rejected if empty, and passed to curl on stdin (`-H @-`). It is not placed on the curl command line. The sudo process prints only the HTTP status. `jq -e` then checks the body.
+[P1] does not read PASS files. It re-checks that `magneto-api` is active and that its start time is newer than the recorded `API0`. The bearer is read inside `sudo` from `/etc/magneto-api.env`, rejected if empty, and passed to curl on stdin (`-H @-`).
 
 ```bash
 # v1.61 header
 umask 022
-MAIN_BEFORE=898c0731e0862fd0e05841d5f9da3736b39ec90b
-CACHE_BEFORE=653b31e32805df910e92eb3a77a8cdc6723fc1ad
-MAIN_AFTER=8d7af3afa7a28fa076522aac86453173e89b4493
-CACHE_AFTER=c8c2ebb854e13ac147994e201e984b5176c2b84e
-STATS_AFTER=6bb2930ad73f58e73db3c9b66d09430850e75ed0
 API=http://192.168.68.109:8000
-require_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ ! -f "$mark" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^STAMP=//p' "$mark")" != "$STAMP" ]; then echo STOP; false; fi
-  if [ "$(sed -n 's/^PIN_NEW=//p' "$mark")" != "$PIN_NEW" ]; then echo STOP; false; fi
-}
-aside_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ -e "$mark" ]; then
-    dest="$mark.aside-$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
-  fi
-}
-invalidate_from() {
-  on=0
-  for phase in W P0 B D R P1; do
-    if [ "$phase" = "$1" ]; then on=1; fi
-    if [ "$on" = 1 ]; then
-      aside_pass "$phase"
-    fi
-  done
-}
-block_run() {
-  dir="$HOME/v161/run-$STAMP"
-  if ! mkdir -p "$dir"; then echo STOP; false; fi
-  tmp="$dir/.BLOCKED.$$"
-  if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
-  if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
-}
-clear_block() {
-  b="$HOME/v161/run-$STAMP/BLOCKED"
-  if [ -f "$b" ]; then
-    dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
-  fi
-}
 refuse_if_blocked() {
-  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
-}
-write_pass() {
-  if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
-  printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
+  dir="$HOME/v161/run-$STAMP"
+  if [ -f "$dir/BLOCKED" ]; then echo STOP; false; fi
+  for frag in "$dir"/.BLOCKED.*; do
+    if [ -e "$frag" ]; then echo STOP; false; fi
+  done
 }
 if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
   echo STOP
 else
   (
     set -euo pipefail
-    refuse_if_blocked
-    block_run
-    invalidate_from P1
     if ! sudo -v; then echo STOP; false; fi
-    require_pass R
+    refuse_if_blocked
+    tf="$HOME/v161/run-$STAMP/TIMES.txt"
+    if [ ! -f "$tf" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^STAMP=//p' "$tf")" != "$STAMP" ]; then echo STOP; false; fi
+    if [ "$(sed -n 's/^PIN_NEW=//p' "$tf")" != "$PIN_NEW" ]; then echo STOP; false; fi
+    API0=$(sed -n 's/^API0=//p' "$tf")
+    if [ -z "$API0" ]; then echo STOP; false; fi
+    if ! st=$(sudo systemctl show -p ActiveState --value magneto-api); then echo STOP; false; fi
+    if [ "$st" != "active" ]; then echo STOP; false; fi
+    if ! API1=$(sudo systemctl show -p ActiveEnterTimestamp --value magneto-api); then echo STOP; false; fi
+    if [ -z "$API1" ]; then echo STOP; false; fi
+    if ! api0_s=$(date -d "$API0" +%s); then echo STOP; false; fi
+    if ! api1_s=$(date -d "$API1" +%s); then echo STOP; false; fi
+    if [ "$api1_s" -le "$api0_s" ]; then echo STOP; false; fi
     if ! code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$API/telemetry/mystique/power/stats"); then echo STOP; false; fi
     if [ "$code" != "401" ]; then echo STOP; false; fi
     if ! code=$(sudo bash -c 'set -euo pipefail; T=$(sed -n "s/^MAGNETO_API_TOKEN=//p" /etc/magneto-api.env | tr -d "\r\""); if [ -z "$T" ]; then echo "STOP token empty" >&2; false; fi; printf "Authorization: Bearer %s\n" "$T" | curl -s -o /tmp/v161-stats.json -w "%{http_code}" --max-time 5 -H @- "http://192.168.68.109:8000/telemetry/mystique/power/stats?window_s=600"'); then echo STOP; false; fi
@@ -553,8 +397,7 @@ else
       echo STOP
       false
     fi
-    write_pass P1
-    clear_block
+    printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=P1" > "$HOME/v161/run-$STAMP/PASS-P1"
   )
 fi
 ```
@@ -573,14 +416,6 @@ CACHE_AFTER=c8c2ebb854e13ac147994e201e984b5176c2b84e
 STATS_AFTER=6bb2930ad73f58e73db3c9b66d09430850e75ed0
 API=http://192.168.68.109:8000
 gid(){ sudo cat -- "$1" | tr -d '\r' | git hash-object --stdin; }
-aside_pass() {
-  mark="$HOME/v161/run-$STAMP/PASS-$1"
-  if [ -e "$mark" ]; then
-    dest="$mark.aside-$(date +%Y%m%d%H%M%S%N)"
-    if [ -e "$dest" ]; then echo STOP; false; fi
-    if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
-  fi
-}
 read_times() {
   f="$HOME/v161/run-$STAMP/TIMES.txt"
   if [ ! -f "$f" ]; then echo STOP; false; fi
@@ -590,10 +425,6 @@ read_times() {
   MOS0=$(sed -n 's/^MOS0=//p' "$f")
   if [ -z "$API0" ]; then echo STOP; false; fi
   if [ -z "$MOS0" ]; then echo STOP; false; fi
-}
-write_pass() {
-  if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
-  printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
 }
 restore_one() {
   name="$1"
@@ -638,7 +469,6 @@ else
     if ! got=$(gid "$BK/mqtt_cache.py"); then echo STOP; false; fi
     if [ "$got" != "$CACHE_BEFORE" ]; then echo STOP; false; fi
     read_times
-    aside_pass RB
     if [ -e /opt/magneto-api/app/power_stats.py ]; then
       if [ -e "$BK/power_stats.py.new" ]; then echo STOP; false; fi
       if ! sudo mv -n -- /opt/magneto-api/app/power_stats.py "$BK/power_stats.py.new"; then echo STOP; false; fi
@@ -671,7 +501,6 @@ else
     if [ "$MOS1" != "$MOS0" ]; then echo STOP; false; fi
     if ! code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$API/telemetry/mystique/power/stats"); then echo STOP; false; fi
     if [ "$code" != "404" ]; then echo STOP; false; fi
-    write_pass RB
   )
 fi
 ```

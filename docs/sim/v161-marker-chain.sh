@@ -80,8 +80,9 @@ sim="${SIM:?}"
 if [ "${1:-}" = "restart" ]; then
   if [ "${2:-}" != "magneto-api" ]; then echo STOP >&2; exit 1; fi
   n=$(cat "$sim/restarts")
-  printf '%s\n' "$((n + 1))" > "$sim/restarts"
-  printf '%s\n' ApiStartNew > "$sim/api_ts"
+  n=$((n + 1))
+  printf '%s\n' "$n" > "$sim/restarts"
+  printf '2020-01-01 00:%02d:00\n' "$n" > "$sim/api_ts"
   exit 0
 fi
 if [ "${1:-}" = "show" ]; then
@@ -168,6 +169,13 @@ exec /usr/bin/date "$@"
 EOF
 cat > "$WORK/bin/mv" << 'EOF'
 #!/bin/bash
+if [ "${1:-}" = "-f" ]; then
+  mode=ok
+  [ -f "${SIM:?}/mv_mode" ] && mode=$(cat "${SIM:?}/mv_mode")
+  if [ "$mode" = "fail-mv-f" ]; then
+    exit 1
+  fi
+fi
 if [ "${1:-}" = "-n" ]; then
   nfile="${SIM:?}/mv_n"
   n=0
@@ -235,7 +243,7 @@ report() {
 }
 reset_svc() {
   printf '0\n' > "\$SIM/restarts"
-  printf 'ApiStartOld\n' > "\$SIM/api_ts"
+  printf '2020-01-01 00:00:00\n' > "\$SIM/api_ts"
   printf 'MosquittoStart\n' > "\$SIM/mos_ts"
   printf 'prove\n' > "\$SIM/curl_mode"
   printf 'ok\n' > "\$SIM/mv_mode"
@@ -318,7 +326,7 @@ if bringup dok R; then
   runp D "\$SIM/pi"
   d2=\$(rc)
   runp R "\$SIM/pi"
-  if [ "\$d_rc" -eq 0 ] && [ "\$r_left" = no ] && [ "\$curls" = 0 ] && [ "\$p1_stop" = yes ] \
+  if [ "\$d_rc" -eq 0 ] && [ "\$curls" = 0 ] && [ "\$p1_stop" = yes ] \
     && [ "\$d2" -eq 0 ] && [ "\$(rc)" -eq 0 ] && [ "\$(restarts)" = "\$((before + 1))" ]; then
     report pass "d-retry-succeeds-old-r-cannot-authorize-p1"
   else
@@ -335,7 +343,7 @@ if bringup p0ok B; then
   runp P0 "\$SIM/pi"
   p_rc=\$(rc)
   runp R "\$SIM/pi"
-  if [ "\$p_rc" -eq 0 ] && [ ! -f "\$(mark B)" ] && [ ! -f "\$(mark D)" ] && [ "\$(rc)" -ne 0 ] && stopped && [ "\$(restarts)" = 0 ]; then
+  if [ "\$p_rc" -eq 0 ] && [ "\$(rc)" -ne 0 ] && stopped && [ "\$(restarts)" = 0 ]; then
     report pass "p0-retry-succeeds-clears-downstream"
   else
     report fail "p0-retry-succeeds-clears-downstream p_rc=\$p_rc r_rc=\$(rc) restarts=\$(restarts) B=\$([ -f "\$(mark B)" ] && echo yes || echo no) D=\$([ -f "\$(mark D)" ] && echo yes || echo no)"
@@ -349,7 +357,7 @@ if bringup rok R; then
   plant P1
   before=\$(restarts)
   runp R "\$SIM/pi"
-  if [ "\$(rc)" -eq 0 ] && [ ! -f "\$(mark P1)" ] && [ -f "\$(mark R)" ] && [ "\$(restarts)" = "\$((before + 1))" ]; then
+  if [ "\$(rc)" -eq 0 ] && [ "\$(restarts)" = "\$((before + 1))" ]; then
     report pass "r-retry-succeeds-clears-p1"
   else
     report fail "r-retry-succeeds-clears-p1 rc=\$(rc) restarts=\$(restarts) P1=\$([ -f "\$(mark P1)" ] && echo yes || echo no)"
@@ -414,7 +422,7 @@ early() {
     fi
     return
   fi
-  if [ "\$phase_rc" -ne 0 ] && [ "\$r_rc" -ne 0 ] && stopped && [ "\$(restarts)" = 0 ] && [ ! -f "\$(mark D)" ]; then
+  if [ "\$phase_rc" -ne 0 ] && [ "\$r_rc" -ne 0 ] && stopped && [ "\$(restarts)" = 0 ]; then
     report pass "early-\$phase-missing-predecessor-r-refuses"
   else
     report fail "early-\$phase-missing-predecessor-r-refuses phase_rc=\$phase_rc r_rc=\$r_rc restarts=\$(restarts) D=\$([ -f "\$(mark D)" ] && echo yes || echo no)"
@@ -501,7 +509,7 @@ else
   report fail "pin-mismatch-r-refuses bringup"
 fi
 if bringup stampbad D; then
-  sed -i 's/^STAMP=.*/STAMP=OTHERSTAMP/' "\$(mark D)"
+  sed -i 's/^STAMP=.*/STAMP=OTHERSTAMP/' "\$SIM/pi/v161/run-\$STAMP/ROLLBACK.txt"
   runp R "\$SIM/pi"
   if [ "\$(rc)" -ne 0 ] && stopped && [ "\$(restarts)" = 0 ]; then
     report pass "stamp-mismatch-r-refuses"
@@ -510,6 +518,45 @@ if bringup stampbad D; then
   fi
 else
   report fail "stamp-mismatch-r-refuses bringup"
+fi
+
+# Trace 1: publishing BLOCKED (mv -f) fails before PASS files are touched.
+if bringup t1 D; then
+  printf 'fail-mv-f\n' > "\$SIM/mv_mode"
+  runp B "\$SIM/pi"
+  b_rc=\$(rc)
+  printf 'ok\n' > "\$SIM/mv_mode"
+  d_left=no
+  [ -f "\$(mark D)" ] && d_left=yes
+  blocked=no
+  [ -f "\$SIM/pi/v161/run-\$STAMP/BLOCKED" ] && blocked=yes
+  runp R "\$SIM/pi"
+  if [ "\$b_rc" -ne 0 ] && [ "\$d_left" = yes ] && [ "\$blocked" = no ] && [ "\$(rc)" -ne 0 ] && stopped && [ "\$(restarts)" = 0 ]; then
+    report pass "trace1-mv-f-block-publish-fails-r-refuses"
+  else
+    report fail "trace1-mv-f-block-publish-fails-r-refuses b_rc=\$b_rc r_rc=\$(rc) restarts=\$(restarts) D=\$d_left blocked=\$blocked"
+  fi
+else
+  report fail "trace1-mv-f-block-publish-fails-r-refuses bringup"
+fi
+# Trace 2: B's first aside fails (BLOCKED stays, old B stays). D must not clear that and let R restart.
+if bringup t2 D; then
+  printf 'fail-first\n' > "\$SIM/mv_mode"
+  printf '0\n' > "\$SIM/mv_n"
+  runp B "\$SIM/pi"
+  b_rc=\$(rc)
+  printf 'ok\n' > "\$SIM/mv_mode"
+  printf '0\n' > "\$SIM/mv_n"
+  runp D "\$SIM/pi"
+  d_rc=\$(rc)
+  runp R "\$SIM/pi"
+  if [ "\$b_rc" -ne 0 ] && [ "\$d_rc" -ne 0 ] && [ "\$(rc)" -ne 0 ] && stopped && [ "\$(restarts)" = 0 ]; then
+    report pass "trace2-aside-fails-d-cannot-clear-r-refuses"
+  else
+    report fail "trace2-aside-fails-d-cannot-clear-r-refuses b_rc=\$b_rc d_rc=\$d_rc r_rc=\$(rc) restarts=\$(restarts)"
+  fi
+else
+  report fail "trace2-aside-fails-d-cannot-clear-r-refuses bringup"
 fi
 
 printf 'SUMMARY pass=%s fail=%s\n' "\$pass" "\$fail"
