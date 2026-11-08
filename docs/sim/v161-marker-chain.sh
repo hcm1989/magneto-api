@@ -1,6 +1,8 @@
 #!/bin/bash
 # Replay the v1.61 prove-doc blocks and check the phase-marker chain.
-# No Pi, no token, no app files. Stubs cover sudo, systemctl, curl, git, ssh, and scp.
+# No Pi, no token, no app files, no mount namespace. Host paths in the blocks are
+# rewritten into a temp sandbox; stubs cover sudo, systemctl, curl, git, ssh, and scp.
+# If that isolation cannot be proved, the script exits 2 and does not print SUMMARY.
 # A passing run means a stale downstream PASS cannot authorize R or P1.
 set -u
 ROOT=$(cd "$(dirname "$0")/../.." && pwd)
@@ -9,24 +11,46 @@ if [ ! -f "$DOC" ]; then
   echo "STOP missing $DOC" >&2
   exit 2
 fi
-if ! unshare --user --map-root-user --mount true 2>/dev/null; then
-  echo "STOP unshare --user --mount is not available" >&2
-  exit 2
-fi
 
 WORK=$(mktemp -d)
 trap 'rm -rf "$WORK"' EXIT
-python3 - "$DOC" "$WORK" << 'PY'
+LIVE="$WORK/sandbox/live-api"
+ASIDE="$WORK/sandbox/aside-api"
+FAKE_ENV="$WORK/sandbox/magneto-api.env"
+FAKE_STATS="$WORK/sandbox/v161-stats.json"
+FAKE_CONT="$WORK/sandbox/v161-continuity.json"
+case "$LIVE" in
+  *"/opt/magneto-api"*) echo "STOP sandbox path collides with the host tree" >&2; exit 2 ;;
+esac
+if ! python3 - "$DOC" "$WORK" "$LIVE" "$ASIDE" "$FAKE_ENV" "$FAKE_STATS" "$FAKE_CONT" << 'PY'
 import pathlib, re, sys
-doc, work = sys.argv[1:]
+doc, work, live, aside, envf, stats, cont = sys.argv[1:]
 text = pathlib.Path(doc).read_text()
 blocks = re.findall(r"```bash\n(.*?)```", text, re.S)
 names = ["W", "P0", "B", "D", "R", "P1", "RB"]
 if len(blocks) != len(names):
     raise SystemExit(f"expected {len(names)} bash blocks, found {len(blocks)}")
+leaks = []
 for name, body in zip(names, blocks):
-    pathlib.Path(work, f"block-{name}.sh").write_text(body)
+    new = body.replace("/opt/magneto-api-aside", aside)
+    new = new.replace("/opt/magneto-api", live)
+    new = new.replace("/etc/magneto-api.env", envf)
+    new = new.replace("/tmp/v161-stats.json", stats)
+    new = new.replace("/tmp/v161-continuity.json", cont)
+    for bad in ("/opt/magneto-api", "/etc/magneto-api.env", "/tmp/v161-"):
+        if bad in new:
+            leaks.append(f"{name} still contains {bad}")
+    pathlib.Path(work, f"block-{name}.sh").write_text(new)
+if leaks:
+    raise SystemExit("STOP isolation rewrite failed: " + "; ".join(leaks))
+sample = pathlib.Path(work, "block-B.sh").read_text() + pathlib.Path(work, "block-RB.sh").read_text()
+if live not in sample or aside not in sample:
+    raise SystemExit("STOP rewritten blocks do not use the sandbox")
 PY
+then
+  echo "STOP isolation setup failed" >&2
+  exit 2
+fi
 
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/sudo" << 'EOF'
@@ -161,13 +185,29 @@ exec /bin/mv "$@"
 EOF
 chmod +x "$WORK/bin/"*
 
+export PATH="$WORK/bin:$PATH"
+for c in sudo systemctl curl git ssh scp date mv; do
+  got=$(command -v "$c" || true)
+  if [ "$got" != "$WORK/bin/$c" ]; then
+    echo "STOP stub $c is not isolated (${got:-missing})" >&2
+    exit 2
+  fi
+done
+
 cat > "$WORK/inner.sh" << EOS
 #!/bin/bash
 set -u
-mount -t tmpfs tmpfs /opt || { echo "STOP mount"; exit 99; }
 export SIM="$WORK"
 export PATH="$WORK/bin:\$PATH"
 export REPO="$ROOT"
+LIVE="$LIVE"
+case "\$LIVE" in
+  *"/opt/magneto-api"*) echo "STOP sandbox path collides with the host tree" >&2; exit 2 ;;
+esac
+if grep -l -e '/opt/magneto-api' -e '/etc/magneto-api.env' -e '/tmp/v161-' "\$SIM"/block-*.sh >/dev/null 2>&1; then
+  echo "STOP block still names a host path" >&2
+  exit 2
+fi
 cd "$ROOT"
 PIN=52cd5715d365989334f58c29f4c12b5b0e300794
 OLD=0745c4f7cf31a3fb22d7855ef3838058b48ef2c9
@@ -193,12 +233,12 @@ reset_svc() {
 fresh() {
   STAMP="\$1"
   export STAMP
-  rm -rf "\$SIM/laptop" "\$SIM/pi" /opt/magneto-api /opt/magneto-api-aside
-  mkdir -p "\$SIM/laptop" "\$SIM/pi" /opt/magneto-api/app
+  rm -rf "\$SIM/laptop" "\$SIM/pi" "\$LIVE" "$ASIDE"
+  mkdir -p "\$SIM/laptop" "\$SIM/pi" "\$LIVE/app"
   export PI_HOME="\$SIM/pi"
   reset_svc
-  git show "\$OLD:app/main.py" > /opt/magneto-api/app/main.py
-  git show "\$OLD:app/mqtt_cache.py" > /opt/magneto-api/app/mqtt_cache.py
+  git show "\$OLD:app/main.py" > "\$LIVE/app/main.py"
+  git show "\$OLD:app/mqtt_cache.py" > "\$LIVE/app/mqtt_cache.py"
 }
 runp() {
   HOME="\$2" PIN_NEW="\$PIN" STAMP="\$STAMP" bash "\$SIM/block-\$1.sh" > "\$SIM/out.txt" 2>&1
@@ -379,7 +419,7 @@ if bringup rbindep D; then
   rm -f "\$(mark D)" "\$(mark B)"
   printf 'rb\n' > "\$SIM/curl_mode"
   runp RB "\$SIM/pi"
-  if [ "\$(rc)" -eq 0 ] && [ ! -e /opt/magneto-api/app/power_stats.py ] && ! stopped; then
+  if [ "\$(rc)" -eq 0 ] && [ ! -e "\$LIVE/app/power_stats.py" ] && ! stopped; then
     report pass "rb-independent-of-pass-markers"
   else
     report fail "rb-independent-of-pass-markers rc=\$(rc)"
@@ -463,5 +503,5 @@ printf 'SUMMARY pass=%s fail=%s\n' "\$pass" "\$fail"
 [ "\$fail" -eq 0 ]
 EOS
 
-unshare --user --map-root-user --mount bash "$WORK/inner.sh"
+bash "$WORK/inner.sh"
 exit $?
