@@ -18,9 +18,9 @@ Before any block, in that shell, set `PIN_NEW` to the 40-character lowercase sha
 
 [W] proves only the three app blobs at that exact head (`git rev-parse "$PIN_NEW:app/<file>"`) and hands over only those paths (`git show "$PIN_NEW:app/<file>"`). It does not stage the rest of the commit. [W] stops before `scp` unless those three blobs are the AFTER ids above.
 
-Markers, timestamps, and rollback metadata for a run live only under `$HOME/v161/run-$STAMP/`. Every PASS file records `STAMP` and `PIN_NEW`. The next phase reads the predecessor for this `STAMP` and accepts it only when both values match this shell. `TIMES.txt` and `ROLLBACK.txt` record the same pair. After the predecessor check, and before the step that can fail, the phase moves its own previous PASS file aside. A failed attempt writes no new PASS file, so an older success of that phase cannot authorize the next one. A marker from another `STAMP` is not read. A stage directory that already exists is a repeat and is rejected; pick a new `STAMP`.
+Markers, timestamps, and rollback metadata for a run live only under `$HOME/v161/run-$STAMP/`. Every PASS file records `STAMP` and `PIN_NEW`. The next phase reads the predecessor for this `STAMP` and accepts it only when both values match this shell. `TIMES.txt` and `ROLLBACK.txt` record the same pair. At the start of an attempt, before the predecessor check, the phase moves aside its own PASS file and the PASS file of every later phase in `W P0 B D R P1`. A failed predecessor check or a failed retry therefore cannot leave a downstream marker for [R] or [P1]. Cleaning up only the current phase is not enough. A marker from another `STAMP` is not read. A stage directory that already exists is a repeat and is rejected; pick a new `STAMP`.
 
-Chain: [W] writes `PASS-W` on the Pi → [P0] → [B] → [D] → [R] → [P1]. [RB] does not read `PASS-D` or `PASS-R`. It reads `ROLLBACK.txt` for this `STAMP`, and `BK` must be `/opt/magneto-api-aside/v161-$STAMP`.
+Chain: [W] writes `PASS-W` on the Pi → [P0] → [B] → [D] → [R] → [P1]. [RB] does not read those PASS files and upstream attempts do not remove `ROLLBACK.txt` or `TIMES.txt`. `BK` must be `/opt/magneto-api-aside/v161-$STAMP`. The marker-chain check is `docs/sim/v161-marker-chain.sh`.
 
 ## [W] laptop
 
@@ -39,6 +39,20 @@ else
     set -euo pipefail
     if ! printf '%s\n' "$PIN_NEW" | grep -Eq '^[0-9a-f]{40}$'; then echo STOP; false; fi
     if ! printf '%s\n' "$STAMP" | grep -Eq '^[A-Za-z0-9_-]+$'; then echo STOP; false; fi
+    # Drop this attempt's PASS-W and every later phase before any other check.
+    if ! ssh cyberhome@192.168.68.109 "bash -s" <<EOF
+set -euo pipefail
+if ! mkdir -p "\$HOME/v161/run-$STAMP"; then echo STOP; false; fi
+for phase in W P0 B D R P1; do
+  mark="\$HOME/v161/run-$STAMP/PASS-\$phase"
+  if [ -e "\$mark" ]; then
+    dest="\$mark.aside-\$(date +%Y%m%d%H%M%S%N)"
+    if [ -e "\$dest" ]; then echo STOP; false; fi
+    if ! mv -n -- "\$mark" "\$dest"; then echo STOP; false; fi
+  fi
+done
+EOF
+    then echo STOP; false; fi
     if ! main_blob=$(git rev-parse "$PIN_NEW:app/main.py"); then echo STOP; false; fi
     if ! cache_blob=$(git rev-parse "$PIN_NEW:app/mqtt_cache.py"); then echo STOP; false; fi
     if ! stats_blob=$(git rev-parse "$PIN_NEW:app/power_stats.py"); then echo STOP; false; fi
@@ -60,17 +74,7 @@ else
       if ! got=$(git hash-object -- "$f"); then echo STOP; false; fi
       if [ "$got" != "$want" ]; then echo STOP; false; fi
     done
-    if ! ssh cyberhome@192.168.68.109 "bash -s" <<EOF
-set -euo pipefail
-if ! mkdir -p "\$HOME/v161/run-$STAMP" "\$HOME/v161/stage-$STAMP"; then echo STOP; false; fi
-mark="\$HOME/v161/run-$STAMP/PASS-W"
-if [ -e "\$mark" ]; then
-  dest="\$mark.aside-\$(date +%Y%m%d%H%M%S%N)"
-  if [ -e "\$dest" ]; then echo STOP; false; fi
-  if ! mv -n -- "\$mark" "\$dest"; then echo STOP; false; fi
-fi
-EOF
-    then echo STOP; false; fi
+    if ! ssh cyberhome@192.168.68.109 "mkdir -p \"\$HOME/v161/stage-$STAMP\""; then echo STOP; false; fi
     if ! scp -r "$STAGE/." cyberhome@192.168.68.109:v161/stage-$STAMP/; then echo STOP; false; fi
     if ! ssh cyberhome@192.168.68.109 "printf '%s\n' 'STAMP=$STAMP' 'PIN_NEW=$PIN_NEW' 'PHASE=W' > \"\$HOME/v161/run-$STAMP/PASS-W\""; then echo STOP; false; fi
   )
@@ -102,6 +106,15 @@ aside_pass() {
     if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
   fi
 }
+invalidate_from() {
+  on=0
+  for phase in W P0 B D R P1; do
+    if [ "$phase" = "$1" ]; then on=1; fi
+    if [ "$on" = 1 ]; then
+      aside_pass "$phase"
+    fi
+  done
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -111,11 +124,11 @@ if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
 else
   (
     set -euo pipefail
-    if ! sudo -v; then echo STOP; false; fi
     if ! printf '%s\n' "$PIN_NEW" | grep -Eq '^[0-9a-f]{40}$'; then echo STOP; false; fi
     if ! printf '%s\n' "$STAMP" | grep -Eq '^[A-Za-z0-9_-]+$'; then echo STOP; false; fi
+    invalidate_from P0
+    if ! sudo -v; then echo STOP; false; fi
     require_pass W
-    aside_pass P0
     STAGE="$HOME/v161/stage-$STAMP"
     if [ ! -f "$STAGE/app/main.py" ]; then echo STOP; false; fi
     if [ ! -f "$STAGE/app/mqtt_cache.py" ]; then echo STOP; false; fi
@@ -174,6 +187,15 @@ aside_pass() {
     if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
   fi
 }
+invalidate_from() {
+  on=0
+  for phase in W P0 B D R P1; do
+    if [ "$phase" = "$1" ]; then on=1; fi
+    if [ "$on" = 1 ]; then
+      aside_pass "$phase"
+    fi
+  done
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -183,9 +205,9 @@ if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
 else
   (
     set -euo pipefail
+    invalidate_from B
     if ! sudo -v; then echo STOP; false; fi
     require_pass P0
-    aside_pass B
     BK="/opt/magneto-api-aside/v161-$STAMP"
     if [ -e "$BK" ]; then echo STOP; false; fi
     if ! sudo install -d "$BK"; then echo STOP; false; fi
@@ -233,6 +255,15 @@ aside_pass() {
     if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
   fi
 }
+invalidate_from() {
+  on=0
+  for phase in W P0 B D R P1; do
+    if [ "$phase" = "$1" ]; then on=1; fi
+    if [ "$on" = 1 ]; then
+      aside_pass "$phase"
+    fi
+  done
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -242,9 +273,9 @@ if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
 else
   (
     set -euo pipefail
+    invalidate_from D
     if ! sudo -v; then echo STOP; false; fi
     require_pass B
-    aside_pass D
     STAGE="$HOME/v161/stage-$STAMP"
     if ! sudo install -o homeassistant -g homeassistant -m 0644 "$STAGE/app/main.py" /opt/magneto-api/app/main.py; then echo STOP; false; fi
     if ! sudo install -o homeassistant -g homeassistant -m 0644 "$STAGE/app/mqtt_cache.py" /opt/magneto-api/app/mqtt_cache.py; then echo STOP; false; fi
@@ -294,6 +325,15 @@ read_times() {
   if [ -z "$API0" ]; then echo STOP; false; fi
   if [ -z "$MOS0" ]; then echo STOP; false; fi
 }
+invalidate_from() {
+  on=0
+  for phase in W P0 B D R P1; do
+    if [ "$phase" = "$1" ]; then on=1; fi
+    if [ "$on" = 1 ]; then
+      aside_pass "$phase"
+    fi
+  done
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -303,10 +343,10 @@ if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
 else
   (
     set -euo pipefail
+    invalidate_from R
     if ! sudo -v; then echo STOP; false; fi
     require_pass D
     read_times
-    aside_pass R
     if ! sudo systemctl restart magneto-api; then echo STOP; false; fi
     st=""
     i=0
@@ -356,6 +396,15 @@ aside_pass() {
     if ! mv -n -- "$mark" "$dest"; then echo STOP; false; fi
   fi
 }
+invalidate_from() {
+  on=0
+  for phase in W P0 B D R P1; do
+    if [ "$phase" = "$1" ]; then on=1; fi
+    if [ "$on" = 1 ]; then
+      aside_pass "$phase"
+    fi
+  done
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -365,9 +414,9 @@ if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
 else
   (
     set -euo pipefail
+    invalidate_from P1
     if ! sudo -v; then echo STOP; false; fi
     require_pass R
-    aside_pass P1
     if ! code=$(curl -s -o /dev/null -w '%{http_code}' --max-time 5 "$API/telemetry/mystique/power/stats"); then echo STOP; false; fi
     if [ "$code" != "401" ]; then echo STOP; false; fi
     if ! code=$(sudo bash -c 'set -euo pipefail; T=$(sed -n "s/^MAGNETO_API_TOKEN=//p" /etc/magneto-api.env | tr -d "\r\""); if [ -z "$T" ]; then echo "STOP token empty" >&2; false; fi; printf "Authorization: Bearer %s\n" "$T" | curl -s -o /tmp/v161-stats.json -w "%{http_code}" --max-time 5 -H @- "http://192.168.68.109:8000/telemetry/mystique/power/stats?window_s=600"'); then echo STOP; false; fi
