@@ -53,3 +53,5 @@ jobs:
           MAGNETO_LINK_GRACE_S: "0"
           MAGNETO_TEST_FAST: "1"
         run: pytest -q tests/
+      - name: Prove-doc marker chain
+        run: bash docs/sim/v161-marker-chain.sh

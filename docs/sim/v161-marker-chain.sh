@@ -136,7 +136,28 @@ cp -a "${src%/}/." "${PI_HOME:?}/$rel/"
 EOF
 cat > "$WORK/bin/date" << 'EOF'
 #!/bin/bash
+if [ -n "${SIM_FIXED_DATE:-}" ]; then
+  printf '%s\n' "$SIM_FIXED_DATE"
+  exit 0
+fi
 exec /usr/bin/date "$@"
+EOF
+cat > "$WORK/bin/mv" << 'EOF'
+#!/bin/bash
+if [ "${1:-}" = "-n" ]; then
+  nfile="${SIM:?}/mv_n"
+  n=0
+  [ -f "$nfile" ] && n=$(cat "$nfile")
+  n=$((n + 1))
+  printf '%s\n' "$n" > "$nfile"
+  mode=ok
+  [ -f "${SIM:?}/mv_mode" ] && mode=$(cat "${SIM:?}/mv_mode")
+  case "$mode" in
+    fail-first) [ "$n" = 1 ] && exit 1 ;;
+    fail-middle) [ "$n" = 2 ] && exit 1 ;;
+  esac
+fi
+exec /bin/mv "$@"
 EOF
 chmod +x "$WORK/bin/"*
 
@@ -164,6 +185,9 @@ reset_svc() {
   printf 'ApiStartOld\n' > "\$SIM/api_ts"
   printf 'MosquittoStart\n' > "\$SIM/mos_ts"
   printf 'prove\n' > "\$SIM/curl_mode"
+  printf 'ok\n' > "\$SIM/mv_mode"
+  printf '0\n' > "\$SIM/mv_n"
+  unset SIM_FIXED_DATE
   : > "\$SIM/curl.log"
 }
 fresh() {
@@ -237,12 +261,15 @@ if bringup dok R; then
   curls=\$(wc -l < "\$SIM/curl.log" | tr -d ' ')
   p1_stop=no
   if stopped; then p1_stop=yes; fi
+  # P1's refusal is a failed attempt. A later R is allowed only after D succeeds again.
+  runp D "\$SIM/pi"
+  d2=\$(rc)
   runp R "\$SIM/pi"
   if [ "\$d_rc" -eq 0 ] && [ "\$r_left" = no ] && [ "\$curls" = 0 ] && [ "\$p1_stop" = yes ] \
-    && [ "\$(rc)" -eq 0 ] && [ "\$(restarts)" = "\$((before + 1))" ]; then
+    && [ "\$d2" -eq 0 ] && [ "\$(rc)" -eq 0 ] && [ "\$(restarts)" = "\$((before + 1))" ]; then
     report pass "d-retry-succeeds-old-r-cannot-authorize-p1"
   else
-    report fail "d-retry-succeeds-old-r-cannot-authorize-p1 d_rc=\$d_rc curls=\$curls r_left=\$r_left p1_stop=\$p1_stop r_rc=\$(rc) restarts=\$(restarts) before=\$before"
+    report fail "d-retry-succeeds-old-r-cannot-authorize-p1 d_rc=\$d_rc curls=\$curls r_left=\$r_left p1_stop=\$p1_stop d2=\$d2 r_rc=\$(rc) restarts=\$(restarts) before=\$before"
   fi
 else
   report fail "d-retry-succeeds-old-r-cannot-authorize-p1 bringup"
@@ -359,6 +386,77 @@ if bringup rbindep D; then
   fi
 else
   report fail "rb-independent-of-pass-markers bringup"
+fi
+
+# Cleanup is not atomic. A move that fails must still leave R unable to restart.
+inject_b() {
+  local name="\$1" mode="\$2"
+  if ! bringup "\$name" D; then
+    report fail "\$name bringup"
+    return
+  fi
+  printf '%s\n' "\$mode" > "\$SIM/mv_mode"
+  printf '0\n' > "\$SIM/mv_n"
+  runp B "\$SIM/pi"
+  b_rc=\$(rc)
+  d_left=no
+  [ -f "\$(mark D)" ] && d_left=yes
+  printf 'ok\n' > "\$SIM/mv_mode"
+  printf '0\n' > "\$SIM/mv_n"
+  unset SIM_FIXED_DATE
+  runp R "\$SIM/pi"
+  if [ "\$b_rc" -ne 0 ] && stopped && [ "\$(rc)" -ne 0 ] && [ "\$(restarts)" = 0 ]; then
+    report pass "\$name"
+  else
+    report fail "\$name b_rc=\$b_rc r_rc=\$(rc) restarts=\$(restarts) D=\$d_left"
+  fi
+}
+inject_b cleanup-move-fails-at-first-aside fail-first
+inject_b cleanup-move-fails-in-the-middle fail-middle
+if bringup bcollide D; then
+  export SIM_FIXED_DATE=collidestamp
+  printf 'kept\n' > "\$SIM/pi/v161/run-\$STAMP/PASS-B.aside-collidestamp"
+  printf 'ok\n' > "\$SIM/mv_mode"
+  printf '0\n' > "\$SIM/mv_n"
+  runp B "\$SIM/pi"
+  b_rc=\$(rc)
+  d_left=no
+  [ -f "\$(mark D)" ] && d_left=yes
+  sentinel=\$(cat "\$SIM/pi/v161/run-\$STAMP/PASS-B.aside-collidestamp")
+  unset SIM_FIXED_DATE
+  runp R "\$SIM/pi"
+  if [ "\$b_rc" -ne 0 ] && [ "\$sentinel" = kept ] && stopped && [ "\$(rc)" -ne 0 ] && [ "\$(restarts)" = 0 ]; then
+    report pass "aside-collision-r-refuses"
+  else
+    report fail "aside-collision-r-refuses b_rc=\$b_rc r_rc=\$(rc) restarts=\$(restarts) D=\$d_left sentinel=\$sentinel"
+  fi
+else
+  unset SIM_FIXED_DATE
+  report fail "aside-collision-r-refuses bringup"
+fi
+if bringup pinbad D; then
+  sed -i 's/^PIN_NEW=.*/PIN_NEW=0000000000000000000000000000000000000000/' "\$(mark B)"
+  runp D "\$SIM/pi"
+  d_rc=\$(rc)
+  runp R "\$SIM/pi"
+  if [ "\$d_rc" -ne 0 ] && stopped && [ "\$(rc)" -ne 0 ] && [ "\$(restarts)" = 0 ]; then
+    report pass "pin-mismatch-r-refuses"
+  else
+    report fail "pin-mismatch-r-refuses d_rc=\$d_rc r_rc=\$(rc) restarts=\$(restarts)"
+  fi
+else
+  report fail "pin-mismatch-r-refuses bringup"
+fi
+if bringup stampbad D; then
+  sed -i 's/^STAMP=.*/STAMP=OTHERSTAMP/' "\$(mark D)"
+  runp R "\$SIM/pi"
+  if [ "\$(rc)" -ne 0 ] && stopped && [ "\$(restarts)" = 0 ]; then
+    report pass "stamp-mismatch-r-refuses"
+  else
+    report fail "stamp-mismatch-r-refuses r_rc=\$(rc) restarts=\$(restarts)"
+  fi
+else
+  report fail "stamp-mismatch-r-refuses bringup"
 fi
 
 printf 'SUMMARY pass=%s fail=%s\n' "\$pass" "\$fail"

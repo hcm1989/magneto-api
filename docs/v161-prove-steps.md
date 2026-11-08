@@ -18,9 +18,11 @@ Before any block, in that shell, set `PIN_NEW` to the 40-character lowercase sha
 
 [W] proves only the three app blobs at that exact head (`git rev-parse "$PIN_NEW:app/<file>"`) and hands over only those paths (`git show "$PIN_NEW:app/<file>"`). It does not stage the rest of the commit. [W] stops before `scp` unless those three blobs are the AFTER ids above.
 
-Markers, timestamps, and rollback metadata for a run live only under `$HOME/v161/run-$STAMP/`. Every PASS file records `STAMP` and `PIN_NEW`. The next phase reads the predecessor for this `STAMP` and accepts it only when both values match this shell. `TIMES.txt` and `ROLLBACK.txt` record the same pair. At the start of an attempt, before the predecessor check, the phase moves aside its own PASS file and the PASS file of every later phase in `W P0 B D R P1`. A failed predecessor check or a failed retry therefore cannot leave a downstream marker for [R] or [P1]. Cleaning up only the current phase is not enough. A marker from another `STAMP` is not read. A stage directory that already exists is a repeat and is rejected; pick a new `STAMP`.
+Markers, timestamps, and rollback metadata for a run live only under `$HOME/v161/run-$STAMP/`. Every PASS file records `STAMP` and `PIN_NEW`. The next phase reads the predecessor for this `STAMP` and accepts it only when both values match this shell. `TIMES.txt` and `ROLLBACK.txt` record the same pair. A marker from another `STAMP` is not read. A stage directory that already exists is a repeat and is rejected; pick a new `STAMP`.
 
-Chain: [W] writes `PASS-W` on the Pi → [P0] → [B] → [D] → [R] → [P1]. [RB] does not read those PASS files and upstream attempts do not remove `ROLLBACK.txt` or `TIMES.txt`. `BK` must be `/opt/magneto-api-aside/v161-$STAMP`. The marker-chain check is `docs/sim/v161-marker-chain.sh`.
+Moving PASS files aside is not the authorization boundary: that cleanup can stop on the first failed move and leave a later PASS file in place. Before any of those moves, the attempt writes `$HOME/v161/run-$STAMP/BLOCKED` (temp file in that directory, then `mv -f` onto the name). If that write fails, the attempt prints `STOP` and does not start cleanup. [R] and [P1] print `STOP` while `BLOCKED` exists, including when a PASS file's `STAMP` or `PIN_NEW` does not match. `BLOCKED` stays after every failure. A phase removes it only after that attempt's own checks have all succeeded. [RB] does not read `BLOCKED` or the PASS files, and attempts do not remove `ROLLBACK.txt` or `TIMES.txt`. `BK` must be `/opt/magneto-api-aside/v161-$STAMP`. The marker-chain check is `docs/sim/v161-marker-chain.sh`.
+
+Chain: [W] writes `PASS-W` on the Pi → [P0] → [B] → [D] → [R] → [P1].
 
 ## [W] laptop
 
@@ -39,10 +41,13 @@ else
     set -euo pipefail
     if ! printf '%s\n' "$PIN_NEW" | grep -Eq '^[0-9a-f]{40}$'; then echo STOP; false; fi
     if ! printf '%s\n' "$STAMP" | grep -Eq '^[A-Za-z0-9_-]+$'; then echo STOP; false; fi
-    # Drop this attempt's PASS-W and every later phase before any other check.
+    # Block the run before any PASS-file move. A failed move must not leave [R] authorized.
     if ! ssh cyberhome@192.168.68.109 "bash -s" <<EOF
 set -euo pipefail
 if ! mkdir -p "\$HOME/v161/run-$STAMP"; then echo STOP; false; fi
+tmp="\$HOME/v161/run-$STAMP/.BLOCKED.\$\$"
+if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "\$tmp"; then echo STOP; false; fi
+if ! mv -f -- "\$tmp" "\$HOME/v161/run-$STAMP/BLOCKED"; then echo STOP; false; fi
 for phase in W P0 B D R P1; do
   mark="\$HOME/v161/run-$STAMP/PASS-\$phase"
   if [ -e "\$mark" ]; then
@@ -77,6 +82,16 @@ EOF
     if ! ssh cyberhome@192.168.68.109 "mkdir -p \"\$HOME/v161/stage-$STAMP\""; then echo STOP; false; fi
     if ! scp -r "$STAGE/." cyberhome@192.168.68.109:v161/stage-$STAMP/; then echo STOP; false; fi
     if ! ssh cyberhome@192.168.68.109 "printf '%s\n' 'STAMP=$STAMP' 'PIN_NEW=$PIN_NEW' 'PHASE=W' > \"\$HOME/v161/run-$STAMP/PASS-W\""; then echo STOP; false; fi
+    if ! ssh cyberhome@192.168.68.109 "bash -s" <<EOF
+set -euo pipefail
+b="\$HOME/v161/run-$STAMP/BLOCKED"
+if [ -f "\$b" ]; then
+  dest="\$b.cleared-\$(date +%Y%m%d%H%M%S%N)"
+  if [ -e "\$dest" ]; then echo STOP; false; fi
+  if ! mv -n -- "\$b" "\$dest"; then echo STOP; false; fi
+fi
+EOF
+    then echo STOP; false; fi
   )
 fi
 ```
@@ -115,6 +130,24 @@ invalidate_from() {
     fi
   done
 }
+block_run() {
+  dir="$HOME/v161/run-$STAMP"
+  if ! mkdir -p "$dir"; then echo STOP; false; fi
+  tmp="$dir/.BLOCKED.$$"
+  if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
+  if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
+}
+clear_block() {
+  b="$HOME/v161/run-$STAMP/BLOCKED"
+  if [ -f "$b" ]; then
+    dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
+    if [ -e "$dest" ]; then echo STOP; false; fi
+    if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
+  fi
+}
+refuse_if_blocked() {
+  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -126,6 +159,7 @@ else
     set -euo pipefail
     if ! printf '%s\n' "$PIN_NEW" | grep -Eq '^[0-9a-f]{40}$'; then echo STOP; false; fi
     if ! printf '%s\n' "$STAMP" | grep -Eq '^[A-Za-z0-9_-]+$'; then echo STOP; false; fi
+    block_run
     invalidate_from P0
     if ! sudo -v; then echo STOP; false; fi
     require_pass W
@@ -158,6 +192,7 @@ else
     if [ "$(sed -n 's/^STAMP=//p' "$HOME/v161/run-$STAMP/TIMES.txt")" != "$STAMP" ]; then echo STOP; false; fi
     if [ "$(sed -n 's/^PIN_NEW=//p' "$HOME/v161/run-$STAMP/TIMES.txt")" != "$PIN_NEW" ]; then echo STOP; false; fi
     write_pass P0
+    clear_block
   )
 fi
 ```
@@ -196,6 +231,24 @@ invalidate_from() {
     fi
   done
 }
+block_run() {
+  dir="$HOME/v161/run-$STAMP"
+  if ! mkdir -p "$dir"; then echo STOP; false; fi
+  tmp="$dir/.BLOCKED.$$"
+  if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
+  if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
+}
+clear_block() {
+  b="$HOME/v161/run-$STAMP/BLOCKED"
+  if [ -f "$b" ]; then
+    dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
+    if [ -e "$dest" ]; then echo STOP; false; fi
+    if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
+  fi
+}
+refuse_if_blocked() {
+  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -205,6 +258,7 @@ if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
 else
   (
     set -euo pipefail
+    block_run
     invalidate_from B
     if ! sudo -v; then echo STOP; false; fi
     require_pass P0
@@ -224,6 +278,7 @@ else
     if [ "$(sed -n 's/^PIN_NEW=//p' "$HOME/v161/run-$STAMP/ROLLBACK.txt")" != "$PIN_NEW" ]; then echo STOP; false; fi
     if [ "$(sed -n 's/^BK=//p' "$HOME/v161/run-$STAMP/ROLLBACK.txt")" != "$BK" ]; then echo STOP; false; fi
     write_pass B
+    clear_block
   )
 fi
 ```
@@ -264,6 +319,24 @@ invalidate_from() {
     fi
   done
 }
+block_run() {
+  dir="$HOME/v161/run-$STAMP"
+  if ! mkdir -p "$dir"; then echo STOP; false; fi
+  tmp="$dir/.BLOCKED.$$"
+  if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
+  if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
+}
+clear_block() {
+  b="$HOME/v161/run-$STAMP/BLOCKED"
+  if [ -f "$b" ]; then
+    dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
+    if [ -e "$dest" ]; then echo STOP; false; fi
+    if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
+  fi
+}
+refuse_if_blocked() {
+  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -273,6 +346,7 @@ if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
 else
   (
     set -euo pipefail
+    block_run
     invalidate_from D
     if ! sudo -v; then echo STOP; false; fi
     require_pass B
@@ -287,6 +361,7 @@ else
     if ! got=$(gid /opt/magneto-api/app/power_stats.py); then echo STOP; false; fi
     if [ "$got" != "$STATS_AFTER" ]; then echo STOP; false; fi
     write_pass D
+    clear_block
   )
 fi
 ```
@@ -334,6 +409,24 @@ invalidate_from() {
     fi
   done
 }
+block_run() {
+  dir="$HOME/v161/run-$STAMP"
+  if ! mkdir -p "$dir"; then echo STOP; false; fi
+  tmp="$dir/.BLOCKED.$$"
+  if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
+  if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
+}
+clear_block() {
+  b="$HOME/v161/run-$STAMP/BLOCKED"
+  if [ -f "$b" ]; then
+    dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
+    if [ -e "$dest" ]; then echo STOP; false; fi
+    if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
+  fi
+}
+refuse_if_blocked() {
+  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -343,6 +436,8 @@ if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
 else
   (
     set -euo pipefail
+    refuse_if_blocked
+    block_run
     invalidate_from R
     if ! sudo -v; then echo STOP; false; fi
     require_pass D
@@ -365,6 +460,7 @@ else
     if [ "$API1" = "$API0" ]; then echo STOP; false; fi
     if [ "$MOS1" != "$MOS0" ]; then echo STOP; false; fi
     write_pass R
+    clear_block
   )
 fi
 ```
@@ -405,6 +501,24 @@ invalidate_from() {
     fi
   done
 }
+block_run() {
+  dir="$HOME/v161/run-$STAMP"
+  if ! mkdir -p "$dir"; then echo STOP; false; fi
+  tmp="$dir/.BLOCKED.$$"
+  if ! printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" > "$tmp"; then echo STOP; false; fi
+  if ! mv -f -- "$tmp" "$dir/BLOCKED"; then echo STOP; false; fi
+}
+clear_block() {
+  b="$HOME/v161/run-$STAMP/BLOCKED"
+  if [ -f "$b" ]; then
+    dest="$b.cleared-$(date +%Y%m%d%H%M%S%N)"
+    if [ -e "$dest" ]; then echo STOP; false; fi
+    if ! mv -n -- "$b" "$dest"; then echo STOP; false; fi
+  fi
+}
+refuse_if_blocked() {
+  if [ -f "$HOME/v161/run-$STAMP/BLOCKED" ]; then echo STOP; false; fi
+}
 write_pass() {
   if ! mkdir -p "$HOME/v161/run-$STAMP"; then echo STOP; false; fi
   printf '%s\n' "STAMP=$STAMP" "PIN_NEW=$PIN_NEW" "PHASE=$1" > "$HOME/v161/run-$STAMP/PASS-$1"
@@ -414,6 +528,8 @@ if [ -z "${PIN_NEW:-}" ] || [ -z "${STAMP:-}" ]; then
 else
   (
     set -euo pipefail
+    refuse_if_blocked
+    block_run
     invalidate_from P1
     if ! sudo -v; then echo STOP; false; fi
     require_pass R
@@ -438,13 +554,14 @@ else
       false
     fi
     write_pass P1
+    clear_block
   )
 fi
 ```
 
 ## [RB] rollback
 
-Works after a partial install. Does not read `PASS-D` or `PASS-R`. Needs `$HOME/v161/run-$STAMP/ROLLBACK.txt` whose `STAMP`, `PIN_NEW`, and `BK` are this run (`BK` is `/opt/magneto-api-aside/v161-$STAMP`), backups still equal to the BEFORE ids, and `TIMES.txt` for this same run. A missing `main.py` or `mqtt_cache.py` is restored from that backup. A present file that is not the BEFORE blob is moved aside without replacing an existing aside, then restored. `power_stats.py`, if present, is moved aside. Both BEFORE blobs and the absence of `power_stats.py` are checked before any restart. Then restart `magneto-api` only. `/telemetry/mystique/power/stats` must be 404. Mosquitto's start time must still equal `MOS0`.
+Works after a partial install. Does not read `BLOCKED`, `PASS-D`, or `PASS-R`. Needs `$HOME/v161/run-$STAMP/ROLLBACK.txt` whose `STAMP`, `PIN_NEW`, and `BK` are this run (`BK` is `/opt/magneto-api-aside/v161-$STAMP`), backups still equal to the BEFORE ids, and `TIMES.txt` for this same run. A missing `main.py` or `mqtt_cache.py` is restored from that backup. A present file that is not the BEFORE blob is moved aside without replacing an existing aside, then restored. `power_stats.py`, if present, is moved aside. Both BEFORE blobs and the absence of `power_stats.py` are checked before any restart. Then restart `magneto-api` only. `/telemetry/mystique/power/stats` must be 404. Mosquitto's start time must still equal `MOS0`.
 
 ```bash
 # v1.61 header
