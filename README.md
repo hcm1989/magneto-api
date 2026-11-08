@@ -174,6 +174,7 @@ Mystique publishes `power_w` every ~2 s since v0.89 (`mystique@cce003d` `lib/pol
 | `GET` | `/events` | Bearer | v0.70 HEALTH transition log → `boot_t` + `events` (cap 200; newest first; no 504) |
 | `GET` | `/telemetry/mystique/power/peak` | Bearer | v0.91 today's peak live power_w → `day`/`tz`/`peak_w`/`peak_t`/`peak_at`/`hhmm` (503 before first; persisted; no 504) |
 | `GET` | `/telemetry/mystique/power/history` | Bearer | v0.69/v0.72 live samples → `window_s`/`samples`/`min_w`/`max_w`/`now_w` (cap 1800 since v0.89; persisted; no 504) |
+| `GET` | `/telemetry/mystique/power/stats` | Bearer | v1.61 window stats over the power_w ring → `samples`/`coverage`/`w`/`last`/`api_mqtt` (`window_s` 60–3600, default 3600; 503 when the window is empty; no 504) |
 | `GET` | `/telemetry/mystique/voltage` | Bearer | MQTT `qe/asteroid-m/mystique/voltage_v` (@`asteroid-m@08b1675`) → `{"voltage_v": N}` |
 | `GET` | `/telemetry/mystique/current` | Bearer | MQTT `qe/asteroid-m/mystique/current_a` (@`08b1675`) → `{"current_a": N}` |
 | `GET` | `/telemetry/mystique/frequency` | Bearer | MQTT `qe/asteroid-m/mystique/frequency_hz` (@`08b1675`) → `{"frequency_hz": N}` |
@@ -364,14 +365,7 @@ v0.54 adds **MQTT link-down marking** on all 32 telemetry routes. When the API's
 
 ## Deploy (Helder only — bots do not apply)
 
-On Magneto (`192.168.68.109`):
-
-```bash
-cd /opt/magneto-api   # or clone/update
-git pull
-.venv/bin/pip install -r requirements.txt
-sudo systemctl restart magneto-api
-```
+Do not run git inside `/opt/magneto-api`. The only procedure is the frozen prove doc [`docs/v161-prove-steps.md`](docs/v161-prove-steps.md) (stages W, P0, B, D, R, P1, RB): staged copy to `cyberhome@192.168.68.109`, LF blob gates, restart of `magneto-api` only, and rollback. This README does not repeat those commands.
 
 ## Ready-when (Helder)
 
@@ -1050,3 +1044,44 @@ curl -sS -o /dev/null -w '%{http_code}\n' $B/telemetry/leaves/age   # 401
 ```
 
 - **Tests:** `tests/test_leaf_health.py` (16 tests: A1–A5 leaves/age, B1–B6 dht/stats, C1–C4 auth / OpenAPI / read-only / health, D1 worker end to end on a fake broker on 127.0.0.1; dummy token only). Version pins 0.111.0 -> 0.112.0, the "new paths" sets gain both paths (53 paths), and the `mqtt_cache.py` sha pin is updated; fixtures untouched.
+
+## v1.61 — `GET /telemetry/mystique/power/stats` (0.116.0)
+
+Read-only stats over the power_w ring magneto-api already keeps (`POWER_HISTORY_MAXLEN` 1800, live and restored samples). Bearer token like the other telemetry routes (`require_bearer_token`). No new topic, subscription, publish, or ACL change (49 exact topics, `SubscribeOnlyClient`). No Mosquitto, HA, firmware, client, or `state.json` format change. No new env var or dependency. `pyproject.toml` stays 0.11.0. Clients are parked.
+
+`GET /telemetry/mystique/power/stats?window_s=N`. `window_s` is an int, default 3600, range 60–3600 (422 outside). 401 precedes 422. The window is closed: a sample counts iff `as_of_t - window_s <= t <= as_of_t`. A future `t` is excluded and not counted. 503 `{"detail":"no power_w history yet"}` when the window is empty. **No 504**, same as `/power/history`, `/power/continuity`, and `/dht/stats`. Staleness is `last.age_s`, `last.live`, and `api_mqtt`.
+
+One locked copy of `_power_history` (the getter does not prune). `as_of_t`, one monotonic clock read, the power topic's live stamp, the link-down stamp, and the power TTL are taken under that same lock. Mean and median are exact rational arithmetic rounded half-even to 0.1 W (not `statistics.mean`, not a scaled `math.fsum`). `min` / `max` ties take the earliest `t`. `p95` is nearest-rank, index `ceil(0.95*n) - 1`. `last` is the newest in-window `t`; a duplicate `t` keeps the later ring position. `last.live` is the freshness of the topic receive (`age == ttl` is live; a TTL `<= 0` means any live receive since boot counts), not whether the selected sample was restored.
+
+`persistence.ring_persist_capable` is true only when `MAGNETO_STATE_PATH` is set. It is capability, not a promise that the last minute was saved. `persistence.restored_samples_included` is true: restored ring rows are part of the stats. After a restart, `last.live` stays false until the next live `power_w`.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `schema_version` | int | 1 |
+| `source` | str | `magneto-api receive of power_w (live and restored)` |
+| `topic` | str | `qe/asteroid-m/mystique/power_w` |
+| `as_of` / `as_of_t` | str ISO (`MAGNETO_TZ`) / float | read time; `as_of_t` and every `*_t` are 3 decimal places |
+| `window_s` / `samples` | int / int | requested window; in-window count |
+| `coverage.first_t` / `.last_t` / `.span_s` / `.largest_gap_s` | float / float / float / float\|null | `span_s = last_t - first_t`. Largest gap is null when `samples == 1` |
+| `w.min` / `.min_t` / `.max` / `.max_t` / `.mean` / `.median` / `.p95` | float | watts at 0.1; times at 3 decimal places. Mean is not time-weighted and not energy |
+| `last.w` / `.t` / `.age_s` / `.live` | float / float / float / bool | newest in-window sample; `live` is topic freshness |
+| `api_mqtt.link` / `.down_for_s` | "up"\|"down" / float\|null | API's own broker session, from the same monotonic read |
+| `persistence.ring_persist_capable` / `.restored_samples_included` | bool / bool | path configured / restored rows are included |
+
+| Code | When | Body |
+|---|---|---|
+| 401 | missing or wrong bearer | `WWW-Authenticate: Bearer` |
+| 422 | `window_s` outside 60–3600, or not an int | FastAPI validation (401 wins if the bearer is missing or wrong) |
+| 503 | no in-window sample | `{"detail":"no power_w history yet"}` |
+| 500 | `MAGNETO_API_TOKEN` unset | `{"detail":"MAGNETO_API_TOKEN is not configured"}` |
+| 200 | otherwise | body above. Every number is finite |
+
+```bash
+# Unauthenticated (expect 401). The bearer proof is docs/v161-prove-steps.md:
+# the token is read inside sudo and passed to curl on stdin, never on the command line.
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  http://192.168.68.109:8000/telemetry/mystique/power/stats
+```
+
+- **Tests:** `tests/test_power_stats.py` (A1–A6 shape and window, B1–B6 empty / retained / link-down / restored, C1–C5 auth and pins, E1–E3 exact mean and median including repeated maxima, F1–F8 TTL and one clock read, D1 worker on a fake broker at 127.0.0.1; dummy token only). Version pins 0.115.0 -> 0.116.0, the new-path sets gain this path (56 paths), and the `mqtt_cache.py` sha pin is updated. Fixtures untouched.
+
