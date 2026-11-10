@@ -332,7 +332,7 @@ def test_m9_loadshed_unchanged():
     assert "box_mode" not in (ROOT / "app/loadshed.py").read_text()
 
 
-# 10 version 0.117.0 at app/main.py:183 only (v1.44 header line)
+# 10 version 0.117.0 at app/main.py:184 only (v1.44 header line)
 def test_m10_version():
     assert api.app.version == "0.117.0"
     lines = (ROOT / "app/main.py").read_text().splitlines()

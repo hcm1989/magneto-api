@@ -705,9 +705,10 @@ def test_c_version_paths_and_frozen_files(client):
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "## v1.64 — `GET /telemetry/mystique/energy/months` (0.117.0)" in readme
     prove = (ROOT / "docs/v164-prove-steps.md").read_text(encoding="utf-8")
-    assert "MAIN_AFTER=FILL_AT_PR_HEAD" in prove
-    assert "MONTHS_AFTER=FILL_AT_PR_HEAD" in prove
-    assert "HEAD_LIST_SHA=FILL_AT_PR_HEAD" in prove
+    assert "MAIN_AFTER=e3feb10ca391399de9ccfad85108a00af025dec5" in prove
+    assert "MONTHS_AFTER=54b5e98a29f19820fe87010b7b1129d8b77b93dc" in prove
+    assert "HEAD_LIST_SHA=01bc527ad7a425a44fd8236a95b0cc1e4b793b292a48cf11224e54c54a85b4fd" in prove
+    assert "PIN=e8af4045b6050f6f874a5ac5c36f98e1dbe35402" in prove
     assert "docs/v164-prove-steps.md" in readme
 
 

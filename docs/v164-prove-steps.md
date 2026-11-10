@@ -1,7 +1,7 @@
 # v1.64 prove steps — `GET /telemetry/mystique/energy/months` (frozen)
 
 Frozen copy of paper r4 §7.3–§7.4. Helder only. Bots never touch the Pi.
-AFTER ids are the literal placeholder `FILL_AT_PR_HEAD` and are filled from the approved PR head. Every block STOPs while a placeholder remains.
+AFTER ids are filled from approved head `e8af4045b6050f6f874a5ac5c36f98e1dbe35402`. Every block STOPs while a `FILL_AT_PR_HEAD` placeholder remains.
 
 
 ### 7.3 Deploy (Helder only; bots never touch the Pi)
@@ -31,15 +31,16 @@ AFTER ids are the literal placeholder `FILL_AT_PR_HEAD` and are filled from the 
   bytes, so the CR-stripped id is the same (checked on the box).
 - BEFORE list `prev-app.txt`: 22 lines `<blob> app/<file>.py` from `git ls-tree 4933506f app/`, sha256
   `ea2260d02dd9894601cdfc6d47db7ea394c9fe0c869fd0f157affd46c8fb0c90` (computed on the box from the tree).
-- **AFTER ids do not exist yet.** Each one is the literal placeholder `FILL_AT_PR_HEAD`, filled in from the approved PR
-  head when the paper becomes `docs/v164-prove-steps.md`. Every block STOPs while a placeholder remains.
+- **AFTER ids** at approved head `e8af4045b6050f6f874a5ac5c36f98e1dbe35402` (23 `app/*.py` files):
+  `MAIN_AFTER` `e3feb10ca391399de9ccfad85108a00af025dec5`, `MONTHS_AFTER` `54b5e98a29f19820fe87010b7b1129d8b77b93dc`,
+  `HEAD_LIST_SHA` `01bc527ad7a425a44fd8236a95b0cc1e4b793b292a48cf11224e54c54a85b4fd`. Every block STOPs while a `FILL_AT_PR_HEAD` placeholder remains.
 
 **HEADER** — paste once per shell after `STAMP=<letters/digits/_/->` (the same value as on the laptop); every block checks it:
 ```bash
 V164_HDR=1; LIVE=/opt/magneto-api/app; API=http://192.168.68.109:8000
 MAIN_BEFORE=8d7af3afa7a28fa076522aac86453173e89b4493
 PREV_LIST_SHA=ea2260d02dd9894601cdfc6d47db7ea394c9fe0c869fd0f157affd46c8fb0c90
-MAIN_AFTER=FILL_AT_PR_HEAD; MONTHS_AFTER=FILL_AT_PR_HEAD; HEAD_LIST_SHA=FILL_AT_PR_HEAD
+MAIN_AFTER=e3feb10ca391399de9ccfad85108a00af025dec5; MONTHS_AFTER=54b5e98a29f19820fe87010b7b1129d8b77b93dc; HEAD_LIST_SHA=01bc527ad7a425a44fd8236a95b0cc1e4b793b292a48cf11224e54c54a85b4fd
 gid(){ sudo cat -- "$1" | tr -d '\r' | git hash-object --stdin; }
 num(){ case "${2:-}" in ''|*[!0-9]*) echo "STOP $1 not an integer" >&2; return 1;; esac; printf '%s\n' "$2"; }
 mono(){ v=$(systemctl show -p ActiveEnterTimestampMonotonic --value "$1") || return 1; num "$1 start" "$v" >/dev/null || return 1
@@ -73,7 +74,7 @@ waitup(){ for i in $(seq 1 15); do if [ "$(systemctl is-active magneto-api)" = a
 files. Run it in a clone at the approved head, after `STAMP=<same value as on the Pi>`.
 ```bash
 ( set -Eeuo pipefail; trap 'echo "STOP line $LINENO"' ERR
-  PIN=FILL_AT_PR_HEAD; MAIN_AFTER=FILL_AT_PR_HEAD; MONTHS_AFTER=FILL_AT_PR_HEAD; HEAD_LIST_SHA=FILL_AT_PR_HEAD
+  PIN=e8af4045b6050f6f874a5ac5c36f98e1dbe35402; MAIN_AFTER=e3feb10ca391399de9ccfad85108a00af025dec5; MONTHS_AFTER=54b5e98a29f19820fe87010b7b1129d8b77b93dc; HEAD_LIST_SHA=01bc527ad7a425a44fd8236a95b0cc1e4b793b292a48cf11224e54c54a85b4fd
   PREV_LIST_SHA=ea2260d02dd9894601cdfc6d47db7ea394c9fe0c869fd0f157affd46c8fb0c90
   case "$PIN$MAIN_AFTER$MONTHS_AFTER$HEAD_LIST_SHA" in *FILL*) echo "STOP placeholders"; false;; esac
   printf '%s\n' "${STAMP:-}" | grep -Eq '^[A-Za-z0-9_-]+$' || { echo "STOP stamp"; false; }
