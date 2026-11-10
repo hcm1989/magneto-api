@@ -52,6 +52,7 @@ v1.13: GET /telemetry/mystique/snapshot — Mystique's five leaves in one lock-c
 v1.44: GET /telemetry/sabretooth/link-health — read-only Sabretooth link health (memory only).
 v1.50: GET /telemetry/leaves/age and GET /telemetry/sabretooth/dht/stats — read-only, memory only.
 v1.61: GET /telemetry/mystique/power/stats — read-only stats over the existing power_w ring.
+v1.64: GET /telemetry/mystique/energy/months — calendar-month kWh from midnight energy_wh snapshots.
 """
 from __future__ import annotations
 
@@ -180,7 +181,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.116.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.117.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -577,6 +578,38 @@ async def mystique_energy_bill_check(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="bills invalid",
         ) from None
+
+
+@app.get("/telemetry/mystique/energy/months")
+async def mystique_energy_months(
+    months: int = Query(default=12, ge=1, le=13),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.64: calendar-month kWh from Lisbon-midnight energy_wh snapshots.
+
+    Same bearer as the other telemetry routes (401/500 before 422). ``months``
+    default 12, range 1–13 (422 outside). 503 ``timezone unavailable`` is
+    checked before 503 ``no energy snapshots yet``. No 504 (snapshots only,
+    same family as bill-check). GET only.
+    """
+    from app.energy_months import build_months
+    from app.energy_snapshots import get_snapshots
+    from app.energy_today import load_zone, wall_time
+
+    zone = load_zone()
+    if zone is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="timezone unavailable",
+        )
+    now = wall_time()
+    body = build_months(get_snapshots(), now=now, tz=zone, months=months)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy snapshots yet",
+        )
+    return body
 
 
 @app.get("/telemetry/sabretooth/status")
