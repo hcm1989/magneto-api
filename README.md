@@ -181,6 +181,7 @@ Mystique publishes `power_w` every ~2 s since v0.89 (`mystique@cce003d` `lib/pol
 | `GET` | `/telemetry/mystique/energy` | Bearer | MQTT `qe/asteroid-m/mystique/energy_wh` (@`08b1675`, scale `d54092c`) → `{"energy_kwh": N, "energy_wh": N}` |
 | `GET` | `/telemetry/mystique/energy/today` | Bearer | v0.73 whole-kWh today/yesterday |
 | `GET` | `/telemetry/mystique/energy/bill-check` | Bearer | v0.75 bills.json vs midnight snapshots |
+| `GET` | `/telemetry/mystique/energy/months?months=N` | Bearer | v1.64 calendar-month kWh from midnight `energy_wh` snapshots (`months` 1–13, default 12; 503 `no energy snapshots yet`; no 504; see v1.64) |
 | `GET` | `/telemetry/sabretooth/status` | Bearer | MQTT `qe/asteroid-m/sabretooth/status` (@`3141b0b`) → `{"status":"online"\|"offline"}` |
 | `GET` | `/telemetry/sabretooth/link-health` | Bearer | v1.44 Sabretooth link health from the same status topic → `state` + transitions / time per 1 h and 24 h window + `totals` + `api_mqtt` (always 200; memory only; see v1.44) |
 | `GET` | `/telemetry/sabretooth/dht` | Bearer | MQTT DHT temp/humidity (@`a9bf6e1`) → `{"temperature_c": N, "humidity_pct": N}` |
@@ -365,7 +366,7 @@ v0.54 adds **MQTT link-down marking** on all 32 telemetry routes. When the API's
 
 ## Deploy (Helder only — bots do not apply)
 
-Do not run git inside `/opt/magneto-api`. The only procedure is the frozen prove doc [`docs/v161-prove-steps.md`](docs/v161-prove-steps.md) (stages W, P0, B, D, R, P1, RB): staged copy to `cyberhome@192.168.68.109`, LF blob gates, restart of `magneto-api` only, and rollback. This README does not repeat those commands.
+Do not run git inside `/opt/magneto-api`. The only procedure is the frozen prove doc [`docs/v164-prove-steps.md`](docs/v164-prove-steps.md) (stages LAPTOP, PREFLIGHT, BASELINE, BACKUP, INSTALL, RESTART, LIVE, ROLLBACK): staged copy to `cyberhome@192.168.68.109`, LF blob gates, restart of `magneto-api` only, and rollback. This README does not repeat those commands.
 
 ## Ready-when (Helder)
 
@@ -1084,4 +1085,44 @@ curl -sS -o /dev/null -w '%{http_code}\n' \
 ```
 
 - **Tests:** `tests/test_power_stats.py` (A1–A6 shape and window, B1–B6 empty / retained / link-down / restored, C1–C5 auth and pins, E1–E3 exact mean and median including repeated maxima, F1–F8 TTL and one clock read, D1 worker on a fake broker at 127.0.0.1; dummy token only). Version pins 0.115.0 -> 0.116.0, the new-path sets gain this path (56 paths), and the `mqtt_cache.py` sha pin is updated. Fixtures untouched.
+
+## v1.64 — `GET /telemetry/mystique/energy/months` (0.117.0)
+
+Read-only calendar-month kWh from the Lisbon-midnight `energy_wh` snapshots the API already keeps (400-day retention, no new storage). Bearer token like the other telemetry routes (`require_bearer_token`). No new topic, subscription, publish, or ACL change (49 exact topics, `SubscribeOnlyClient`). No Mosquitto, HA, firmware, client, or `state.json` format change. No new env var or dependency. `pyproject.toml` stays 0.11.0. `app/mqtt_cache.py`, `app/energy_snapshots.py`, and `app/bill_check.py` are unchanged. Clients are parked.
+
+`GET /telemetry/mystique/energy/months?months=N`. `months` is an int, default 12, range 1–13 (422 outside). Parsing is FastAPI's default int query parsing, the same `Query` form as `/energy/days`. 401/500 precede 422. The rows are the current local month plus the previous `N−1` months, oldest first. Each past month uses the bill-check status order and Wh arithmetic (start snap at `M-01`, end snap at the next month's 1st). The current month uses the latest non-future snapshot on or after `M-01` and is `in_progress` (a missing start snap on the 1st itself is `pending`). `kwh` is always a float at 0.1 kWh, half-up. There is no cross-month kWh total and no EUR figure. **No 504.** Past snapshots stay valid during MQTT outages. The route does not read the live `energy_wh` value.
+
+| Field | Type | Meaning |
+|---|---|---|
+| `schema_version` | int | 1 |
+| `source` | str | `magneto-api Lisbon-midnight energy_wh snapshots` |
+| `tz` | str | `MAGNETO_TZ` (default `Europe/Lisbon`) |
+| `as_of` / `as_of_t` | str ISO / float | one clock read; `as_of_t` is 3 decimal places |
+| `today` | str | local date |
+| `months_requested` | int | parsed `months` |
+| `snapshots.count` / `.first_day` / `.last_day` / `.retention_days` | int / str / str / int | non-future keys only; retention is 400 |
+| `months[]` | object | `month`, `start_day`, `end_day`, `days_in_month`, `days_covered`, `status`, `reason`, `snap_start`, `snap_end`, `wh`, `kwh` |
+| `status` | str | `ok`, `partial`, `unknown`, `pending`, or `in_progress` |
+| `reason` | str or null | `missing snapshot` or `counter decreased` when `unknown`; otherwise null |
+| `kwh` | float or null | `kwh_tenths(wh)`; null when `wh` is null |
+| `totals.months_*` | int | one count per status, including `months_pending`; they sum to the row count |
+
+| Code | When | Body |
+|---|---|---|
+| 401 | missing or wrong bearer | `WWW-Authenticate: Bearer` |
+| 422 | `months` outside 1–13, or not an int | FastAPI validation (401/500 win if the bearer is missing, wrong, or the token is unset) |
+| 503 | zone fails to load | `{"detail":"timezone unavailable"}` |
+| 503 | zone loads, but no non-future snapshot | `{"detail":"no energy snapshots yet"}` |
+| 500 | `MAGNETO_API_TOKEN` unset | `{"detail":"MAGNETO_API_TOKEN is not configured"}` |
+| 200 | otherwise | body above |
+
+```bash
+# Unauthenticated (expect 401). The bearer proof is docs/v164-prove-steps.md:
+# the token is read inside sudo and passed to curl on stdin, never on the command line.
+curl -sS -o /dev/null -w '%{http_code}\n' \
+  http://192.168.68.109:8000/telemetry/mystique/energy/months
+```
+
+- **Tests:** `tests/test_energy_months.py` (groups A–G in the v1.64 paper; dummy bearer `dummy-v164-not-a-token`; fake broker on 127.0.0.1 only). Version pins 0.116.0 -> 0.117.0, the new-path sets gain this path (57 paths). `mqtt_cache.py` sha pin unchanged.
+- **Deploy:** [`docs/v164-prove-steps.md`](docs/v164-prove-steps.md). AFTER ids in that doc stay `FILL_AT_PR_HEAD` until the approved head is filled in.
 
