@@ -425,6 +425,9 @@ def build_report(
                     "decrease": b.wh < a.wh,
                 }
             )
+    for snap in ordered:
+        if snap.date in (edge_lo, edge_hi) and s4_outside(snap.date, snap.t):
+            reported_only.append({"date": snap.date.isoformat(), "s4": True})
 
     if parse_error:
         t1s = t1e = t0s = t0e = None
@@ -442,6 +445,28 @@ def build_report(
             unknown_reasons.append(
                 f"no T-1 snapshot within ±2 days of {t1_end_d.isoformat()}"
             )
+        # A nearest pick can sit on 9 Oct, 12 Nov, or another date outside the
+        # day-flag scope. r3 still applies S-4 and the decrease rule to it.
+        picked = [
+            snap
+            for snap in (t1s, t1e)
+            if snap is not None and not (scope_lo <= snap.date <= scope_hi)
+        ]
+        picked_dates = {snap.date for snap in picked}
+        for snap in picked:
+            if s4_outside(snap.date, snap.t):
+                reason = f"snapshot {snap.date.isoformat()} t outside carry window (S-4)"
+                if reason not in unknown_reasons:
+                    unknown_reasons.append(reason)
+        for a, b in zip(ordered, ordered[1:]):
+            if a.date not in picked_dates and b.date not in picked_dates:
+                continue
+            if b.wh < a.wh:
+                reason = (
+                    f"counter decrease between {a.date.isoformat()} and {b.date.isoformat()}"
+                )
+                if reason not in unknown_reasons:
+                    unknown_reasons.append(reason)
 
     kwh_t1: Decimal | None = None
     kwh_t0: Decimal | None = None
@@ -676,7 +701,7 @@ def main(argv: list[str] | None = None) -> int:
         q1=args.q1,
         q2=args.q2,
     )
-    json.dump(report, sys.stdout, indent=2, ensure_ascii=False)
+    json.dump(report, sys.stdout, indent=2, ensure_ascii=True)
     sys.stdout.write("\n")
     return 0
 

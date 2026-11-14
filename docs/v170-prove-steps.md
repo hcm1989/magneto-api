@@ -15,7 +15,7 @@ Never echo the token. The Pi side is P0, P1, and the optional P2 only.
 
 - P0. `systemctl is-active magneto-api` → `active`. Note the time.
 - P0b. `command -v jq` → a path. **STOP if `jq` is not installed; do not install packages on the Pi as part of this check.**
-- P1. Coverage (whitelisted, read-only). Expect 35 lines (9 Oct – 12 Nov). Save the output **verbatim** as `v170-p1.txt` and carry it to the desktop or the box. Note missing dates and any `late=true`.
+- P1. Coverage (whitelisted, read-only). Expect 35 lines (9 Oct – 12 Nov). Save the output **verbatim** as `v170-p1.txt` and carry it to the desktop or the box. Note missing dates and any `late=true`. Save it as UTF-8 (for example, paste into Notepad and Save as UTF-8). A PowerShell 5.1 `>` redirect writes UTF-16, which the pack rejects with 're-save v170-p1.txt as UTF-8'.
 
 ```bash
 sudo jq -r '.energy_snapshots // {} | to_entries[] | select(.key>="2026-10-09" and .key<="2026-11-12") | "\(.key) \(.value.wh) \(.value.t) late=\(.value.late)"' /var/lib/magneto-api/state.json
@@ -25,6 +25,11 @@ sudo jq -r '.energy_snapshots // {} | to_entries[] | select(.key>="2026-10-09" a
 
 ```bash
 sudo cp -p /etc/magneto-api/bills.json /etc/magneto-api/bills.json.bak-v170
+```
+
+Add the row above to /etc/magneto-api/bills.json yourself (only with your own OK), then run:
+
+```bash
 curl -sS -H "Authorization: Bearer $MAGNETO_API_TOKEN" http://192.168.68.109:8000/telemetry/mystique/energy/bill-check | jq '.bills[] | select(.label=="EDP 2026-11")'
 ```
 
@@ -44,8 +49,8 @@ Helder stops and reports. No retries, no edits.
 
 - S-1. No T-1 boundary snapshot within ±2 days of 2026-10-11 or of 2026-11-11.
 - S-2. Any step asks to write state.json, restart the service, copy code to the Pi, or touch Mosquitto, HA, or Mystique.
-- S-3. A decrease between consecutive snapshots.
-- S-4. A snapshot's `t` is earlier than 23:45 on the day before its key, or not before 00:00 on the day after its key (local). The 900 s carry window is `CARRY_OVER_S` (`app/energy_today.py:21`).
+- S-3. A decrease between consecutive snapshots. (snapshots dated 2026-10-10 to 2026-11-11; changes involving 9 Oct or 12 Nov are listed under reported_only and are not a STOP).
+- S-4. A snapshot's `t` is earlier than 23:45 on the day before its key, or not before 00:00 on the day after its key (local). The 900 s carry window is `CARRY_OVER_S` (`app/energy_today.py:21`). (snapshots dated 2026-10-10 to 2026-11-11; changes involving 9 Oct or 12 Nov are listed under reported_only and are not a STOP).
 - S-5. |kwh_T1 − 347| > 30 kWh: scope or meter question first (Q2, E-7).
 - S-6. Any output contains a token or secret: stop, don't paste it.
 - S-7. `jq` is absent: stop; no package install.

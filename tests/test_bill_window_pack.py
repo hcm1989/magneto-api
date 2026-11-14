@@ -374,11 +374,42 @@ def test_edge_decrease_is_reported_only():
 
 
 def test_edge_s4_does_not_unknown():
-    """A bad t on 9 Oct is outside the S-4 scope and stays report-only."""
+    """A bad t on 9 Oct is reported, and it is not a STOP unless that snap is a T-1 boundary."""
     raw = _with_t(date(2026, 10, 9), "2026-12-01T00:00:00Z", base=_load("dst_window.txt"))
     report = _run(raw)
     assert report["verdict"] == "PASS"
     assert not any("S-4" in reason for reason in report["reasons"])
+    assert {"date": "2026-10-09", "s4": True} in report["reported_only"]
+
+
+def test_nearest_t1_boundary_outside_scope_is_unknown():
+    """A 12 Nov snap picked as the T-1 end is still under the decrease rule and S-4.
+
+    Without that, both cases are only INCONCLUSIVE (nearest already blocks PASS/FAIL).
+    """
+    decreased = _nearest_nov12(wh_nov12=6_300_000, t_nov12="2026-11-11T23:50:00+00:00")
+    report = _run(decreased)
+    assert report["boundary"]["T1_end"]["date"] == "2026-11-12"
+    assert report["boundary"]["T1_end"]["source"] == "nearest"
+    assert report["verdict"] == "UNKNOWN"
+    assert any("counter decrease" in reason and "2026-11-12" in reason for reason in report["reasons"])
+
+    off_range = _nearest_nov12(wh_nov12=6_360_000, t_nov12="2026-11-11T23:40:00+00:00")
+    report = _run(off_range)
+    assert report["boundary"]["T1_end"]["source"] == "nearest"
+    assert report["verdict"] == "UNKNOWN"
+    assert any("2026-11-12" in reason and "S-4" in reason for reason in report["reasons"])
+
+
+def test_fixture_nearest_within_tolerance_is_inconclusive():
+    report = _run(_load("nearest_within_tol.txt"))
+    assert report["verdict"] == "INCONCLUSIVE"
+    assert report["boundary"]["T1_end"]["source"] == "nearest"
+    assert report["boundary"]["T1_end"]["date"] == "2026-11-12"
+    assert report["boundary"]["T1_end"]["t"] == "2026-11-11T23:50:00+00:00"
+    assert abs(_money(report["delta_kwh_T1"])) <= TOL
+    assert "boundary late or nearest" in report["reasons"]
+    assert report["verdict"] != "PASS"
 
 
 def test_nearest_tie_breaks_to_the_earlier_date():
@@ -461,8 +492,11 @@ def test_cli_q_flags_and_json():
         "65.60",
     ]
     with_flags = subprocess.run(cmd + ["--q1", "yes", "--q2", "yes"], check=True, capture_output=True, text=True)
+    with_flags.stdout.encode("ascii")
+    assert "\\u00d7" in with_flags.stdout
     body = json.loads(with_flags.stdout)
     assert body["verdict"] == "PASS"
+    assert body["cost"]["rule"] == pack.COST_RULE
     plain = subprocess.run(cmd, check=True, capture_output=True, text=True)
     plain_body = json.loads(plain.stdout)
     assert plain_body["verdict"] == "INCONCLUSIVE"
@@ -549,6 +583,103 @@ def test_verdict_truth_table_matches_paper_rules():
     assert default_pf == 0
     assert t0_pass == 5
     assert sum(counts.values()) == 3456
+    _assert_mixed_boundary_and_spike_grid(delta)
+
+
+def _assert_mixed_boundary_and_spike_grid(delta: dict) -> None:
+    """Spike on/off and independent T-1 start/end classes. 27,648 cases."""
+    classes = ("snap", "late", "nearest", "late+nearest")
+    seen = 0
+    noreason = 0
+    default_pf = 0
+    block_inside = 0
+    for unk, d1_name, d0_name, q1, q2, start, end, late0, flat, spike in itertools.product(
+        (False, True),
+        ("in", "out+", "out-"),
+        ("in", "out+", "out-", "null"),
+        (None, "yes", "no"),
+        (None, "yes", "no"),
+        classes,
+        classes,
+        (False, True),
+        (False, True),
+        (False, True),
+    ):
+        seen += 1
+        d1 = delta[d1_name]
+        d0 = delta[d0_name]
+        verdict, reasons = pack.decide_verdict(
+            unknown=unk,
+            unknown_reasons=None,
+            delta_t1=d1,
+            delta_t0=d0,
+            tolerance=TOL,
+            q1=q1,
+            q2=q2,
+            t1_start=start,
+            t1_end=end,
+            t0_late=late0,
+            has_flat=flat,
+            has_spike=spike,
+        )
+        expected, expected_reasons = _oracle(
+            unk, d1, d0, q1, q2, start, end, late0, flat, spike
+        )
+        assert verdict == expected
+        assert reasons == expected_reasons
+        if verdict == "INCONCLUSIVE" and not reasons:
+            noreason += 1
+        if q1 is None and q2 is None and verdict in ("PASS", "FAIL"):
+            default_pf += 1
+        if T0_BLOCK in reasons and abs(d1) <= TOL:
+            block_inside += 1
+    assert seen == 27648
+    assert noreason == 0
+    assert default_pf == 0
+    assert block_inside == 0
+
+
+def _oracle(unk, d1, d0, q1, q2, start, end, late0, flat, spike):
+    if unk:
+        return "UNKNOWN", ["missing data or counter decrease"]
+    clean = (
+        q1 == "yes"
+        and q2 == "yes"
+        and start == "snap"
+        and end == "snap"
+        and not flat
+        and not spike
+    )
+    out1 = abs(d1) > TOL
+    out0 = d0 is not None and abs(d0) > TOL
+    same = d0 is not None and (d1 > 0) == (d0 > 0)
+    t0_ok = d0 is not None and not late0
+    if clean and out1 and t0_ok and out0 and same:
+        return "FAIL", ["T-1 and T-0 both outside tolerance on the same side"]
+    if clean and not out1:
+        return "PASS", ["T-1 within tolerance"]
+    reasons = []
+    if out1 and d0 is not None and abs(d0) <= TOL:
+        reasons.append(U1)
+    if q2 is None:
+        reasons.append(Q2_WITHIN if not out1 else "supply point unconfirmed (Q2)")
+    if q1 is None:
+        reasons.append("export unconfirmed (Q1)")
+    if start != "snap" or end != "snap":
+        reasons.append("boundary late or nearest")
+    if flat:
+        reasons.append("flat days")
+    if spike:
+        reasons.append("spike days")
+    if q1 == "no":
+        reasons.append("export present (--q1 no)")
+    if q2 == "no":
+        reasons.append("supply point not whole house (--q2 no)")
+    if out1 and (d0 is None or late0):
+        reasons.append(T0_BLOCK)
+    if out1 and out0 and not same:
+        reasons.append("T-1 and T-0 outside tolerance on opposite sides")
+    return "INCONCLUSIVE", reasons
 
 
 def _paper_verdict(case, d1, d0) -> str:
@@ -758,6 +889,17 @@ def _edge_decrease() -> bytes:
     # 9 Oct reading sits above 10 Oct. In-window counters still rise.
     rows[date(2026, 10, 9)] = rows[date(2026, 10, 10)] + 50_000
     return _render(rows)
+
+
+def _nearest_nov12(*, wh_nov12: int, t_nov12: str) -> bytes:
+    """11 Nov missing. 12 Nov is nearer to that midnight than 10 Nov."""
+    rows = {
+        date(2026, 10, 10): 6_000_000,
+        date(2026, 10, 11): 6_011_200,
+        date(2026, 11, 10): 6_350_000,
+        date(2026, 11, 12): wh_nov12,
+    }
+    return _render(rows, t_of={date(2026, 11, 12): t_nov12})
 
 
 def _tie_pair(*, later_closer: bool) -> bytes:

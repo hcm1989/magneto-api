@@ -1130,7 +1130,7 @@ curl -sS -o /dev/null -w '%{http_code}\n' \
 
 Read-only check of the 11 Oct–10 Nov 2026 EDP bill (347 kWh, electricity subtotal 65.60 €) against Mystique midnight `energy_wh` snapshots. Nothing in `app/` changes, and the served version stays 0.117.0. There is no new route, dependency, MQTT topic, or deploy.
 
-Run it off the Pi, on the P1 line file, from a checkout of this branch. `--q1 yes` and `--q2 yes` are Helder's answers, relayed per Benje (00:33 WET 14 Nov 2026): no solar and no export, and the Countis measures the whole house after the main breaker. Leaving a flag off, or passing `no`, leaves that question unconfirmed, and the verdict cannot be PASS or FAIL.
+Run it off the Pi, on the P1 line file, from a checkout of this branch. `--q1 yes` and `--q2 yes` are Helder's answers, relayed per Benje (00:33 WET 14 Nov 2026): no solar and no export, and the Countis measures the whole house after the main breaker. Leaving a flag off leaves that question unconfirmed; passing `no` records the answer as no. Either way the verdict cannot be PASS or FAIL.
 
 ```bash
 python3 tools/bill_window_pack.py --p1 v170-p1.txt --start 2026-10-11 --end 2026-11-10 --billed-kwh 347 --billed-eur 65.60 --q1 yes --q2 yes
