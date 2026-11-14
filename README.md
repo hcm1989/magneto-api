@@ -1126,3 +1126,15 @@ curl -sS -o /dev/null -w '%{http_code}\n' \
 - **Tests:** `tests/test_energy_months.py` (groups A–G in the v1.64 paper; dummy bearer `dummy-v164-not-a-token`; fake broker on 127.0.0.1 only). Version pins 0.116.0 -> 0.117.0, the new-path sets gain this path (57 paths). `mqtt_cache.py` sha pin unchanged.
 - **Deploy:** [`docs/v164-prove-steps.md`](docs/v164-prove-steps.md). AFTER ids in that doc stay `FILL_AT_PR_HEAD` until the approved head is filled in.
 
+## v1.70 — EDP bill-window pack (offline)
+
+Read-only check of the 11 Oct–10 Nov 2026 EDP bill (347 kWh, electricity subtotal 65.60 €) against Mystique midnight `energy_wh` snapshots. Nothing in `app/` changes, and the served version stays 0.117.0. There is no new route, dependency, MQTT topic, or deploy.
+
+Run it off the Pi, on the P1 line file, from a checkout of this branch. `--q1 yes` and `--q2 yes` are Helder's answers, relayed per Benje (00:33 WET 14 Nov 2026): no solar and no export, and the Countis measures the whole house after the main breaker. Leaving a flag off leaves that question unconfirmed; passing `no` records the answer as no. Either way the verdict cannot be PASS or FAIL.
+
+```bash
+python3 tools/bill_window_pack.py --p1 v170-p1.txt --start 2026-10-11 --end 2026-11-10 --billed-kwh 347 --billed-eur 65.60 --q1 yes --q2 yes
+```
+
+The verdict window is T-1 only: `[2026-10-10T23:00:00Z, 2026-11-11T00:00:00Z)`, 745 h. T-0 is diagnostic. Steps for Helder: [`docs/v170-prove-steps.md`](docs/v170-prove-steps.md). Tests: `tests/test_bill_window_pack.py`.
+
