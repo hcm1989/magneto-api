@@ -296,7 +296,7 @@ def test_c1_auth_and_methods(monkeypatch):
         assert r.status_code == 500 and r.json() == {"detail": "MAGNETO_API_TOKEN is not configured"}
 
 
-# C2 OpenAPI: 0.117.0, 58 paths, both GET only, no query parameters
+# C2 OpenAPI: 0.119.0, 58 paths, both GET only, no query parameters
 def test_c2_openapi():
     c = TestClient(api.app)
     assert c.get("/openapi.json").status_code == 401
