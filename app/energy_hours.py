@@ -5,6 +5,7 @@ Deltas that span an hour boundary attribute to the later reading's hour.
 """
 from __future__ import annotations
 
+import functools
 import logging
 import math
 from datetime import datetime, timedelta, timezone
@@ -80,7 +81,15 @@ def touch_meter_on_hold(t: float) -> None:
 
 
 def list_hour_starts(day_iso: str, tz: ZoneInfo) -> list[str]:
-    """Local hour-start ISO strings (with offset) for a calendar day — 23/24/25."""
+    """Local hour-start ISO strings (with offset) for a calendar day — 23/24/25.
+
+    v1.79: pure in (day_iso, tz); memoized. A fresh list per call (callers may mutate).
+    """
+    return list(_hour_starts_cached(day_iso, tz))
+
+
+@functools.lru_cache(maxsize=128)
+def _hour_starts_cached(day_iso: str, tz: ZoneInfo) -> tuple[str, ...]:
     y, m, d = (int(x) for x in day_iso.split("-"))
     day_start = datetime(y, m, d, 0, 0, 0, tzinfo=tz)
     # Cover the local day via UTC minute walk (DST-safe; catches fold repeats).
@@ -95,7 +104,7 @@ def list_hour_starts(day_iso: str, tz: ZoneInfo) -> list[str]:
             s = iso_offset(loc)
             if not out or out[-1] != s:
                 out.append(s)
-    return out
+    return tuple(out)
 
 
 def hour_start_for(ts: float, tz: ZoneInfo) -> str:

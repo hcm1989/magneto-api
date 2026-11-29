@@ -496,7 +496,7 @@ def test_17_http_and_openapi(monkeypatch):
     assert r.json()["state"] == "unknown" and r.json()["stale_reason"] == "never_seen"
     assert c.get("/openapi.json").status_code == 401
     o = c.get("/openapi.json", headers=AUTH).json()
-    assert o["info"]["version"] == "0.117.0" and len(o["paths"]) == 57 and PATH in o["paths"]
+    assert o["info"]["version"] == "0.118.0" and len(o["paths"]) == 57 and PATH in o["paths"]
     op = o["paths"][PATH]
     ingest = o["paths"]["/telemetry/mystique/ingest"]["get"]
     assert list(op) == ["get"] and op["get"]["parameters"] == ingest["parameters"]  # the auth header only

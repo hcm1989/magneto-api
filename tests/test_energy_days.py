@@ -418,7 +418,7 @@ def test_persist_roundtrip_schema_version_1(tmp_path, monkeypatch):
 def test_openapi_version_0_85(client):
     r = client.get("/openapi.json", headers=_AUTH)
     assert r.status_code == 200
-    assert r.json()["info"]["version"] == "0.117.0"
+    assert r.json()["info"]["version"] == "0.118.0"
 
 
 @pytest.mark.parametrize("seed", [1, 2, 3, 7, 42, 11, 19, 23])

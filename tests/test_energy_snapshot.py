@@ -344,7 +344,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
     main = json.loads(raw)
     now = TestClient(api.app).get("/openapi.json", headers=H).json()
     assert main["info"] == {"title": "magneto-api", "version": "0.104.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.117.0"}  # v1.21
+    assert now["info"] == {"title": "magneto-api", "version": "0.118.0"}  # v1.21
     assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}", "/telemetry/sabretooth/link-health", "/telemetry/leaves/age", "/telemetry/sabretooth/dht/stats", "/telemetry/mystique/energy/cost", "/telemetry/mystique/power/continuity", "/telemetry/mystique/power/stats", "/telemetry/mystique/energy/months"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
@@ -354,7 +354,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
 
 # --- T7 pins --------------------------------------------------------------------------------------------
 def test_t7_pins():
-    assert api.app.version == "0.117.0"  # v1.21
+    assert api.app.version == "0.118.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     writes = sorted([r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}])
     assert writes == ["/control/sabretooth/relays/{rid}"]  # v1.36 R3
@@ -375,7 +375,7 @@ def test_t7_pins():
 
 BUILDERS = {
     "app/energy_today.py": "1deac6c68535a2ec3df88ca2bb8b6fce24b77bf884b472b5dbae18c3a0dda078",
-    "app/energy_hours.py": "bc05021fa905bb0a1594a6e8be9669f59dc90c5adf7cbb505a6ca00ff4315011",
+    "app/energy_hours.py": "11ef02b7b5c558d9f0ec90fa290e5b871e604f34f3d8dd81e0761e710d7e10dd",
     "app/energy_days.py": "d1f67413901ff570630cb5174715279b13e15325b8c41ba9209835667903810b",
     "app/mqtt_cache.py": "1308e0a90d278d1ccc2b81814979607ff34f799a481abffe243f2a4a31aac542",  # v1.36: identifier=magneto-api on SubscribeOnlyClient; v1.44: + Sabretooth link-health hooks; v1.50: + live counts and DHT stats hooks; v1.57: sabretooth close-only; v1.58: + continuity snapshot getter; v1.61: + power stats snapshot getter
 }
