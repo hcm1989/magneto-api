@@ -53,6 +53,7 @@ v1.44: GET /telemetry/sabretooth/link-health — read-only Sabretooth link healt
 v1.50: GET /telemetry/leaves/age and GET /telemetry/sabretooth/dht/stats — read-only, memory only.
 v1.61: GET /telemetry/mystique/power/stats — read-only stats over the existing power_w ring.
 v1.64: GET /telemetry/mystique/energy/months — calendar-month kWh from midnight energy_wh snapshots.
+v1.80: GET /state/persist — read-only saver counters for MAGNETO_STATE_PATH (memory only).
 """
 from __future__ import annotations
 
@@ -181,7 +182,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.118.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.119.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -334,6 +335,18 @@ async def events(
             detail="no events yet",
         )
     return {"boot_t": boot_t, "events": items}
+
+@app.get("/state/persist")
+async def state_persist_stats(_: None = Depends(require_bearer_token)) -> dict[str, object]:
+    """v1.80: read-only MAGNETO_STATE_PATH saver counters (memory only, reset on restart).
+
+    Same bearer token as every GET (401 without). Always 200 when authorized. Observes the
+    60 s saver; changes nothing. Never returns the path, env values or error messages.
+    """
+    from app.state_persist import saver_stats
+
+    return saver_stats()
+
 
 @app.get("/loadshed/dryrun")
 async def loadshed_dryrun(_: None = Depends(require_bearer_token)) -> dict[str, object]:
