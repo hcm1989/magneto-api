@@ -14,7 +14,7 @@ import time
 from tests import golden_v110 as g10
 
 SOURCE = "magneto-api 276e859"
-NEW = ("/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/telemetry/sabretooth/link-health", "/telemetry/leaves/age", "/telemetry/sabretooth/dht/stats", "/telemetry/mystique/energy/cost", "/telemetry/mystique/power/continuity", "/telemetry/mystique/power/stats", "/telemetry/mystique/energy/months")  # v1.27: + relays; v1.44: + link-health; v1.50: + leaves/age, dht/stats; v1.53: + energy/cost; v1.58: + power/continuity; v1.61: + power/stats; v1.64: + energy/months
+NEW = ("/state/persist", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/telemetry/sabretooth/link-health", "/telemetry/leaves/age", "/telemetry/sabretooth/dht/stats", "/telemetry/mystique/energy/cost", "/telemetry/mystique/power/continuity", "/telemetry/mystique/power/stats", "/telemetry/mystique/energy/months")  # v1.27: + relays; v1.44: + link-health; v1.50: + leaves/age, dht/stats; v1.53: + energy/cost; v1.58: + power/continuity; v1.61: + power/stats; v1.64: + energy/months
 EXTRA = ("/telemetry/mystique/energy/snapshot?days=1", "/telemetry/mystique/energy/snapshot?days=31")
 
 

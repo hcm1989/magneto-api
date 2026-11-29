@@ -22,6 +22,25 @@ SAVE_INTERVAL_S = 60.0
 _WRITE_WARN_INTERVAL_S = 60.0
 _last_write_warn_mono: float | None = None
 _last_saved_fingerprint: str | None = None
+# v1.80: observe-only saver counters (memory only, reset on restart; never persisted).
+_stats: dict[str, Any] = {}
+
+
+def _stats_zero() -> dict[str, Any]:
+    return {
+        "writes_ok": 0,
+        "writes_failed": 0,
+        "skipped_unchanged": 0,
+        "bytes_last": None,
+        "bytes_total": 0,
+        "last_write_t": None,
+        "last_write_mono": None,
+        "last_error": None,
+        "last_error_t": None,
+    }
+
+
+_stats = _stats_zero()
 
 
 def state_path() -> Path | None:
@@ -133,22 +152,56 @@ async def save_payload(path: Path, payload: dict[str, Any]) -> bool:
     payload["saved_at"] = time.time()
     fp = fingerprint(payload)
     if fp == _last_saved_fingerprint:
+        _stats["skipped_unchanged"] += 1
         return False
     text = json.dumps(payload, separators=(",", ":"))
     try:
         await asyncio.to_thread(_atomic_write_sync, path, text)
     except Exception as exc:  # noqa: BLE001
         _warn_write("state save failed: %s (keeping previous file)", exc)
+        _stats["writes_failed"] += 1
+        _stats["last_error"] = type(exc).__name__  # class name only: no path, no message
+        _stats["last_error_t"] = time.time()
         return False
     _last_saved_fingerprint = fp
+    nbytes = len(text)  # ensure_ascii default: one byte per char in the utf-8 file
+    _stats["writes_ok"] += 1
+    _stats["bytes_last"] = nbytes
+    _stats["bytes_total"] += nbytes
+    _stats["last_write_t"] = payload["saved_at"]
+    _stats["last_write_mono"] = time.monotonic()
+    # v1.80 r1.2 (Helder Q7): a successful write clears the last error; writes_failed stays cumulative.
+    _stats["last_error"] = None
+    _stats["last_error_t"] = None
     return True
 
 
+def saver_stats() -> dict[str, Any]:
+    """v1.80: copy of the saver counters for GET /state/persist (no I/O, no path)."""
+    s = dict(_stats)
+    mono = s.pop("last_write_mono")
+    age = None if mono is None else round(max(0.0, time.monotonic() - mono), 3)
+    return {
+        "enabled": state_path() is not None,
+        "interval_s": SAVE_INTERVAL_S,
+        "writes_ok": int(s["writes_ok"]),
+        "writes_failed": int(s["writes_failed"]),
+        "skipped_unchanged": int(s["skipped_unchanged"]),
+        "bytes_last": s["bytes_last"],
+        "bytes_total": int(s["bytes_total"]),
+        "last_write_t": s["last_write_t"],
+        "last_write_age_s": age,
+        "last_error": s["last_error"],
+        "last_error_t": s["last_error_t"],
+    }
+
+
 def reset_fingerprint() -> None:
-    """pytest helper: clear skip-fingerprint and write-warn rate limit."""
-    global _last_saved_fingerprint, _last_write_warn_mono
+    """pytest helper: clear skip-fingerprint, write-warn rate limit and v1.80 saver counters."""
+    global _last_saved_fingerprint, _last_write_warn_mono, _stats
     _last_saved_fingerprint = None
     _last_write_warn_mono = None
+    _stats = _stats_zero()
 
 
 def note_loaded_fingerprint(payload: dict[str, Any]) -> None:
