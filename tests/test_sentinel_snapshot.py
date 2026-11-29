@@ -239,7 +239,7 @@ def test_t7_openapi_only_new_path_and_version_differ():
     main = json.loads((ROOT / "tests/fixtures/v110_openapi_main.json").read_text())
     now = TestClient(api.app).get("/openapi.json", headers=H).json()
     assert main["info"] == {"title": "magneto-api", "version": "0.102.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.117.0"}  # v1.19, v1.21
+    assert now["info"] == {"title": "magneto-api", "version": "0.118.0"}  # v1.19, v1.21
     assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/snapshot", "/telemetry/mystique/energy/snapshot", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}", "/telemetry/sabretooth/link-health", "/telemetry/leaves/age", "/telemetry/sabretooth/dht/stats", "/telemetry/mystique/energy/cost", "/telemetry/mystique/power/continuity", "/telemetry/mystique/power/stats", "/telemetry/mystique/energy/months"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
@@ -249,7 +249,7 @@ def test_t7_openapi_only_new_path_and_version_differ():
 
 # --- T8 pins -------------------------------------------------------------------------------
 def test_t8_pins():
-    assert api.app.version == "0.117.0"  # v1.21
+    assert api.app.version == "0.118.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     gets = sorted(r.path for r in api.app.routes if "GET" in getattr(r, "methods", set()) and r.path.startswith("/telemetry/sabretooth/sentinel/"))
     assert P in gets and len(gets) == 26  # 24 leaves + inputs + snapshot

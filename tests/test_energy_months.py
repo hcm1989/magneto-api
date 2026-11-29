@@ -659,10 +659,10 @@ def _imported(src: str) -> set[str]:
 
 
 def test_c_version_paths_and_frozen_files(client):
-    assert app.version == "0.117.0"
+    assert app.version == "0.118.0"
     assert client.get("/openapi.json").status_code == 401
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.117.0"
+    assert spec["info"]["version"] == "0.118.0"
     assert len(spec["paths"]) == 57
     assert list(spec["paths"][PATH]) == ["get"]
     assert client.post(PATH, headers=H).status_code == 405

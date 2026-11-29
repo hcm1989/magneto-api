@@ -301,7 +301,7 @@ def test_c2_openapi():
     c = TestClient(api.app)
     assert c.get("/openapi.json").status_code == 401
     o = c.get("/openapi.json", headers=AUTH).json()
-    assert o["info"]["version"] == "0.117.0" and len(o["paths"]) == 57
+    assert o["info"]["version"] == "0.118.0" and len(o["paths"]) == 57
     ingest = o["paths"]["/telemetry/mystique/ingest"]["get"]
     for p in (AGE, DHT):
         assert list(o["paths"][p]) == ["get"]

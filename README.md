@@ -1138,3 +1138,9 @@ python3 tools/bill_window_pack.py --p1 v170-p1.txt --start 2026-10-11 --end 2026
 
 The verdict window is T-1 only: `[2026-10-10T23:00:00Z, 2026-11-11T00:00:00Z)`, 745 h. T-0 is diagnostic. Steps for Helder: [`docs/v170-prove-steps.md`](docs/v170-prove-steps.md). Tests: `tests/test_bill_window_pack.py`.
 
+## v1.79 — memoized hour starts (0.118.0)
+
+`list_hour_starts(day_iso, tz)` is pure in `(day_iso, tz)` and is now memoized with `functools.lru_cache(maxsize=128)` on a private tuple-returning helper. It returns a fresh list each call. There are no response shape, route, auth, or MQTT changes. `/energy/days`, `/energy/cost`, and `/energy/snapshot` at `days=31` are the main beneficiaries. Served version is 0.118.0. `pyproject.toml` stays 0.11.0.
+
+- **Tests:** `tests/test_v179_hour_starts.py`. T1 equals a reference minute walk for every Lisbon day 2020-2030; T2 the returned list is fresh; T3 timing guard that fails on the pre-change code; T4 A/B response bytes identical across 2026-03-29 and 2026-10-25. Version pins 0.117.0 -> 0.118.0, and the `app/energy_hours.py` sha pin is updated.
+
