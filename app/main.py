@@ -54,6 +54,7 @@ v1.50: GET /telemetry/leaves/age and GET /telemetry/sabretooth/dht/stats — rea
 v1.61: GET /telemetry/mystique/power/stats — read-only stats over the existing power_w ring.
 v1.64: GET /telemetry/mystique/energy/months — calendar-month kWh from midnight energy_wh snapshots.
 v1.80: GET /state/persist — read-only saver counters for MAGNETO_STATE_PATH (memory only).
+v1.83: GET /telemetry/mystique/energy/midnights — per-day Lisbon-midnight energy_wh readings (read-only).
 """
 from __future__ import annotations
 
@@ -182,7 +183,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.119.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.120.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -591,6 +592,37 @@ async def mystique_energy_bill_check(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="bills invalid",
         ) from None
+
+
+@app.get("/telemetry/mystique/energy/midnights")
+async def mystique_energy_midnights(
+    days: int = Query(default=31, ge=1, le=400),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.83: the stored Lisbon-midnight energy_wh readings, one row per local day (dense, oldest first).
+
+    Same bearer as the other telemetry routes (401/500 before 422). ``days`` default 31,
+    range 1-400 (422 outside). 503 ``timezone unavailable`` is checked before 503
+    ``no energy snapshots yet``. No 504 (snapshots only, same family as /energy/months). GET only.
+    """
+    from app.energy_midnights import build_midnights
+    from app.energy_snapshots import get_snapshots
+    from app.energy_today import load_zone, wall_time
+
+    zone = load_zone()
+    if zone is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="timezone unavailable",
+        )
+    now = wall_time()
+    body = build_midnights(get_snapshots(), now=now, tz=zone, days=days)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy snapshots yet",
+        )
+    return body
 
 
 @app.get("/telemetry/mystique/energy/months")

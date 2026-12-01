@@ -99,7 +99,7 @@ def test_t1_get_continuity(client):
 
 # --- T2 served version ----------------------------------------------------------------------
 def test_t2_version():
-    assert app.version == "0.119.0"
+    assert app.version == "0.120.0"
 
 
 # --- T3 / T4 / T6 guards (pass on base and head) --------------------------------------------
