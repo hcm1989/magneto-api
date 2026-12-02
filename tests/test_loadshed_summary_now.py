@@ -156,5 +156,5 @@ def test_t8_503_has_no_new_keys(monkeypatch, tmp_path):
 
 # T9 — served version
 def test_t9_version_0_101_0():
-    assert api.app.version == "0.119.0"
-    assert TestClient(api.app).get("/openapi.json", headers=AUTH).json()["info"]["version"] == "0.119.0"
+    assert api.app.version == "0.120.0"
+    assert TestClient(api.app).get("/openapi.json", headers=AUTH).json()["info"]["version"] == "0.120.0"

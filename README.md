@@ -1150,3 +1150,8 @@ Authed, read-only saver counters for `MAGNETO_STATE_PATH`, kept in memory and re
 
 - **Tests:** `tests/test_state_persist_stats.py` S1-S10 (auth, disabled shape, real writes and bytes, skip path, fail then clear-on-success, real `state_worker`, observe-only, no token/path in body, OpenAPI GET only, fail/success/fail/success sequence). Version pins 0.118.0 -> 0.119.0; path count 57 -> 58.
 
+## v1.83 — GET /telemetry/mystique/energy/midnights (0.120.0)
+
+Authed, read-only list of the stored Lisbon-midnight `energy_wh` readings (the same snapshots `/energy/bill-check` and `/energy/months` use), one row per local day, oldest first, ending today. Query `days` default 31, range 1-400 (422 outside; 401/500 precede 422). Row keys: `date`, `wh`, `kwh` (`wh/1000`, 3 dp), `t` (local ISO time of the reading used), `late`; a day without a stored snapshot has nulls. Future-dated keys stay stored and are hidden. 503 `timezone unavailable` before 503 `no energy snapshots yet`; no 504. Nothing is written, no MQTT change. Served version is 0.120.0. `pyproject.toml` stays 0.11.0.
+
+- **Tests:** `tests/test_energy_midnights.py` (shape, default/max, DST, future keys, empty/zone order, auth/422, no 504, no side effects, parity with `/energy/months` `snap_start`, pins). Version pins 0.119.0 -> 0.120.0; path count 58 -> 59.
