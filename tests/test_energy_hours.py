@@ -107,7 +107,7 @@ def _get_hours(client):
 
 
 def test_version_is_0_80_0():
-    assert app.version == "0.120.0"
+    assert app.version == "0.121.0"
 
 
 def test_endpoint_exists_not_404(client):
