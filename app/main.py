@@ -55,6 +55,7 @@ v1.61: GET /telemetry/mystique/power/stats — read-only stats over the existing
 v1.64: GET /telemetry/mystique/energy/months — calendar-month kWh from midnight energy_wh snapshots.
 v1.80: GET /state/persist — read-only saver counters for MAGNETO_STATE_PATH (memory only).
 v1.83: GET /telemetry/mystique/energy/midnights — per-day Lisbon-midnight energy_wh readings (read-only).
+v1.86: GET /telemetry/mystique/energy/months/cost — the /energy/months rows priced in EUR (read-only).
 """
 from __future__ import annotations
 
@@ -183,7 +184,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.120.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.121.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -592,6 +593,39 @@ async def mystique_energy_bill_check(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="bills invalid",
         ) from None
+
+
+@app.get("/telemetry/mystique/energy/months/cost")
+async def mystique_months_cost(
+    months: int = Query(default=12, ge=1, le=13),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.86: the /energy/months rows priced in EUR at the locked EDP tariff (bill_check.py:28-29, no VAT).
+
+    Same bearer, ``months`` default 12 range 1-13 (422 outside; 401/500 before 422) and error order as
+    /energy/months: 503 ``timezone unavailable`` before 503 ``no energy snapshots yet``. No 504 (snapshots
+    only; no live energy_wh needed). Rounding is the bill-check rule per month. Months with no kWh have null
+    EUR. GET only.
+    """
+    from app.energy_months import build_months
+    from app.energy_months_cost import build_months_cost
+    from app.energy_snapshots import get_snapshots
+    from app.energy_today import load_zone, wall_time
+
+    zone = load_zone()
+    if zone is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="timezone unavailable",
+        )
+    now = wall_time()
+    body = build_months(get_snapshots(), now=now, tz=zone, months=months)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy snapshots yet",
+        )
+    return build_months_cost(body)
 
 
 @app.get("/telemetry/mystique/energy/midnights")
