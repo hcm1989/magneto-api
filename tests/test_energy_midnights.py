@@ -298,10 +298,10 @@ def _imported(src: str) -> set[str]:
 
 
 def test_m7_version_paths_get_only_and_frozen_files(client):
-    assert app.version == "0.121.0"
+    assert app.version == "0.122.0"
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.121.0"
-    assert len(spec["paths"]) == 60
+    assert spec["info"]["version"] == "0.122.0"
+    assert len(spec["paths"]) == 61
     assert list(spec["paths"][PATH]) == ["get"]
     for verb in (client.post, client.put, client.delete, client.patch):
         assert verb(PATH, headers=H).status_code == 405

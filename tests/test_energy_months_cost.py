@@ -405,10 +405,10 @@ def _imported(src: str) -> set[str]:
 
 
 def test_c9_version_paths_get_only_and_frozen_files(client):
-    assert app.version == "0.121.0"
+    assert app.version == "0.122.0"
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.121.0"
-    assert len(spec["paths"]) == 60
+    assert spec["info"]["version"] == "0.122.0"
+    assert len(spec["paths"]) == 61
     assert list(spec["paths"][PATH]) == ["get"]
     assert [p for p in spec["paths"] if "{" in p] == ["/control/sabretooth/relays/{rid}"]  # no path-param route to collide with
     assert {p["name"] for p in spec["paths"][PATH]["get"]["parameters"]} == {"months", "authorization"}
