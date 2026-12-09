@@ -285,6 +285,15 @@ def test_k4_dst_week_is_seven_days(client, label, mon, as_of, off0, off1, hours)
     assert row["wh"] == _wh(m + timedelta(days=7)) - _wh(m) and row["status"] == "ok"
 
 
+def test_k4_summer_as_of_uses_lisbon_offset(client):
+    """N-189: as_of is MAGNETO_TZ. Mid-summer Lisbon (WEST) ends in +01:00."""
+    _install(_dense("2026-07-01", "2026-07-15"), as_of=_at(2026, 7, 15))
+    b = _ok(client, 1)
+    assert b["tz"] == "Europe/Lisbon" and b["today"] == "2026-07-15"
+    assert b["as_of"] == "2026-07-15T12:00:00+01:00"
+    assert b["as_of"].endswith("+01:00")
+
+
 def test_k4_week_turns_at_lisbon_monday_not_utc_monday(client):
     # 2026-03-29T23:30Z is Monday 2026-03-30 00:30 WEST: Lisbon is in W14, UTC is still in W13.
     as_of = datetime(2026, 3, 29, 23, 30, tzinfo=timezone.utc).timestamp()
