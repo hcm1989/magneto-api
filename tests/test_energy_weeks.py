@@ -612,5 +612,8 @@ def test_k9_readme_section():
     for need in ("ISO-8601", "Monday 00:00", "167 h or 169 h", "`2026-W53`", "`2025-W01` starts 2024-12-30",
                  "never the calendar year", "no interpolation", "`in_progress`", "`counter decreased`",
                  "a reset during a gap in the stored days is not detected", "default 8, range 1-57",
+                 "the same lax integer parsing as `/energy/months`", "`8_0` is read as 80",
+                 "an NBSP or a tab is accepted", "an invalid first copy is ignored",
+                 "the name is case-sensitive",
                  "compare `snapshots.last_day` with `today`", "no EUR"):
         assert need in section, need
