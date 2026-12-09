@@ -97,8 +97,8 @@ def test_d8_app_urls_off():
 
 # D9 version 0.117.0 on the one constructor line; pyproject.toml stays 0.11.0
 def test_d9_version_0_111_0():
-    assert api.app.version == "0.122.0"
+    assert api.app.version == "0.123.0"
     lines = (ROOT / "app/main.py").read_text().splitlines()
-    assert lines.count('app = FastAPI(title="magneto-api", version="0.122.0", lifespan=lifespan, '
+    assert lines.count('app = FastAPI(title="magneto-api", version="0.123.0", lifespan=lifespan, '
                        'openapi_url=None, docs_url=None, redoc_url=None)') == 1
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
