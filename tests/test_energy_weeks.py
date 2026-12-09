@@ -615,5 +615,9 @@ def test_k9_readme_section():
                  "the same lax integer parsing as `/energy/months`", "`8_0` is read as 80",
                  "an NBSP or a tab is accepted", "an invalid first copy is ignored",
                  "the name is case-sensitive",
-                 "compare `snapshots.last_day` with `today`", "no EUR"):
+                 "compare `snapshots.last_day` with `today`",
+                 "An `in_progress` row's kWh covers `start_day`..`snapshots.last_day` only",
+                 "clients must show `days_covered` or the `snap_end` date",
+                 "a stale feed can show 0.0 kWh",
+                 "no EUR"):
         assert need in section, need
