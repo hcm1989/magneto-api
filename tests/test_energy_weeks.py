@@ -182,6 +182,32 @@ def test_k1_57_weeks_stay_inside_the_400_day_retention(client, weekday):
     assert oldest.weekday() == 0
 
 
+@pytest.mark.parametrize("weekday", range(7))
+def test_k1_real_retention_trim_oldest_of_57_weeks_is_ok(client, weekday):
+    """N-190: seed ~430 days with the clock at today so the 400-day trim runs.
+
+    The cell above seeds under EARLY, so the trim never deletes. Here the wall
+    clock is today while the days are stored, and the oldest of 57 weeks stays ok.
+    """
+    today = date(2026, 12, 7) + timedelta(days=weekday)  # Mon..Sun of 2026-W50
+    et.set_wall_time_for_tests(lambda: _at(today.year, today.month, today.day))
+    seeded_first = today - timedelta(days=430)  # 431 days inclusive, past the cutoff
+    day = seeded_first
+    while day <= today:
+        es.put_snap_for_tests(day.isoformat(), _wh(day), _midnight(day.isoformat()), False)
+        day += timedelta(days=1)
+    stored = es.get_snapshots()
+    cutoff = today - timedelta(days=400)
+    assert seeded_first < cutoff and seeded_first.isoformat() not in stored
+    assert min(stored) == cutoff.isoformat() and len(stored) == 401
+    b = _ok(client, 57)
+    oldest = b["weeks"][0]
+    assert oldest["week"] == "2025-W46" and oldest["start_day"] == "2025-11-10"
+    assert oldest["status"] == "ok" and oldest["reason"] is None and oldest["days_covered"] == 7
+    assert oldest["wh"] == _wh(_d("2025-11-17")) - _wh(_d("2025-11-10"))
+    assert 392 <= (today - _d(oldest["start_day"])).days <= 398
+
+
 # --- K2 ISO labels, W53, year edge ----------------------------------------------------------------------------
 def test_k2_week_53_exists_and_uses_the_iso_year(client):
     _install(_dense("2026-12-01", "2027-01-06"), as_of=_at(2027, 1, 6))
