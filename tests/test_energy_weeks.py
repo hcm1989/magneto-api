@@ -334,6 +334,19 @@ def test_k5_future_only_store_is_empty(client):
     _install({"2026-12-10": (1, False), "2027-01-04": (2, False)})
     r = _get(client)
     assert r.status_code == 503 and r.json() == {"detail": "no energy snapshots yet"}
+    # N-188: a mixed store still hides future-dated keys. count, first_day and last_day
+    # are the visible days only; the future keys stay stored.
+    snaps = _dense("2026-12-07", "2026-12-09")
+    snaps["2026-12-10"] = (9_000_000, False)
+    snaps["2027-06-01"] = (9_100_000, False)
+    _install(snaps)
+    b = _ok(client, 2)
+    assert b["snapshots"]["count"] == 3
+    assert b["snapshots"]["first_day"] == "2026-12-07"
+    assert b["snapshots"]["last_day"] == "2026-12-09"
+    assert b["today"] == "2026-12-09"
+    stored = es.get_snapshots()
+    assert "2026-12-10" in stored and "2027-06-01" in stored
 
 
 def test_k5_missing_monday_is_unknown_missing(client):
