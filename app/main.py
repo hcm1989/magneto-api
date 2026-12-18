@@ -58,6 +58,7 @@ v1.83: GET /telemetry/mystique/energy/midnights — per-day Lisbon-midnight ener
 v1.86: GET /telemetry/mystique/energy/months/cost — the /energy/months rows priced in EUR (read-only).
 v1.89: GET /telemetry/mystique/energy/window — kWh between two local calendar dates from the midnight snapshots (read-only).
 v1.95: GET /telemetry/mystique/energy/weeks — ISO-8601 calendar-week kWh from the midnight snapshots (read-only).
+v1.98: GET /telemetry/mystique/energy/weeks/cost — the /energy/weeks rows priced in EUR (read-only).
 """
 from __future__ import annotations
 
@@ -186,7 +187,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.123.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.124.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -595,6 +596,39 @@ async def mystique_energy_bill_check(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
             detail="bills invalid",
         ) from None
+
+
+@app.get("/telemetry/mystique/energy/weeks/cost")
+async def mystique_weeks_cost(
+    weeks: int = Query(default=8, ge=1, le=57),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.98: the /energy/weeks rows priced in EUR at the locked EDP tariff (bill_check.py:28-29, no VAT).
+
+    Same bearer, ``weeks`` default 8 range 1-57 (422 outside; 401/500 before 422) and error order as
+    /energy/weeks: 503 ``timezone unavailable`` before 503 ``no energy snapshots yet``. No 504 (snapshots
+    only; no live energy_wh needed). Rounding is the bill-check rule per week. Weeks with no kWh, and the
+    current week on its Monday (``days_covered`` 0), have null EUR. GET only.
+    """
+    from app.energy_snapshots import get_snapshots
+    from app.energy_today import load_zone, wall_time
+    from app.energy_weeks import build_weeks
+    from app.energy_weeks_cost import build_weeks_cost
+
+    zone = load_zone()
+    if zone is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="timezone unavailable",
+        )
+    now = wall_time()
+    body = build_weeks(get_snapshots(), now=now, tz=zone, weeks=weeks)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy snapshots yet",
+        )
+    return build_weeks_cost(body)
 
 
 @app.get("/telemetry/mystique/energy/weeks")
