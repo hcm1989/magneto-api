@@ -1,7 +1,7 @@
 """v1.98 - GET /telemetry/mystique/energy/weeks/cost (paper r1 section 7, review N-1..N-4).
 
 In-process only (TestClient). Dummy bearer. MQTT_HOST 127.0.0.1, no broker is contacted (MAGNETO_TEST_FAST).
-Every test here fails on main 6c966c91 (no route, no module, version 0.123.0).
+46 of 47 tests here fail on main 6c966c91 (no route, no module, version 0.123.0); test_w5_months_cost_unchanged passes on base by design.
 Prices the /energy/weeks rows with the bill-check rule. Totals use months/cost key order, not the
 /energy/weeks totals order (review N-1).
 """
