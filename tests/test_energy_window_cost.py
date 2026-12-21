@@ -574,9 +574,9 @@ def _imported(src: str) -> set[str]:
 
 def test_w8_app_version_is_0_125_0(client):
     # N-3: app.version independently of pyproject.toml.
-    assert app.version == "0.125.0"
+    assert app.version == "0.126.0"
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.125.0"
+    assert spec["info"]["version"] == "0.126.0"
 
 
 def test_w8_pyproject_stays_0_11_0():
@@ -588,7 +588,7 @@ def test_w8_pyproject_stays_0_11_0():
 
 def test_w8_openapi_paths_get_only_and_frozen_files(client):
     spec = client.get("/openapi.json", headers=H).json()
-    assert len(spec["paths"]) == 64
+    assert len(spec["paths"]) == 65
     assert list(spec["paths"][PATH]) == ["get"]
     assert [p for p in spec["paths"] if "{" in p] == ["/control/sabretooth/relays/{rid}"]
     params = {p["name"]: p.get("required", False) for p in spec["paths"][PATH]["get"]["parameters"]}
