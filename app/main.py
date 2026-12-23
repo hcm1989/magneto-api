@@ -62,6 +62,7 @@ v1.98: GET /telemetry/mystique/energy/weeks/cost — the /energy/weeks rows pric
 v1.101: GET /telemetry/mystique/energy/window/cost — the /energy/window body priced in EUR (read-only).
 v1.104: GET /telemetry/mystique/energy/daily — per-day kWh from the midnight snapshots (read-only).
 v1.107: GET /telemetry/mystique/energy/daily/cost — the /energy/daily rows priced in EUR (read-only).
+v1.110: GET /telemetry/sabretooth/dht/history — read-only DHT ring samples (memory only).
 """
 from __future__ import annotations
 
@@ -190,7 +191,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.127.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.128.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -966,6 +967,29 @@ async def sabretooth_dht_stats(
     from app.mqtt_cache import get_dht_stats_snapshot
 
     body = await get_dht_stats_snapshot()
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no live dht samples yet",
+        )
+    return body
+
+
+@app.get("/telemetry/sabretooth/dht/history")
+async def sabretooth_dht_history(
+    window_s: int = Query(default=3600, ge=60, le=86400),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.110: read-only Sabretooth DHT samples from the existing in-memory ring.
+
+    Same bearer as the other telemetry routes (401 without; 401 precedes 422).
+    ``window_s`` default 3600, range 60-86400. 503 ``no live dht samples yet`` when
+    the 24 h ring has no eligible live samples. No 504: past samples stay valid
+    during outages. GET only. Does not prune or mutate the ring.
+    """
+    from app.dht_history import get_dht_history_snapshot
+
+    body = await get_dht_history_snapshot(window_s)
     if body is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
