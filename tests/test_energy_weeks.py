@@ -566,10 +566,10 @@ def _imported(src: str) -> set[str]:
 
 
 def test_k9_version_paths_get_only_and_frozen_files(client):
-    assert app.version == "0.127.0"
+    assert app.version == "0.128.0"
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.127.0"
-    assert len(spec["paths"]) == 66
+    assert spec["info"]["version"] == "0.128.0"
+    assert len(spec["paths"]) == 67
     assert list(spec["paths"][PATH]) == ["get"]
     assert [p for p in spec["paths"] if "{" in p] == ["/control/sabretooth/relays/{rid}"]
     params = {p["name"]: p for p in spec["paths"][PATH]["get"]["parameters"]}
