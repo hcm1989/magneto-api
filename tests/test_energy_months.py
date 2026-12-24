@@ -47,8 +47,8 @@ SERIES_START = date(2025, 10, 1)
 SERIES_BASE = 1_000_000
 FIXTURE = ROOT / "tests/fixtures/v164_energy_months.json"
 FIXTURE_SHA = "42f93f04eada4fa2345da76c8dda27c5dcf8f568b0580b7f14354b4192fc81ea"
-TOPICS_SHA = "43fb6571536c80e9582dacecded90e0bf3740612ece2e4e3f9dff25911e4e946"
-MQTT_CACHE_SHA = "1308e0a90d278d1ccc2b81814979607ff34f799a481abffe243f2a4a31aac542"
+TOPICS_SHA = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
+MQTT_CACHE_SHA = "618cae7750ec2e2e4d797c9b7c5b3ed0fa0fb578923ada9ba869c73f959ef148"
 SNAPSHOTS_SHA = "96f9d5ead56bc62f697841b7845af5dfd3665f84f1b0fc3349e34ba9073dccb1"
 BILL_CHECK_SHA = "2818a248dc86f573ed441ba30e171c6233f754e17d90886f7ee815dc5cfb787a"
 ROW_KEYS = {
@@ -659,11 +659,11 @@ def _imported(src: str) -> set[str]:
 
 
 def test_c_version_paths_and_frozen_files(client):
-    assert app.version == "0.128.0"
+    assert app.version == "0.129.0"
     assert client.get("/openapi.json").status_code == 401
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.128.0"
-    assert len(spec["paths"]) == 67
+    assert spec["info"]["version"] == "0.129.0"
+    assert len(spec["paths"]) == 68
     assert list(spec["paths"][PATH]) == ["get"]
     assert client.post(PATH, headers=H).status_code == 405
     assert client.put(PATH, headers=H).status_code == 405
@@ -674,7 +674,7 @@ def test_c_version_paths_and_frozen_files(client):
         if getattr(route, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}
     )
     assert writes == ["/control/sabretooth/relays/{rid}"]
-    assert len(mc.TOPICS) == 49
+    assert len(mc.TOPICS) == 51
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA
     sha = lambda rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
     assert sha("app/mqtt_cache.py") == MQTT_CACHE_SHA

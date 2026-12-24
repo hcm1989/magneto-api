@@ -63,6 +63,7 @@ v1.101: GET /telemetry/mystique/energy/window/cost — the /energy/window body p
 v1.104: GET /telemetry/mystique/energy/daily — per-day kWh from the midnight snapshots (read-only).
 v1.107: GET /telemetry/mystique/energy/daily/cost — the /energy/daily rows priced in EUR (read-only).
 v1.110: GET /telemetry/sabretooth/dht/history — read-only DHT ring samples (memory only).
+v1.116: GET /telemetry/sabretooth/led/mode — read-only Sabretooth LED strip modes (memory only).
 """
 from __future__ import annotations
 
@@ -191,7 +192,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.128.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.129.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -1321,6 +1322,19 @@ async def sabretooth_relays(_: None = Depends(require_bearer_token)) -> dict[str
     from app.mqtt_cache import get_relays_snapshot
 
     return await get_relays_snapshot()
+
+
+@app.get("/telemetry/sabretooth/led/mode")
+async def sabretooth_led_mode(_: None = Depends(require_bearer_token)) -> dict[str, object]:
+    """v1.116: read-only Sabretooth LED strip modes (asteroid-m, outdoor).
+
+    Same bearer as the other telemetry routes (401 without). Always 200 when authorized.
+    stale from the status LWT / link grace / not seen since reconnect / unknown mode.
+    GET only. No Cache-Control header.
+    """
+    from app.mqtt_cache import get_led_mode_snapshot
+
+    return await get_led_mode_snapshot()
 
 @app.post("/control/sabretooth/relays/{rid}")
 async def sabretooth_relay_command(

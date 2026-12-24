@@ -36,9 +36,9 @@ MONTHS = "/telemetry/mystique/energy/months"
 TZ = ZoneInfo("Europe/Lisbon")
 AS_OF = 1796126400.0  # 2026-12-01T12:00:00+00:00 (Lisbon = UTC in winter)
 EARLY = 1577836800.0  # 2020-01-01, so the 400-day trim never runs while seeding
-MQTT_CACHE_SHA = "1308e0a90d278d1ccc2b81814979607ff34f799a481abffe243f2a4a31aac542"
+MQTT_CACHE_SHA = "618cae7750ec2e2e4d797c9b7c5b3ed0fa0fb578923ada9ba869c73f959ef148"
 SNAPSHOTS_SHA = "96f9d5ead56bc62f697841b7845af5dfd3665f84f1b0fc3349e34ba9073dccb1"
-TOPICS_SHA = "43fb6571536c80e9582dacecded90e0bf3740612ece2e4e3f9dff25911e4e946"
+TOPICS_SHA = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
 BODY_KEYS = {"schema_version", "source", "tz", "as_of", "as_of_t", "today", "days_requested",
              "stored", "days", "totals"}
 ROW_KEYS = {"date", "wh", "kwh", "t", "late"}
@@ -298,16 +298,16 @@ def _imported(src: str) -> set[str]:
 
 
 def test_m7_version_paths_get_only_and_frozen_files(client):
-    assert app.version == "0.128.0"
+    assert app.version == "0.129.0"
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.128.0"
-    assert len(spec["paths"]) == 67
+    assert spec["info"]["version"] == "0.129.0"
+    assert len(spec["paths"]) == 68
     assert list(spec["paths"][PATH]) == ["get"]
     for verb in (client.post, client.put, client.delete, client.patch):
         assert verb(PATH, headers=H).status_code == 405
     writes = sorted(r.path for r in app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"})
     assert writes == ["/control/sabretooth/relays/{rid}"]
-    assert len(mc.TOPICS) == 49
+    assert len(mc.TOPICS) == 51
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA
     sha = lambda rel: hashlib.sha256((ROOT / rel).read_bytes()).hexdigest()
     assert sha("app/mqtt_cache.py") == MQTT_CACHE_SHA

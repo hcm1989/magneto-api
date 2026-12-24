@@ -21,6 +21,7 @@ SENT = ["door", "manual", "auto", "cmd-230v", "d1", "d2", "d3", "d4", "d5", "d6"
 PATHS = ["/health", "/telemetry/sabretooth/status", "/telemetry/apocalypse/status",
          "/telemetry/sabretooth/dht", "/loadshed/dryrun",
          "/telemetry/mystique/power", "/telemetry/mystique/voltage"] + [f"/telemetry/sabretooth/sentinel/{s}" for s in SENT]
+NEW = ("/telemetry/sabretooth/led/mode",)  # v1.116: PATHS stays the v1.06 subset; the new route is allowlisted here
 
 
 def set_state(mc, *, link: str, values: bool) -> None:

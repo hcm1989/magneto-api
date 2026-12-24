@@ -231,4 +231,4 @@ def test_worker_topics_have_no_relay_or_set():
     assert all(t.startswith("qe/") for t in mc.TOPICS)
     assert not any(t.endswith("/set") or "+" in t or "#" in t for t in mc.TOPICS)
     assert all(RELAY_OK.search(t) for t in mc.TOPICS if "relay" in t)  # v1.27: only exact relay/NN/state
-    assert len(mc.TOPICS) == 49  # v1.27: + 16 exact relay/NN/state (read-only)
+    assert len(mc.TOPICS) == 51  # v1.27: + 16 exact relay/NN/state (read-only)

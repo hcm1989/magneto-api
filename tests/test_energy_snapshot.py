@@ -344,8 +344,8 @@ def test_t6_openapi_only_new_path_and_version_differ():
     main = json.loads(raw)
     now = TestClient(api.app).get("/openapi.json", headers=H).json()
     assert main["info"] == {"title": "magneto-api", "version": "0.104.0"}
-    assert now["info"] == {"title": "magneto-api", "version": "0.128.0"}  # v1.21
-    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/energy/midnights", "/state/persist", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}", "/telemetry/sabretooth/link-health", "/telemetry/leaves/age", "/telemetry/sabretooth/dht/stats", "/telemetry/mystique/energy/cost", "/telemetry/mystique/power/continuity", "/telemetry/mystique/power/stats", "/telemetry/mystique/energy/months", "/telemetry/mystique/energy/months/cost", "/telemetry/mystique/energy/window", "/telemetry/mystique/energy/weeks", "/telemetry/mystique/energy/weeks/cost", "/telemetry/mystique/energy/window/cost", "/telemetry/mystique/energy/daily", "/telemetry/mystique/energy/daily/cost", "/telemetry/sabretooth/dht/history"} and set(main["paths"]) <= set(now["paths"])
+    assert now["info"] == {"title": "magneto-api", "version": "0.129.0"}  # v1.21
+    assert set(now["paths"]) - set(main["paths"]) == {P, "/telemetry/mystique/energy/midnights", "/state/persist", "/telemetry/mystique/power/recent", "/telemetry/sabretooth/relays", "/control/sabretooth/relays/{rid}", "/telemetry/sabretooth/link-health", "/telemetry/leaves/age", "/telemetry/sabretooth/dht/stats", "/telemetry/mystique/energy/cost", "/telemetry/mystique/power/continuity", "/telemetry/mystique/power/stats", "/telemetry/mystique/energy/months", "/telemetry/mystique/energy/months/cost", "/telemetry/mystique/energy/window", "/telemetry/mystique/energy/weeks", "/telemetry/mystique/energy/weeks/cost", "/telemetry/mystique/energy/window/cost", "/telemetry/mystique/energy/daily", "/telemetry/mystique/energy/daily/cost", "/telemetry/sabretooth/dht/history", "/telemetry/sabretooth/led/mode"} and set(main["paths"]) <= set(now["paths"])
     for p in main["paths"]:
         assert now["paths"][p] == main["paths"][p], p
     rest = lambda d: {k: v for k, v in d.items() if k not in ("info", "paths")}
@@ -354,7 +354,7 @@ def test_t6_openapi_only_new_path_and_version_differ():
 
 # --- T7 pins --------------------------------------------------------------------------------------------
 def test_t7_pins():
-    assert api.app.version == "0.128.0"  # v1.21
+    assert api.app.version == "0.129.0"  # v1.21
     assert re.search(r'^version = "0\.11\.0"$', (ROOT / "pyproject.toml").read_text(), re.M)
     writes = sorted([r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"}])
     assert writes == ["/control/sabretooth/relays/{rid}"]  # v1.36 R3
@@ -365,7 +365,7 @@ def test_t7_pins():
         assert sha(f) == h, f  # the three builders and the cache are untouched
     src = (ROOT / "app/mqtt_cache.py").read_text() + (ROOT / "app/energy_snapshot.py").read_text()
     topics = sorted(set(re.findall(r'"(qe/[^"]+)"', src)))
-    assert len(topics) == 34  # v1.27: 33 literals + the relay/{rid}/state template (16 exact subs)
+    assert len(topics) == 36  # v1.27: 33 literals + the relay/{rid}/state template (16 exact subs)
     assert all(t.startswith("qe/asteroid-m/") or t == "qe/apocalypse/status" for t in topics)
     # v1.36: command /set lives in relay_command.py (not in this concat). Keep publish/wildcards out of main+cache.
     blob = (ROOT / "app/main.py").read_text() + src
@@ -377,7 +377,7 @@ BUILDERS = {
     "app/energy_today.py": "1deac6c68535a2ec3df88ca2bb8b6fce24b77bf884b472b5dbae18c3a0dda078",
     "app/energy_hours.py": "11ef02b7b5c558d9f0ec90fa290e5b871e604f34f3d8dd81e0761e710d7e10dd",
     "app/energy_days.py": "d1f67413901ff570630cb5174715279b13e15325b8c41ba9209835667903810b",
-    "app/mqtt_cache.py": "1308e0a90d278d1ccc2b81814979607ff34f799a481abffe243f2a4a31aac542",  # v1.36: identifier=magneto-api on SubscribeOnlyClient; v1.44: + Sabretooth link-health hooks; v1.50: + live counts and DHT stats hooks; v1.57: sabretooth close-only; v1.58: + continuity snapshot getter; v1.61: + power stats snapshot getter
+    "app/mqtt_cache.py": "618cae7750ec2e2e4d797c9b7c5b3ed0fa0fb578923ada9ba869c73f959ef148",  # v1.36: identifier=magneto-api on SubscribeOnlyClient; v1.44: + Sabretooth link-health hooks; v1.50: + live counts and DHT stats hooks; v1.57: sabretooth close-only; v1.58: + continuity snapshot getter; v1.61: + power stats snapshot getter
 }
 
 

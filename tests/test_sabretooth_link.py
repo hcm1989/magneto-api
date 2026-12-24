@@ -39,7 +39,7 @@ STATUS = "qe/asteroid-m/sabretooth/status"
 TZ = ZoneInfo("Europe/Lisbon")
 W0 = 1_793_000_000.0  # fake wall epoch (2026-10-26)
 M0 = 10_000.0  # fake monotonic start
-TOPICS_SHA_C7AA47F = "43fb6571536c80e9582dacecded90e0bf3740612ece2e4e3f9dff25911e4e946"
+TOPICS_SHA_C7AA47F = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
 
 
 @pytest.fixture(autouse=True)
@@ -496,7 +496,7 @@ def test_17_http_and_openapi(monkeypatch):
     assert r.json()["state"] == "unknown" and r.json()["stale_reason"] == "never_seen"
     assert c.get("/openapi.json").status_code == 401
     o = c.get("/openapi.json", headers=AUTH).json()
-    assert o["info"]["version"] == "0.128.0" and len(o["paths"]) == 67 and PATH in o["paths"]
+    assert o["info"]["version"] == "0.129.0" and len(o["paths"]) == 68 and PATH in o["paths"]
     op = o["paths"][PATH]
     ingest = o["paths"]["/telemetry/mystique/ingest"]["get"]
     assert list(op) == ["get"] and op["get"]["parameters"] == ingest["parameters"]  # the auth header only
@@ -543,7 +543,7 @@ def test_18_health_unchanged():
 
 # 19 TOPICS unchanged vs c7aa47f (49, same order); nothing new subscribed
 def test_19_topics_unchanged():
-    assert len(mc.TOPICS) == 49 and len(set(mc.TOPICS)) == 49
+    assert len(mc.TOPICS) == 51 and len(set(mc.TOPICS)) == 51
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA_C7AA47F
     assert mc.TOPICS.count(STATUS) == 1
 

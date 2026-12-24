@@ -42,7 +42,7 @@ AS_OF = 1796126400.0  # 2026-12-01T12:00:00+00:00 (Lisbon = UTC in winter); toda
 EARLY = 1577836800.0  # 2020-01-01, so the 400-day trim never runs while seeding
 FIXTURES = ROOT / "tests" / "fixtures" / "bill_window"
 SHAS = {
-    "app/mqtt_cache.py": "1308e0a90d278d1ccc2b81814979607ff34f799a481abffe243f2a4a31aac542",
+    "app/mqtt_cache.py": "618cae7750ec2e2e4d797c9b7c5b3ed0fa0fb578923ada9ba869c73f959ef148",
     "app/energy_snapshots.py": "96f9d5ead56bc62f697841b7845af5dfd3665f84f1b0fc3349e34ba9073dccb1",
     "app/energy_weeks.py": "1e0ed444b2b5e90d554b8a260d3840a19440b5aea884f1065ed04d4e0b33eae4",
     "app/energy_weeks_cost.py": "de4ffdf6ef7d73ecaf9851230a1e1ca3826c42fadb161d4ed54299047a9c8f33",
@@ -69,7 +69,7 @@ SHAS = {
     ".github/workflows/ci.yml": "72df01d92ad4d00a44364560f8aaed6396fdd3d69da751b96c42cd5dd0b83e1e",
     "deploy/magneto-api.service": "9b4232619154bc8b05ba0be62408ecd7de1baed3f5899f61d9b7146c7522689b",
 }
-TOPICS_SHA = "43fb6571536c80e9582dacecded90e0bf3740612ece2e4e3f9dff25911e4e946"
+TOPICS_SHA = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
 BODY_ORDER = [
     "schema_version", "source", "tz", "as_of", "as_of_t", "today", "start", "end", "days", "status",
     "reason", "late", "priced", "wh", "kwh", "energy_eur", "power_eur", "total_eur", "prices",
@@ -574,9 +574,9 @@ def _imported(src: str) -> set[str]:
 
 def test_w8_app_version_is_0_125_0(client):
     # N-3: app.version independently of pyproject.toml.
-    assert app.version == "0.128.0"
+    assert app.version == "0.129.0"
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.128.0"
+    assert spec["info"]["version"] == "0.129.0"
 
 
 def test_w8_pyproject_stays_0_11_0():
@@ -588,7 +588,7 @@ def test_w8_pyproject_stays_0_11_0():
 
 def test_w8_openapi_paths_get_only_and_frozen_files(client):
     spec = client.get("/openapi.json", headers=H).json()
-    assert len(spec["paths"]) == 67
+    assert len(spec["paths"]) == 68
     assert list(spec["paths"][PATH]) == ["get"]
     assert [p for p in spec["paths"] if "{" in p] == ["/control/sabretooth/relays/{rid}"]
     params = {p["name"]: p.get("required", False) for p in spec["paths"][PATH]["get"]["parameters"]}
@@ -598,7 +598,7 @@ def test_w8_openapi_paths_get_only_and_frozen_files(client):
             assert p["schema"]["pattern"] == "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
     writes = sorted(r.path for r in app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"})
     assert writes == ["/control/sabretooth/relays/{rid}"]
-    assert len(mc.TOPICS) == 49
+    assert len(mc.TOPICS) == 51
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA
     for rel, want in SHAS.items():
         assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == want, rel
