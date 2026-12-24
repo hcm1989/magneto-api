@@ -64,6 +64,7 @@ v1.104: GET /telemetry/mystique/energy/daily — per-day kWh from the midnight s
 v1.107: GET /telemetry/mystique/energy/daily/cost — the /energy/daily rows priced in EUR (read-only).
 v1.110: GET /telemetry/sabretooth/dht/history — read-only DHT ring samples (memory only).
 v1.116: GET /telemetry/sabretooth/led/mode — read-only Sabretooth LED strip modes (memory only).
+v1.119: GET /telemetry/sabretooth/link-health/transitions — read-only Sabretooth link-health transitions (memory only).
 """
 from __future__ import annotations
 
@@ -192,7 +193,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.129.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.130.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -939,6 +940,25 @@ async def sabretooth_link_health(
     from app.mqtt_cache import get_sabretooth_link_snapshot
 
     return await get_sabretooth_link_snapshot()
+
+
+@app.get("/telemetry/sabretooth/link-health/transitions")
+async def sabretooth_link_health_transitions(
+    window_s: int = Query(default=86400, ge=60, le=86400),
+    limit: int = Query(default=200, ge=1, le=500),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.119: read-only Sabretooth link-health transitions from the existing in-memory ring.
+
+    Same bearer as the other telemetry routes (401 without; 401 precedes 422).
+    ``window_s`` default 86400, range 60-86400. ``limit`` default 200, range 1-500.
+    Always 200 when authorized. No 503 and no 504: past transitions stay valid
+    during MQTT outages. GET only. Does not prune or mutate the ring.
+    The LWT can arrive up to ~45 s after the loss.
+    """
+    from app.sabretooth_link_transitions import get_sabretooth_link_transitions_snapshot
+
+    return await get_sabretooth_link_transitions_snapshot(window_s, limit)
 
 
 @app.get("/telemetry/leaves/age")

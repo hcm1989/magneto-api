@@ -527,10 +527,10 @@ def test_daily_route_still_has_zero_eur_keys(client):
 
 # --- pins ---------------------------------------------------------------------------------------------
 def test_openapi_version_paths_get_only_and_frozen_files(client):
-    assert app.version == "0.129.0"
+    assert app.version == "0.130.0"
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.129.0"
-    assert len(spec["paths"]) == 68
+    assert spec["info"]["version"] == "0.130.0"
+    assert len(spec["paths"]) == 69
     assert list(spec["paths"][PATH]) == ["get"]
     params = {p["name"]: p for p in spec["paths"][PATH]["get"]["parameters"]}
     assert params["days"]["schema"]["default"] == 31
