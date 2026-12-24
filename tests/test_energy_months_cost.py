@@ -40,14 +40,14 @@ LISBON = ZoneInfo("Europe/Lisbon")
 AS_OF = 1796126400.0  # 2026-12-01T12:00:00+00:00 (Lisbon = UTC in winter)
 EARLY = 1577836800.0  # 2020-01-01, so the 400-day trim never runs while seeding
 SHAS = {
-    "app/mqtt_cache.py": "1308e0a90d278d1ccc2b81814979607ff34f799a481abffe243f2a4a31aac542",
+    "app/mqtt_cache.py": "618cae7750ec2e2e4d797c9b7c5b3ed0fa0fb578923ada9ba869c73f959ef148",
     "app/energy_snapshots.py": "96f9d5ead56bc62f697841b7845af5dfd3665f84f1b0fc3349e34ba9073dccb1",
     "app/energy_months.py": "ba8c8e118640b08a49891e56938200e7b94cdded4c6c379c963b9d7af9519330",
     "app/bill_check.py": "2818a248dc86f573ed441ba30e171c6233f754e17d90886f7ee815dc5cfb787a",
     "app/energy_cost.py": "80cec9775874f7d26ef9bce49268a737d66be52f17f18d17a89e84f94c7b9841",
     "app/energy_midnights.py": "14d707fb18a3381bf3e3cd11a6ba467a405da1d46320aee372108c130801b02c",
 }
-TOPICS_SHA = "43fb6571536c80e9582dacecded90e0bf3740612ece2e4e3f9dff25911e4e946"
+TOPICS_SHA = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
 BODY_KEYS = {"schema_version", "source", "tz", "as_of", "as_of_t", "today", "months_requested", "prices",
              "snapshots", "months", "totals"}
 ROW_KEYS = {"month", "start_day", "end_day", "days_in_month", "days_covered", "status", "reason", "wh", "kwh",
@@ -405,16 +405,16 @@ def _imported(src: str) -> set[str]:
 
 
 def test_c9_version_paths_get_only_and_frozen_files(client):
-    assert app.version == "0.128.0"
+    assert app.version == "0.129.0"
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.128.0"
-    assert len(spec["paths"]) == 67
+    assert spec["info"]["version"] == "0.129.0"
+    assert len(spec["paths"]) == 68
     assert list(spec["paths"][PATH]) == ["get"]
     assert [p for p in spec["paths"] if "{" in p] == ["/control/sabretooth/relays/{rid}"]  # no path-param route to collide with
     assert {p["name"] for p in spec["paths"][PATH]["get"]["parameters"]} == {"months", "authorization"}
     writes = sorted(r.path for r in app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"})
     assert writes == ["/control/sabretooth/relays/{rid}"]
-    assert len(mc.TOPICS) == 49
+    assert len(mc.TOPICS) == 51
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA
     for rel, want in SHAS.items():
         assert hashlib.sha256((ROOT / rel).read_bytes()).hexdigest() == want, rel

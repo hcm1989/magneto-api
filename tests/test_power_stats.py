@@ -40,7 +40,7 @@ H = {"Authorization": f"Bearer {TOKEN}"}
 PATH = "/telemetry/mystique/power/stats"
 SOURCE = "magneto-api receive of power_w (live and restored)"
 TOPIC = "qe/asteroid-m/mystique/power_w"
-TOPICS_SHA = "43fb6571536c80e9582dacecded90e0bf3740612ece2e4e3f9dff25911e4e946"
+TOPICS_SHA = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
 # Source of the two persist functions at 0745c4f7 (must stay byte-identical).
 BUILD_STATE_SHA = "87632da4b17fbd2192f5b37668ae9657655d1cf61b6873df65950ca614a0b5fc"
 APPLY_STATE_SHA = "9c024f684078c33e4801188f3a32a38d3a76ee05d16ae0eb659b6d10b4827284"
@@ -340,7 +340,7 @@ def test_c2_get_only_writes_unchanged(client):
 
 
 def test_c3_topics_unchanged_ring_untouched(client, monkeypatch):
-    assert len(mc.TOPICS) == 49
+    assert len(mc.TOPICS) == 51
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA
     monkeypatch.setattr(time, "time", lambda: AS_OF)
     monkeypatch.setattr(mc, "_clock", lambda: MONO)
@@ -366,12 +366,12 @@ def test_c3_topics_unchanged_ring_untouched(client, monkeypatch):
 
 
 def test_c4_version_and_path_count(client):
-    assert app.version == "0.128.0"
+    assert app.version == "0.129.0"
     r = client.get("/openapi.json")
     assert r.status_code == 401
     o = client.get("/openapi.json", headers=H).json()
-    assert o["info"]["version"] == "0.128.0"
-    assert len(o["paths"]) == 67
+    assert o["info"]["version"] == "0.129.0"
+    assert len(o["paths"]) == 68
     assert list(o["paths"][PATH]) == ["get"]
     assert "/telemetry/mystique/power/continuity" in o["paths"]
 

@@ -76,7 +76,7 @@ FROZEN = {
     "app/loadshed.py": "9069a0a4a36e79c95976e4805052b7c63bb70b1db58795a0a6ebb3368fb376a7",
     "app/loadshed_config.py": "10e6cc56dd5af49ddc497518cc81a6d1714cb1a2d4302a4f5cf2d51dfedf4462",
     "app/loadshed_summary.py": "8b59f7ac17e0b7dd636bc89dc59d7b73d53d37d2b0b0b5e7a2bf58e20d0f48ca",
-    "app/mqtt_cache.py": "1308e0a90d278d1ccc2b81814979607ff34f799a481abffe243f2a4a31aac542",
+    "app/mqtt_cache.py": "618cae7750ec2e2e4d797c9b7c5b3ed0fa0fb578923ada9ba869c73f959ef148",
     "app/mqtt_subscribe_only.py": "6212bb247e490f28c0fa33d74a4826e572654c29abece9a85f1be171fe007cdd",
     "app/mystique_continuity.py": "6c8e68b6011a5d1b6f53463e024018c830dfffe6cd1216008078dbd2fbceb0fd",
     "app/power_peak.py": "14fdaef41cfdaa09b884615d06672bb5c2349b92a22a88c8afd4f891ff15c22b",
@@ -548,10 +548,10 @@ def test_dst_as_of_lisbon_spring_forward(monkeypatch):
 # --- OpenAPI, README, frozen pins, source hygiene ----------------------------------------------
 
 def test_m23_openapi_version_paths_and_readme():
-    assert api.app.version == "0.128.0"
+    assert api.app.version == "0.129.0"
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.128.0"
-    assert len(spec["paths"]) == 67
+    assert spec["info"]["version"] == "0.129.0"
+    assert len(spec["paths"]) == 68
     assert list(spec["paths"][PATH]) == ["get"]
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
     assert main.index('@app.get("/telemetry/sabretooth/dht/stats")') < main.index(

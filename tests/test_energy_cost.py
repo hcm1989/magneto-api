@@ -36,7 +36,7 @@ _BAD = {"Authorization": "Bearer wrong-on-purpose"}
 LX = ZoneInfo("Europe/Lisbon")
 URL = "/telemetry/mystique/energy/cost"
 # repr(mc.TOPICS) at main 07f85e40 (49 topics)
-TOPICS_SHA_MAIN = "43fb6571536c80e9582dacecded90e0bf3740612ece2e4e3f9dff25911e4e946"
+TOPICS_SHA_MAIN = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
 
 
 def _reset_all():
@@ -189,5 +189,5 @@ def test_t7_rows_match_energy_days(client):
 def test_t8_topics_unchanged(client):
     _prime(_epoch(2026, 11, 6, 12))
     assert client.get(URL, headers=_AUTH).status_code == 200  # 404 on main
-    assert len(mc.TOPICS) == 49
+    assert len(mc.TOPICS) == 51
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA_MAIN

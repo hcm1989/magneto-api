@@ -13,6 +13,8 @@ v1.50: per-topic live counts + Sabretooth DHT window stats (app/leaf_health.py),
        valid live payload is stamped. Not persisted; no new topic; TOPICS unchanged.
 v1.61: read-only power_w window stats (app/power_stats.py) from one locked copy of the
        existing ring. Does not prune, persist, or publish.
+v1.116: two exact Sabretooth LED mode/state subscriptions (read-only). Payloads stay
+       raw bytes; live stamps are skipped so /telemetry/leaves/age keeps live_count 0.
 """
 from __future__ import annotations
 
@@ -31,6 +33,7 @@ from app import loadshed_summary as _lssum
 from app.mqtt_subscribe_only import SubscribeOnlyClient
 from app.sabretooth_link import SabretoothLinkTracker
 from app import leaf_health as _lh
+from app import led_mode
 
 log = logging.getLogger("magneto_api.mqtt")
 
@@ -126,7 +129,10 @@ TOPICS = (
     SENTINEL_K8_TOPIC,
     SENTINEL_K9_TOPIC,
     SENTINEL_ID1_TOPIC,
-) + RELAY_STATE_TOPICS
+) + RELAY_STATE_TOPICS + (
+    "qe/asteroid-m/sabretooth/led/asteroid-m/mode/state",
+    "qe/asteroid-m/sabretooth/led/outdoor/mode/state",
+)
 
 # v1.27: last accepted relay state per id + receipt wall time + retain flag + seen since (re)connect.
 _relay_state: dict[str, str | None] = {rid: None for rid in RELAY_IDS}
@@ -723,6 +729,11 @@ async def _ingest_relay_state_locked(rid: str, raw: str, retain: bool) -> bool:
         return ingest_relay_state(rid, raw, retain=retain)
 
 
+async def _ingest_led_mode_locked(topic: str, payload: bytes, retain: bool) -> bool:
+    async with _lock:
+        return led_mode.ingest(topic, payload, retain=retain)
+
+
 def box_mode(manual: str | None, auto: str | None, manual_fresh: bool, auto_fresh: bool) -> str:
     """v1.30: box selector mode for display (never the load-shed gate; that stays loadshed.derive_mode).
 
@@ -782,6 +793,24 @@ async def get_relays_snapshot() -> dict[str, object]:
         "box_mode": {"mode": box_mode(b_manual, b_auto, b_mf, b_af), "manual": b_manual, "auto": b_auto, "stale": b_stale},
         "relays": relays,
     }
+
+
+async def get_led_mode_snapshot() -> dict[str, object]:
+    """v1.116: one lock-consistent read of Sabretooth LED strip modes. No I/O.
+
+    Copies status, link state, and LED strip state under ``_lock`` (no await inside),
+    then builds the body with ``led_mode.build_snapshot``.
+    """
+    async with _lock:
+        st = _last_status
+        down = link_down_for_s()
+        grace = link_grace_s()
+        strips_state = led_mode.copy_state()
+        now = time.time()
+    past = grace > 0 and down is not None and down > grace
+    status_link_down = st is not None and past
+    status = None if status_link_down else st
+    return led_mode.build_snapshot(status, status_link_down, past, strips_state, now)
 
 
 # v1.13: Mystique's five live leaves (the single routes' order, app/main.py), no dht.
@@ -937,6 +966,8 @@ def _mark_link_up() -> None:
     # v1.30: the box selector leaves are unverified until seen again after this (re)connect
     for k in _box_seen_since_connect:
         _box_seen_since_connect[k] = False
+    # v1.116: LED strip modes are unverified until seen again after this (re)connect
+    led_mode.mark_unseen()
     # v0.91 Q2: first power_w after each link-up never counts for the peak
     from app import power_peak as pp
 
@@ -1828,6 +1859,16 @@ async def mqtt_worker(stop: asyncio.Event) -> None:
                         ok = await _ingest_relay_state_locked(rid, raw, bool(message.retain))
                         if ok:
                             log.debug("cached relay %s=%s retained=%s", rid, raw, bool(message.retain))
+                    elif topic in led_mode.BY_TOPIC:
+                        payload = bytes(message.payload)
+                        ok = await _ingest_led_mode_locked(topic, payload, bool(message.retain))
+                        if ok:
+                            log.debug(
+                                "cached led mode %s retained=%s",
+                                led_mode.BY_TOPIC[topic],
+                                bool(message.retain),
+                            )
+                        continue
                     elif topic == STATUS_TOPIC:
                         if raw not in ("online", "offline"):
                             log.warning("ignore bad sabretooth status payload: %r", raw)
@@ -2543,6 +2584,7 @@ def reset_for_tests() -> None:
     for k in _box_seen_since_connect:
         _box_seen_since_connect[k] = False
     _relay_reject_warn_mono.clear()
+    led_mode.reset_for_tests()
     _boot_t = time.time()
     _boot_mono = time.monotonic()
     _st_link.reset(_boot_mono, _boot_t)  # v1.44: link down until connect, as above

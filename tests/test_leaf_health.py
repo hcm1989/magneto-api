@@ -45,7 +45,7 @@ R04 = "qe/asteroid-m/sabretooth/relay/04/state"
 TZ = ZoneInfo("Europe/Lisbon")
 W0 = 1_793_000_000.0
 M0 = 10_000.0
-TOPICS_SHA_C7AA47F = "43fb6571536c80e9582dacecded90e0bf3740612ece2e4e3f9dff25911e4e946"
+TOPICS_SHA_C7AA47F = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
 
 
 @pytest.fixture(autouse=True)
@@ -120,10 +120,10 @@ def _leaf(b, topic):
 def test_a1_empty_is_200_all_null():
     b = _get(AGE)
     assert b["schema_version"] == 1
-    assert [x["topic"] for x in b["leaves"]] == list(mc.TOPICS) and len(b["leaves"]) == 49
+    assert [x["topic"] for x in b["leaves"]] == list(mc.TOPICS) and len(b["leaves"]) == 51
     assert all(x["age_s"] is None and x["live_count"] == 0 and x["last_live_at"] is None for x in b["leaves"])
     assert set(b["devices"]) == {"mystique", "sabretooth", "apocalypse"}
-    assert {k: v["leaves"] for k, v in b["devices"].items()} == {"mystique": 5, "sabretooth": 43, "apocalypse": 1}
+    assert {k: v["leaves"] for k, v in b["devices"].items()} == {"mystique": 5, "sabretooth": 45, "apocalypse": 1}
     assert all(v["heard_live"] == 0 and v["newest_age_s"] is None for v in b["devices"].values())
     assert b["counter"]["memory_only"] is True and b["counter"]["reset_on_restart"] is True
     assert b["api_mqtt"]["link"] == "down"  # before the first connect
@@ -296,12 +296,12 @@ def test_c1_auth_and_methods(monkeypatch):
         assert r.status_code == 500 and r.json() == {"detail": "MAGNETO_API_TOKEN is not configured"}
 
 
-# C2 OpenAPI: 0.128.0, 67 paths, both GET only, no query parameters
+# C2 OpenAPI: 0.129.0, 67 paths, both GET only, no query parameters
 def test_c2_openapi():
     c = TestClient(api.app)
     assert c.get("/openapi.json").status_code == 401
     o = c.get("/openapi.json", headers=AUTH).json()
-    assert o["info"]["version"] == "0.128.0" and len(o["paths"]) == 67
+    assert o["info"]["version"] == "0.129.0" and len(o["paths"]) == 68
     ingest = o["paths"]["/telemetry/mystique/ingest"]["get"]
     for p in (AGE, DHT):
         assert list(o["paths"][p]) == ["get"]
@@ -310,7 +310,7 @@ def test_c2_openapi():
 
 # C3 read-only: TOPICS unchanged (49, same sha as c7aa47f/006c67dc), one write route, no publish in new code
 def test_c3_read_only():
-    assert len(mc.TOPICS) == 49
+    assert len(mc.TOPICS) == 51
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA_C7AA47F
     writes = sorted(r.path for r in api.app.routes if getattr(r, "methods", set()) & {"POST", "PUT", "PATCH", "DELETE"})
     assert writes == ["/control/sabretooth/relays/{rid}"]

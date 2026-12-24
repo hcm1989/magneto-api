@@ -234,7 +234,7 @@ def test_t9_topics_no_publish(monkeypatch):
         await _until(lambda: _st("01", "ON"))
         seen["pub"] = b.total("PUBLISH")
     b = run(monkeypatch, body)
-    assert len(mc.TOPICS) == 49 and len(set(mc.TOPICS)) == 49
+    assert len(mc.TOPICS) == 51 and len(set(mc.TOPICS)) == 51
     assert set(T.values()) <= set(mc.TOPICS) and set(T.values()) <= seen["subs"]
     assert all("+" not in t and "#" not in t and not t.endswith("/set") for t in mc.TOPICS)
     assert all(t.endswith("/state") for t in mc.TOPICS if "/relay/" in t)

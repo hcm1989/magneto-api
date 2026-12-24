@@ -311,11 +311,11 @@ def test_m8_topics_no_publish(monkeypatch):
         await _until(_bm({"mode": "manual", "manual": "ON", "auto": "OFF", "stale": False}))
         seen["pub"] = b.total("PUBLISH")
     b = run(monkeypatch, body)
-    assert len(mc.TOPICS) == 49 and len(set(mc.TOPICS)) == 49 and seen["subs"] == set(mc.TOPICS)
+    assert len(mc.TOPICS) == 51 and len(set(mc.TOPICS)) == 51 and seen["subs"] == set(mc.TOPICS)
     assert MAN in mc.TOPICS and AUT in mc.TOPICS
     assert seen["pub"] == 0 and b.total("PUBLISH") == 0 and not any(b.will_flags.values())
     src = (ROOT / "app/mqtt_cache.py").read_text() + (ROOT / "app/main.py").read_text()
-    assert len(sorted(set(re.findall(r'"(qe/[^"]+)"', src)))) == 34
+    assert len(sorted(set(re.findall(r'"(qe/[^"]+)"', src)))) == 36
     assert not re.search(r"\.publish\(|relay/(\+|#)|/set\b", src)
 
 
@@ -334,9 +334,9 @@ def test_m9_loadshed_unchanged():
 
 # 10 version 0.117.0 at app/main.py:184 only (v1.44 header line)
 def test_m10_version():
-    assert api.app.version == "0.128.0"
+    assert api.app.version == "0.129.0"
     lines = (ROOT / "app/main.py").read_text().splitlines()
-    hits = [(i, l) for i, l in enumerate(lines, 1) if "FastAPI(title=" in l and "0.128.0" in l]
+    hits = [(i, l) for i, l in enumerate(lines, 1) if "FastAPI(title=" in l and "0.129.0" in l]
     assert len(hits) == 1 and hits[0][1].strip().startswith("app = FastAPI")
     ver_hits = [(pname.name, i) for pname in (ROOT / "app").glob("*.py") for i, l in enumerate(pname.read_text().splitlines(), 1)
             if re.search(r"\b0\.1[0-9]{2}\.0\b", l) and "FastAPI(" in l]
