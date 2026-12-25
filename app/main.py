@@ -65,6 +65,7 @@ v1.107: GET /telemetry/mystique/energy/daily/cost — the /energy/daily rows pri
 v1.110: GET /telemetry/sabretooth/dht/history — read-only DHT ring samples (memory only).
 v1.116: GET /telemetry/sabretooth/led/mode — read-only Sabretooth LED strip modes (memory only).
 v1.119: GET /telemetry/sabretooth/link-health/transitions — read-only Sabretooth link-health transitions (memory only).
+v1.122: GET /telemetry/mystique/power/continuity/gaps — read-only classified Mystique power_w holes (memory only).
 """
 from __future__ import annotations
 
@@ -193,7 +194,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.130.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.131.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -286,6 +287,31 @@ async def mystique_power_continuity(
     from app.mqtt_cache import get_mystique_continuity_snapshot
 
     body = await get_mystique_continuity_snapshot(window_s)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no power_w history yet",
+        )
+    return body
+
+
+@app.get("/telemetry/mystique/power/continuity/gaps")
+async def mystique_power_continuity_gaps(
+    window_s: int = Query(default=int(POWER_HISTORY_WINDOW_S), ge=60, le=3600),
+    limit: int = Query(default=200, ge=1, le=500),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.122: read-only classified Mystique power_w holes from the live receive ring.
+
+    Same bearer as the other telemetry routes (401 without; 401 precedes 422).
+    ``window_s`` default 3600, range 60-3600. ``limit`` default 200, range 1-500.
+    503 ``no power_w history yet`` when no sample falls in the window (same detail
+    as /power/continuity). No 504: past samples stay valid during outages. GET only.
+    Does not prune or mutate the ring. Classification is the frozen v1.58 assembler.
+    """
+    from app.mystique_continuity_gaps import get_mystique_continuity_gaps_snapshot
+
+    body = await get_mystique_continuity_gaps_snapshot(window_s, limit)
     if body is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,

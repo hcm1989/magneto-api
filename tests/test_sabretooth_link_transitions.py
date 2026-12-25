@@ -728,8 +728,8 @@ def test_m16_exact_ordered_keys_and_openapi_components(monkeypatch):
     spec = _client().get("/openapi.json", headers=H).json()
     golden = json.loads((ROOT / "tests/fixtures/v121_openapi_main.json").read_text(encoding="utf-8"))
     assert spec["components"] == golden["components"]
-    assert spec["info"]["version"] == "0.130.0"
-    assert len(spec["paths"]) == 69
+    assert spec["info"]["version"] == "0.131.0"
+    assert len(spec["paths"]) == 70
     assert list(spec["paths"][PATH]) == ["get"]
     schema = spec["paths"][PATH]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert schema.get("type") == "object"
@@ -737,15 +737,15 @@ def test_m16_exact_ordered_keys_and_openapi_components(monkeypatch):
 
 
 def test_openapi_version_readme_and_route_order():
-    assert api.app.version == "0.130.0"
+    assert api.app.version == "0.131.0"
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.130.0"
-    assert len(spec["paths"]) == 69
+    assert spec["info"]["version"] == "0.131.0"
+    assert len(spec["paths"]) == 70
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
     assert main.index('@app.get("/telemetry/sabretooth/link-health")') < main.index(
         '@app.get("/telemetry/sabretooth/link-health/transitions")') < main.index(
         '@app.get("/telemetry/leaves/age")')
-    assert 'version="0.130.0"' in main
+    assert 'version="0.131.0"' in main
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "## v1.116 — GET /telemetry/sabretooth/led/mode (0.129.0)" in readme
     assert "## v1.119 — GET /telemetry/sabretooth/link-health/transitions (0.130.0)" in readme
