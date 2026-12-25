@@ -421,10 +421,10 @@ def test_08_json_content_type_no_cache_control(monkeypatch):
 
 
 def test_09_openapi_version_paths_get_only():
-    assert api.app.version == "0.130.0"
+    assert api.app.version == "0.131.0"
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.130.0"
-    assert len(spec["paths"]) == 69
+    assert spec["info"]["version"] == "0.131.0"
+    assert len(spec["paths"]) == 70
     assert list(spec["paths"][PATH]) == ["get"]
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
     assert main.index('@app.get("/telemetry/sabretooth/relays")') < main.index(
