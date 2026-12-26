@@ -66,6 +66,7 @@ v1.110: GET /telemetry/sabretooth/dht/history — read-only DHT ring samples (me
 v1.116: GET /telemetry/sabretooth/led/mode — read-only Sabretooth LED strip modes (memory only).
 v1.119: GET /telemetry/sabretooth/link-health/transitions — read-only Sabretooth link-health transitions (memory only).
 v1.122: GET /telemetry/mystique/power/continuity/gaps — read-only classified Mystique power_w holes (memory only).
+v1.125: GET /telemetry/sabretooth/dht/continuity — read-only Sabretooth DHT receive gaps (memory only).
 """
 from __future__ import annotations
 
@@ -194,7 +195,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.131.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.132.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -1037,6 +1038,31 @@ async def sabretooth_dht_history(
     from app.dht_history import get_dht_history_snapshot
 
     body = await get_dht_history_snapshot(window_s)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no live dht samples yet",
+        )
+    return body
+
+
+@app.get("/telemetry/sabretooth/dht/continuity")
+async def sabretooth_dht_continuity(
+    window_s: int = Query(default=3600, ge=60, le=86400),
+    limit: int = Query(default=200, ge=1, le=500),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.125: read-only Sabretooth DHT receive gaps from the existing in-memory ring.
+
+    Same bearer as the other telemetry routes (401 without; 401 precedes 422).
+    ``window_s`` default 3600, range 60-86400. ``limit`` default 200, range 1-500,
+    applied per field. 503 ``no live dht samples yet`` when the 24 h ring has no
+    eligible live samples (same detail as /dht/history). No 504: past samples stay
+    valid during outages. GET only. Does not prune or mutate the ring.
+    """
+    from app.sabretooth_dht_continuity import get_sabretooth_dht_continuity_snapshot
+
+    body = await get_sabretooth_dht_continuity_snapshot(window_s, limit)
     if body is None:
         raise HTTPException(
             status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
