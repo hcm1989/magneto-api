@@ -548,10 +548,10 @@ def test_dst_as_of_lisbon_spring_forward(monkeypatch):
 # --- OpenAPI, README, frozen pins, source hygiene ----------------------------------------------
 
 def test_m23_openapi_version_paths_and_readme():
-    assert api.app.version == "0.132.0"
+    assert api.app.version == "0.133.0"
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.132.0"
-    assert len(spec["paths"]) == 71
+    assert spec["info"]["version"] == "0.133.0"
+    assert len(spec["paths"]) == 72
     assert list(spec["paths"][PATH]) == ["get"]
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
     assert main.index('@app.get("/telemetry/sabretooth/dht/stats")') < main.index(

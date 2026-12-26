@@ -67,6 +67,7 @@ v1.116: GET /telemetry/sabretooth/led/mode — read-only Sabretooth LED strip mo
 v1.119: GET /telemetry/sabretooth/link-health/transitions — read-only Sabretooth link-health transitions (memory only).
 v1.122: GET /telemetry/mystique/power/continuity/gaps — read-only classified Mystique power_w holes (memory only).
 v1.125: GET /telemetry/sabretooth/dht/continuity — read-only Sabretooth DHT receive gaps (memory only).
+v1.128: GET /telemetry/mystique/energy/hours/cost — the /energy/hours body priced in EUR (read-only).
 """
 from __future__ import annotations
 
@@ -195,7 +196,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.132.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.133.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -514,6 +515,34 @@ async def mystique_energy_hours(
     return body
 
 
+@app.get("/telemetry/mystique/energy/hours/cost")
+async def mystique_energy_hours_cost(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.128: the /energy/hours body priced in EUR at the locked EDP tariff
+    (app/bill_check.py: 0.1638 EUR/kWh; standing charge not allocated per hour).
+
+    Error order (same as /energy/hours): 401 → 503 no energy_wh yet →
+    504 link / TTL / restored → 503 no energy hours yet.
+    No query parameters. GET only.
+    """
+    from app.energy_hours_cost import get_energy_hours_cost_snapshot
+
+    value = get_last_energy_wh()
+    if value is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy_wh yet",
+        )
+    _require_link("energy_wh")
+    _require_fresh("energy_wh", ENERGY_TOPIC)
+    body = await get_energy_hours_cost_snapshot(value)
+    if body is None:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail="no energy hours yet",
+        )
+    return body
 
 
 @app.get("/telemetry/mystique/energy/days")
