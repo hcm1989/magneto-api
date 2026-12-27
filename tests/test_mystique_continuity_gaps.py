@@ -775,8 +775,8 @@ def test_m20_exact_ordered_keys_and_components(monkeypatch):
     spec = _client().get("/openapi.json", headers=H).json()
     golden = json.loads((ROOT / "tests/fixtures/v121_openapi_main.json").read_text(encoding="utf-8"))
     assert spec["components"] == golden["components"]
-    assert spec["info"]["version"] == "0.134.0"
-    assert len(spec["paths"]) == 73
+    assert spec["info"]["version"] == "0.135.0"
+    assert len(spec["paths"]) == 74
     assert list(spec["paths"][PATH]) == ["get"]
     schema = spec["paths"][PATH]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
     assert schema.get("type") == "object"
@@ -784,20 +784,20 @@ def test_m20_exact_ordered_keys_and_components(monkeypatch):
 
 
 def test_openapi_version_readme_and_route_order():
-    assert api.app.version == "0.134.0"
+    assert api.app.version == "0.135.0"
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.134.0"
-    assert len(spec["paths"]) == 73
+    assert spec["info"]["version"] == "0.135.0"
+    assert len(spec["paths"]) == 74
     decorated = [
         r for r in api.app.routes
         if getattr(r, "methods", None) and (r.methods & {"GET", "POST", "PUT", "PATCH", "DELETE"})
     ]
-    assert len(decorated) == 74
+    assert len(decorated) == 75
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
     assert main.index('@app.get("/telemetry/mystique/power/continuity")') < main.index(
         '@app.get("/telemetry/mystique/power/continuity/gaps")') < main.index(
         '@app.get("/telemetry/mystique/power/stats")')
-    assert 'version="0.134.0"' in main
+    assert 'version="0.135.0"' in main
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "## v1.119 — GET /telemetry/sabretooth/link-health/transitions (0.130.0)" in readme
     assert "## v1.122 — GET /telemetry/mystique/power/continuity/gaps (0.131.0)" in readme
