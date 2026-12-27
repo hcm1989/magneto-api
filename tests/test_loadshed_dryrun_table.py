@@ -267,21 +267,30 @@ def test_m16_single_lock_no_await(monkeypatch, tmp_path):
     assert awaits == []
     nested = [n for n in ast.walk(inner) if isinstance(n, ast.AsyncWith) and n is not inner]
     assert nested == []
-    dumped = ast.dump(inner)
-    assert "_loadshed_engine" in dumped
-    assert "table" in dumped
     lock_src = ast.dump(inner.items[0].context_expr)
     assert "_lock" in lock_src
-    fn = src[src.index("async def get_loadshed_dryrun_table"):]
-    lock_at = fn.index("async with mc._lock:")
-    build_at = fn.index("return build_loadshed_dryrun_table(")
-    locked = fn[lock_at:build_at]
-    assert "_loadshed_engine" in locked
-    assert "eng.table" in locked
-    locked_code = "\n".join(
-        line for line in locked.splitlines() if not line.lstrip().startswith("#")
-    )
-    assert "await " not in locked_code
+
+    def _attr_names(nodes):
+        names = set()
+        for root in nodes:
+            for n in ast.walk(root):
+                if isinstance(n, ast.Attribute):
+                    names.add(n.attr)
+        return names
+
+    inside = _attr_names(inner.body)
+    assert "table" in inside
+    assert "held_reason" in inside
+    assert "_loadshed_engine" in inside
+
+    locked_ids = {id(n) for n in ast.walk(inner)}
+    outside = set()
+    for n in ast.walk(snap):
+        if id(n) in locked_ids:
+            continue
+        if isinstance(n, ast.Attribute) and n.attr in {"table", "held_reason", "_loadshed_engine"}:
+            outside.add(n.attr)
+    assert outside == set()
     assert inspect.iscoroutinefunction(ldt.get_loadshed_dryrun_table)
 
     s = Sim(monkeypatch, tmp_path)
