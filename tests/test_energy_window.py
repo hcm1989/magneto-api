@@ -467,10 +467,10 @@ def _imported(src: str) -> set[str]:
 
 
 def test_w8_version_paths_get_only_and_frozen_files(client):
-    assert app.version == "0.134.0"
+    assert app.version == "0.135.0"
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.134.0"
-    assert len(spec["paths"]) == 73
+    assert spec["info"]["version"] == "0.135.0"
+    assert len(spec["paths"]) == 74
     assert list(spec["paths"][PATH]) == ["get"]
     assert [p for p in spec["paths"] if "{" in p] == ["/control/sabretooth/relays/{rid}"]
     params = {p["name"]: p.get("required", False) for p in spec["paths"][PATH]["get"]["parameters"]}

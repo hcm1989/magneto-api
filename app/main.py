@@ -197,7 +197,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.134.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.135.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -629,6 +629,20 @@ async def mystique_energy_snapshot(
     from app.energy_snapshot import get_mystique_energy_snapshot
 
     return await get_mystique_energy_snapshot(days)
+
+
+@app.get("/telemetry/mystique/energy/pending")
+async def mystique_energy_pending(
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.134: read-only confirm-before-accept pending energy candidate.
+
+    Always 200 when authorized. Memory-only; never expires or mutates the candidate.
+    No query parameters. GET only.
+    """
+    from app.energy_pending import get_energy_pending_snapshot
+
+    return await get_energy_pending_snapshot()
 
 
 @app.get("/telemetry/mystique/ingest")
