@@ -1253,3 +1253,11 @@ Authed, read-only Mystique hourly energy cost: `GET /telemetry/mystique/energy/h
 Mystique (ESP-01 + Countis E03), Sabretooth relays, Mosquitto, Home Assistant, and Apocalypse stay untouched; the only write route `POST /control/sabretooth/relays/{rid}` stays unused.
 
 - **Tests:** `tests/test_energy_hours_cost.py` (AST single-lock first, ordered keys, pricing literals, `/energy/hours` parity P1..P8, auth/error order, 405, DST 23 h / 25 h, read-only immutability, OpenAPI/version/README, frozen pins, mutant kills M1..M20, JSON fixtures). Version pins 0.132.0 -> 0.133.0; path count 71 -> 72.
+
+## v1.131 — GET /loadshed/dryrun/table (0.134.0)
+
+Authed, read-only load-shed DRY-RUN priority table: `GET /loadshed/dryrun/table`. No query parameters (a stray query string is ignored; no 422). The body shows the table the evaluator has already loaded (`Engine.table`), not a fresh file read: sheddable K only, ascending `shed_order`, with `mode`, `config_error`, `table_n` and the current `held_reason`. `never_shed` entries are not served. `mode: "off"` (unset, blank, `off`, or any bad mode) returns `entries: []`, `table_n: 0`, `held_reason: null`. Always 200 when authorized; no 503/504 data gate. Top-level keys, in order: `mode`, `config_error`, `table_n`, `held_reason`, `dryrun`, `entries`. Entry keys, in order: `shed_order`, `slot`, `k`, `label`, `min_off_s`, `min_on_s`. The getter takes one `mc._lock` around `_loadshed_engine()` and the copy of `Engine.table` / `held_reason` with zero awaits inside; shaping runs after release. Zero engine ticks, nothing is written, no MQTT change. The no-publish greps are `.github/workflows/ci.yml:31-49`. Served version is 0.134.0. `pyproject.toml` stays 0.11.0. OpenAPI paths 72 -> 73.
+
+Mystique (ESP-01 + Countis E03), Sabretooth relays, Mosquitto, Home Assistant, and Apocalypse stay untouched; the only write route `POST /control/sabretooth/relays/{rid}` stays unused.
+
+- **Tests:** `tests/test_loadshed_dryrun_table.py` (AST single-lock first, ordered keys, config-state matrix DT1..DT16, `/loadshed/dryrun` parity P1..P7, auth/405, loaded-not-file semantics, read-only immutability, OpenAPI/version/README, frozen pins, mutant kills M1..M22, JSON fixtures). Version pins 0.133.0 -> 0.134.0; path count 72 -> 73.

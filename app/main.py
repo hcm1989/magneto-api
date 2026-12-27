@@ -68,6 +68,7 @@ v1.119: GET /telemetry/sabretooth/link-health/transitions — read-only Sabretoo
 v1.122: GET /telemetry/mystique/power/continuity/gaps — read-only classified Mystique power_w holes (memory only).
 v1.125: GET /telemetry/sabretooth/dht/continuity — read-only Sabretooth DHT receive gaps (memory only).
 v1.128: GET /telemetry/mystique/energy/hours/cost — the /energy/hours body priced in EUR (read-only).
+v1.131: GET /loadshed/dryrun/table — read-only loaded DRY-RUN priority table.
 """
 from __future__ import annotations
 
@@ -196,7 +197,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.133.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.134.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -403,6 +404,14 @@ async def loadshed_dryrun_summary(_: None = Depends(require_bearer_token)) -> di
             detail="timezone unavailable",
         )
     return body
+
+
+@app.get("/loadshed/dryrun/table")
+async def loadshed_dryrun_table(_: None = Depends(require_bearer_token)) -> dict[str, object]:
+    """v1.131: read-only DRY-RUN priority table (loaded Engine.table). GET only; no command path exists."""
+    from app.loadshed_dryrun_table import get_loadshed_dryrun_table
+
+    return await get_loadshed_dryrun_table()
 
 
 @app.get("/telemetry/mystique/voltage")
