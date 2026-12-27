@@ -1,0 +1,1 @@
+{"mode":"dryrun","config_error":null,"table_n":3,"held_reason":null,"dryrun":true,"entries":[{"shed_order":1,"slot":1,"k":"k3","label":"load1","min_off_s":0,"min_on_s":0},{"shed_order":2,"slot":2,"k":"k5","label":"load2","min_off_s":0,"min_on_s":0},{"shed_order":3,"slot":3,"k":"k7","label":"load3","min_off_s":0,"min_on_s":0}]}
