@@ -652,35 +652,35 @@ def test_la10_clear_run_not_yet_satisfied(monkeypatch, tmp_path):
 
 
 def test_la11_restore_ready_before_next_tick(monkeypatch, tmp_path):
-    s = Sim(monkeypatch, tmp_path, entries=[entry(1, "k3", 1)])
-    s.sabre()
-    run(s.feed(flat([(20, HIGH), (80, LOW)])))
+    s = _scene_06(monkeypatch, tmp_path)
+    eng = mc._ls_engine
+    assert eng is not None
+    restore_t = eng.last_restore_t
+    assert restore_t is not None
+    assert list(eng.shed) == ["k3", "k5"]
+    # Tick LOW up to cooldown age 119.5; restore stays blocked and the set stays active.
+    run(s.feed(flat([(54.5, LOW)]), until=54.5))
+    assert s.t == restore_t + 119.5
+    blocked = _active()
+    _assert_p(blocked)
+    assert blocked["active_n"] > 0
+    assert blocked["restore_blockers"] == ["restore_cooldown"]
+    assert blocked["restore_ready"] is False
+    assert blocked["last_restore_age_s"] == 119.5
+    # Advance the fake clock to cooldown age 120.0 without ticking.
+    s.t = restore_t + 120.0
+    mc.inject_live_for_tests("power_w", str(LOW))
     body = _active()
     _assert_p(body)
-    # After a full clear run the engine may already have restored on a tick.
-    # Drive to a restore-ready window: one K shed, clear run done, timers satisfied,
-    # then advance clocks without ticking so the next tick would restore.
-    if body["active_n"] == 0:
-        s = Sim(monkeypatch, tmp_path, entries=[entry(1, "k3", 1, min_off=0)])
-        s.sabre()
-        run(s.feed(flat([(14, HIGH), (70, LOW)])))
-        body = _active()
-    # Keep feeding LOW without crossing a restore tick: inspect until restore_ready or restored.
-    if body["active_n"] > 0 and body["restore_ready"] is False:
-        # Jump to cooldown/settle/min_off satisfied while keeping the stored clear run fresh.
-        eng = mc._ls_engine
-        s.t = max(s.t, (eng.last_shed_t or s.t) + 15.0, (eng.shed_at[eng.shed[-1]] + 0.0))
-        if eng.last_restore_t is not None:
-            s.t = max(s.t, eng.last_restore_t + 120.0)
-        mc.inject_live_for_tests("power_w", str(LOW))
-        body = _active()
-        _assert_p(body)
-    if body["active_n"] > 0:
-        assert body["restore_blockers"] == []
-        assert body["restore_ready"] is True
-        before = list(mc._ls_engine.shed)
-        _active()
-        assert list(mc._ls_engine.shed) == before
+    assert body["active_n"] > 0
+    assert body["restore_blockers"] == []
+    assert body["restore_ready"] is True
+    assert body["last_restore_age_s"] == 120.0
+    assert body["last_restore_age_s"] == body["restore_cooldown_s"]
+    before = list(mc._ls_engine.shed)
+    _active()
+    assert list(mc._ls_engine.shed) == before
+    assert mc._ls_engine.last_restore_t == restore_t
 
 
 def test_la12_boundary_predicates(monkeypatch, tmp_path):
@@ -799,6 +799,47 @@ def test_la16_no_alias(monkeypatch, tmp_path):
     assert eng.table[0]["k"] == "k3"
     http_body = _active()
     assert http_body["active"] == original_active
+
+    # Capture the lock-consistent snap the getter builds. The public getter
+    # returns the shaped body, so the snap is observed at the builder boundary.
+    captured = {}
+    real_build = la.build_loadshed_active
+
+    def _capture(snap):
+        captured["snap"] = snap
+        return real_build(snap)
+
+    monkeypatch.setattr(la, "build_loadshed_active", _capture)
+    before_table = copy.deepcopy(eng.table[0])
+    before_shed = list(eng.shed)
+    before_shed_at = dict(eng.shed_at)
+    before_restored_at = dict(eng.restored_at)
+    run(la.get_loadshed_active_snapshot())
+    snap = captured["snap"]
+    assert snap["shed"] is not eng.shed
+    assert snap["shed_at"] is not eng.shed_at
+    assert snap["restored_at"] is not eng.restored_at
+    assert snap["table"] is not eng.table
+    assert snap["table"][0] is not eng.table[0]
+    shed = snap["shed"]
+    if hasattr(shed, "add"):
+        shed.add("MUT_TEST")
+    else:
+        shed.append("MUT_TEST")
+    snap["shed_at"]["MUT_TEST"] = 999.0
+    snap["restored_at"]["MUT_TEST"] = 999.0
+    snap["table"][0]["name"] = "MUTATED"
+    assert eng.table[0] == before_table
+    assert "name" not in eng.table[0]
+    assert list(eng.shed) == before_shed
+    assert dict(eng.shed_at) == before_shed_at
+    assert dict(eng.restored_at) == before_restored_at
+    assert "MUT_TEST" not in eng.shed
+    assert "MUT_TEST" not in eng.shed_at
+    assert "MUT_TEST" not in eng.restored_at
+    http_after = _active()
+    assert http_after["active"] == original_active
+    assert http_after["min_on_blocked"] == original_blocked
 
 
 def test_la17_sibling_route_invariance_and_status_parity(monkeypatch, tmp_path):
