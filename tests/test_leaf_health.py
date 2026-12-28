@@ -296,12 +296,12 @@ def test_c1_auth_and_methods(monkeypatch):
         assert r.status_code == 500 and r.json() == {"detail": "MAGNETO_API_TOKEN is not configured"}
 
 
-# C2 OpenAPI: 0.135.0, 74 paths, both GET only, no query parameters
+# C2 OpenAPI: 0.136.0, 75 paths, both GET only, no query parameters
 def test_c2_openapi():
     c = TestClient(api.app)
     assert c.get("/openapi.json").status_code == 401
     o = c.get("/openapi.json", headers=AUTH).json()
-    assert o["info"]["version"] == "0.135.0" and len(o["paths"]) == 74
+    assert o["info"]["version"] == "0.136.0" and len(o["paths"]) == 75
     ingest = o["paths"]["/telemetry/mystique/ingest"]["get"]
     for p in (AGE, DHT):
         assert list(o["paths"][p]) == ["get"]

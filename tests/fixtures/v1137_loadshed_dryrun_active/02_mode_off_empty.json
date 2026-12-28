@@ -1,0 +1,1 @@
+{"schema_version":1,"mode":"off","config_error":null,"table_n":0,"gate":"off","held_reason":null,"dryrun":true,"as_of":1792000010.0,"active_n":0,"settle_s":15.0,"restore_cooldown_s":120.0,"clear_hold_s":60.0,"max_gap_s":6.0,"last_shed_age_s":null,"last_restore_age_s":null,"next_restore_k":null,"restore_blockers":[],"restore_ready":false,"min_on_blocked":[],"active":[]}
