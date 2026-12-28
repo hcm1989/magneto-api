@@ -197,7 +197,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.135.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.136.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -412,6 +412,14 @@ async def loadshed_dryrun_table(_: None = Depends(require_bearer_token)) -> dict
     from app.loadshed_dryrun_table import get_loadshed_dryrun_table
 
     return await get_loadshed_dryrun_table()
+
+
+@app.get("/loadshed/dryrun/active")
+async def loadshed_dryrun_active(_: None = Depends(require_bearer_token)) -> dict[str, object]:
+    """v1.137: read-only DRY-RUN active would-shed set. GET only; no command path exists."""
+    from app.loadshed_active import get_loadshed_active_snapshot
+
+    return await get_loadshed_active_snapshot()
 
 
 @app.get("/telemetry/mystique/voltage")
