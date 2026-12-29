@@ -197,7 +197,7 @@ def _require_link(leaf: str) -> None:
         raise HTTPException(status_code=status.HTTP_504_GATEWAY_TIMEOUT, detail=detail)
 
 
-app = FastAPI(title="magneto-api", version="0.136.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
+app = FastAPI(title="magneto-api", version="0.137.0", lifespan=lifespan, openapi_url=None, docs_url=None, redoc_url=None)
 
 
 @app.get("/health")
@@ -1046,6 +1046,26 @@ async def sabretooth_link_health_transitions(
     from app.sabretooth_link_transitions import get_sabretooth_link_transitions_snapshot
 
     return await get_sabretooth_link_transitions_snapshot(window_s, limit)
+
+
+@app.get("/telemetry/sabretooth/link-health/sessions")
+async def sabretooth_link_health_sessions(
+    window_s: int = Query(default=86400, ge=60, le=86400),
+    limit: int = Query(default=200, ge=1, le=500),
+    _: None = Depends(require_bearer_token),
+) -> dict[str, object]:
+    """v1.140: read-only Sabretooth completed online sessions from tracker.sessions.
+
+    Same bearer as the other telemetry routes (401 without; 401 precedes 422).
+    ``window_s`` default 86400, range 60-86400. ``limit`` default 200, range 1-500.
+    Always 200 when authorized. No 503 and no 504: past sessions stay valid
+    during MQTT outages. GET only. Does not prune or mutate the tracker.
+    Window membership is by session end time, inclusive, matching the 24 h
+    aggregate. The LWT can arrive up to ~45 s after the loss.
+    """
+    from app.sabretooth_link_sessions import get_sabretooth_link_sessions_snapshot
+
+    return await get_sabretooth_link_sessions_snapshot(window_s, limit)
 
 
 @app.get("/telemetry/leaves/age")
