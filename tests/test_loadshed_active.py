@@ -863,8 +863,8 @@ def test_la17_sibling_route_invariance_and_status_parity(monkeypatch, tmp_path):
 
 def test_la18_openapi_version_frozen_and_fixtures(monkeypatch, tmp_path):
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.136.0"
-    assert len(spec["paths"]) == 75
+    assert spec["info"]["version"] == "0.137.0"
+    assert len(spec["paths"]) == 76
     paths = list(spec["paths"])
     assert paths[13] == PATH
     assert paths[12] == "/loadshed/dryrun/table"
@@ -872,9 +872,9 @@ def test_la18_openapi_version_frozen_and_fixtures(monkeypatch, tmp_path):
     assert list(spec["paths"][PATH]) == ["get"]
     params = spec["paths"][PATH]["get"].get("parameters") or []
     assert all(p.get("name") == "authorization" or p.get("in") == "header" for p in params)
-    assert api.app.version == "0.136.0"
+    assert api.app.version == "0.137.0"
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
-    assert 'version="0.136.0"' in main
+    assert 'version="0.137.0"' in main
     assert main.index('@app.get("/loadshed/dryrun/table")') < main.index(
         '@app.get("/loadshed/dryrun/active")') < main.index(
         '@app.get("/telemetry/mystique/voltage")')
@@ -882,7 +882,7 @@ def test_la18_openapi_version_frozen_and_fixtures(monkeypatch, tmp_path):
         r for r in api.app.routes
         if getattr(r, "methods", None) and (r.methods & {"GET", "POST", "PUT", "PATCH", "DELETE"})
     ]
-    assert len(decorated) == 76
+    assert len(decorated) == 77
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA
     assert len(mc.TOPICS) == 51
     assert [p for p in spec["paths"] if p.startswith("/loadshed")] == [

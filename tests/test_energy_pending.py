@@ -693,8 +693,8 @@ def test_ep15_sibling_route_invariance(monkeypatch):
 
 def test_ep16_openapi_version_frozen_and_fixtures():
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.136.0"
-    assert len(spec["paths"]) == 75
+    assert spec["info"]["version"] == "0.137.0"
+    assert len(spec["paths"]) == 76
     paths = list(spec["paths"])
     assert paths[24] == PATH
     assert paths.index("/telemetry/mystique/energy/snapshot") < paths.index(PATH)
@@ -702,9 +702,9 @@ def test_ep16_openapi_version_frozen_and_fixtures():
     assert list(spec["paths"][PATH]) == ["get"]
     params = spec["paths"][PATH]["get"].get("parameters") or []
     assert all(p.get("name") == "authorization" or p.get("in") == "header" for p in params)
-    assert api.app.version == "0.136.0"
+    assert api.app.version == "0.137.0"
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
-    assert 'version="0.136.0"' in main
+    assert 'version="0.137.0"' in main
     assert main.index('@app.get("/telemetry/mystique/energy/snapshot")') < main.index(
         '@app.get("/telemetry/mystique/energy/pending")') < main.index(
         '@app.get("/telemetry/mystique/ingest")')
@@ -712,7 +712,7 @@ def test_ep16_openapi_version_frozen_and_fixtures():
         r for r in api.app.routes
         if getattr(r, "methods", None) and (r.methods & {"GET", "POST", "PUT", "PATCH", "DELETE"})
     ]
-    assert len(decorated) == 76
+    assert len(decorated) == 77
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA
     assert len(mc.TOPICS) == 51
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
