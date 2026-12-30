@@ -635,8 +635,8 @@ def test_m21_openapi_order_and_components():
     spec = _client().get("/openapi.json", headers=H).json()
     golden = json.loads((ROOT / "tests/fixtures/v121_openapi_main.json").read_text(encoding="utf-8"))
     assert spec["components"] == golden["components"]
-    assert spec["info"]["version"] == "0.137.0"
-    assert len(spec["paths"]) == 76
+    assert spec["info"]["version"] == "0.138.0"
+    assert len(spec["paths"]) == 77
     paths = list(spec["paths"])
     assert paths.index("/loadshed/dryrun/summary") < paths.index("/loadshed/dryrun/table")
     assert paths.index("/loadshed/dryrun/table") < paths.index("/telemetry/mystique/voltage")
@@ -648,7 +648,7 @@ def test_m21_openapi_order_and_components():
     assert all(p.get("name") == "authorization" or p.get("in") == "header" for p in params)
     assert [p for p in spec["paths"] if p.startswith("/loadshed")] == [
         "/loadshed/dryrun", "/loadshed/dryrun/summary", "/loadshed/dryrun/table",
-        "/loadshed/dryrun/active",
+        "/loadshed/dryrun/active", "/loadshed/dryrun/trigger",
     ]
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
     assert main.index('@app.get("/loadshed/dryrun/summary")') < main.index(
@@ -657,11 +657,11 @@ def test_m21_openapi_order_and_components():
 
 
 def test_m22_version_literal():
-    assert api.app.version == "0.137.0"
+    assert api.app.version == "0.138.0"
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.137.0"
+    assert spec["info"]["version"] == "0.138.0"
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
-    assert 'version="0.137.0"' in main
+    assert 'version="0.138.0"' in main
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "## v1.128 — GET /telemetry/mystique/energy/hours/cost (0.133.0)" in readme
     assert "## v1.131 — GET /loadshed/dryrun/table (0.134.0)" in readme
@@ -671,7 +671,7 @@ def test_m22_version_literal():
         r for r in api.app.routes
         if getattr(r, "methods", None) and (r.methods & {"GET", "POST", "PUT", "PATCH", "DELETE"})
     ]
-    assert len(decorated) == 77
+    assert len(decorated) == 78
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA
     assert len(mc.TOPICS) == 51
 
