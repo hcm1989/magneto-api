@@ -864,12 +864,12 @@ def test_lhs19_sibling_invariance_and_stale_still_200(monkeypatch):
 
 def test_lhs20_openapi_version_frozen_and_fixtures(monkeypatch):
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.137.0"
-    assert len(spec["paths"]) == 76
+    assert spec["info"]["version"] == "0.138.0"
+    assert len(spec["paths"]) == 77
     paths = list(spec["paths"])
-    assert paths[39] == PATH
-    assert paths[38] == TRANS
-    assert paths[40] == "/telemetry/leaves/age"
+    assert paths[40] == PATH
+    assert paths[39] == TRANS
+    assert paths[41] == "/telemetry/leaves/age"
     assert list(spec["paths"][PATH]) == ["get"]
     q = {p["name"]: p for p in spec["paths"][PATH]["get"]["parameters"] if p.get("in") == "query"}
     assert q["window_s"]["schema"]["default"] == 86400
@@ -878,9 +878,9 @@ def test_lhs20_openapi_version_frozen_and_fixtures(monkeypatch):
     assert q["limit"]["schema"]["default"] == 200
     assert q["limit"]["schema"]["minimum"] == 1
     assert q["limit"]["schema"]["maximum"] == 500
-    assert api.app.version == "0.137.0"
+    assert api.app.version == "0.138.0"
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
-    assert 'version="0.137.0"' in main
+    assert 'version="0.138.0"' in main
     assert main.index('@app.get("/telemetry/sabretooth/link-health/transitions")') < main.index(
         '@app.get("/telemetry/sabretooth/link-health/sessions")') < main.index(
         '@app.get("/telemetry/leaves/age")')
@@ -888,7 +888,7 @@ def test_lhs20_openapi_version_frozen_and_fixtures(monkeypatch):
         r for r in api.app.routes
         if getattr(r, "methods", None) and (r.methods & {"GET", "POST", "PUT", "PATCH", "DELETE"})
     ]
-    assert len(decorated) == 77
+    assert len(decorated) == 78
     assert hashlib.sha256(repr(mc.TOPICS).encode()).hexdigest() == TOPICS_SHA
     assert len(mc.TOPICS) == 51
     writes = sorted(
