@@ -29,7 +29,7 @@ def test_planted_bad_lines_fail_and_clean_line_passes():
         "has CR\r here",
         f"lan host {lan}",
         f"old name {legacy}",
-        "-----BEGIN PRIVATE KEY-----",
+        "-----" + "BEGIN " + "PRIVATE KEY" + "-----",
     ]
     assert h.check_added_line(planted[0]) == []
     assert "CR" in h.check_added_line(planted[1])
