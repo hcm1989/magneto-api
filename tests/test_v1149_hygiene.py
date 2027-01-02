@@ -7,6 +7,8 @@ LAN prefixes and the legacy project name are built from parts.
 from __future__ import annotations
 
 import importlib.util
+import subprocess
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,3 +47,43 @@ def test_planted_bad_lines_fail_and_clean_line_passes():
     )
     findings = h.check_diff(diff)
     assert findings, findings
+
+
+def _git(repo: Path, *args: str) -> None:
+    subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True)
+
+
+def test_scratch_git_crlf_added_line_fails_and_lf_passes(tmp_path):
+    repo = tmp_path / "scratch"
+    repo.mkdir()
+    _git(repo, "init")
+    _git(repo, "config", "user.email", "ci@example.test")
+    _git(repo, "config", "user.name", "ci")
+    _git(repo, "config", "core.autocrlf", "false")
+    (repo / "base.txt").write_bytes(b"base\n")
+    _git(repo, "add", "base.txt")
+    _git(repo, "commit", "-m", "base")
+    base = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=repo, text=True).strip()
+
+    (repo / "crlf.txt").write_bytes(b"added line\r\n")
+    _git(repo, "add", "crlf.txt")
+    _git(repo, "commit", "-m", "crlf")
+    crlf = subprocess.run(
+        [sys.executable, str(SCRIPT), "--repo", str(repo), "--base", base],
+        capture_output=True,
+        text=True,
+    )
+    assert crlf.returncode != 0, crlf.stdout + crlf.stderr
+    assert "CR" in crlf.stdout
+
+    _git(repo, "reset", "--hard", base)
+    (repo / "lf.txt").write_bytes(b"added line\n")
+    _git(repo, "add", "lf.txt")
+    _git(repo, "commit", "-m", "lf")
+    lf = subprocess.run(
+        [sys.executable, str(SCRIPT), "--repo", str(repo), "--base", base],
+        capture_output=True,
+        text=True,
+    )
+    assert lf.returncode == 0, lf.stdout + lf.stderr
+    assert "added-line hygiene ok" in lf.stdout

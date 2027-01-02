@@ -85,16 +85,81 @@ def test_every_mc_lock_getter_once_no_await_no_nested():
         check_getter_lock(src, getter)
 
 
+SMOKE_FILES = (
+    "tests/test_dht_history.py",
+    "tests/test_mystique_continuity_gaps.py",
+    "tests/test_sabretooth_link_transitions.py",
+)
+
+
+def _is_smoke_call(node: ast.AST) -> bool:
+    return (
+        isinstance(node, ast.Call)
+        and isinstance(node.func, ast.Name)
+        and node.func.id == "_smoke"
+        and node.args == []
+        and node.keywords == []
+    )
+
+
+def check_smoke_wait_for(src: str) -> None:
+    """The lock smoke must be the first arg of asyncio.wait_for(..., timeout<=5.0)."""
+    tree = ast.parse(src)
+    found = []
+    for node in ast.walk(tree):
+        if not isinstance(node, ast.Call):
+            continue
+        func = node.func
+        if not (isinstance(func, ast.Attribute) and func.attr == "wait_for"):
+            continue
+        if not node.args or not _is_smoke_call(node.args[0]):
+            continue
+        timeout = None
+        for kw in node.keywords:
+            if kw.arg == "timeout":
+                timeout = kw.value
+        assert timeout is not None, "smoke wait_for needs a timeout keyword"
+        assert isinstance(timeout, ast.Constant), "timeout must be a numeric literal"
+        assert isinstance(timeout.value, (int, float)) and not isinstance(timeout.value, bool)
+        assert timeout.value <= 5.0, timeout.value
+        found.append(node)
+    assert found, "no asyncio.wait_for(_smoke(), timeout=...) call"
+
+
 def test_previously_unbounded_smokes_use_wait_for_5s():
     # Paper rule 5: these three slice files had no 5 s wait_for around the lock smoke.
-    for rel in (
-        "tests/test_dht_history.py",
-        "tests/test_mystique_continuity_gaps.py",
-        "tests/test_sabretooth_link_transitions.py",
-    ):
+    # An unrelated timeout=5.0 elsewhere in the file must not satisfy this check.
+    for rel in SMOKE_FILES:
         src = (ROOT / rel).read_text(encoding="utf-8")
-        assert "asyncio.wait_for" in src, rel
-        assert "timeout=5.0" in src, rel
+        check_smoke_wait_for(src)
+
+
+def _dht_history_src() -> str:
+    return (ROOT / "tests/test_dht_history.py").read_text(encoding="utf-8")
+
+
+def test_dht_history_unwrapped_smoke_mutant_is_killed():
+    src = _dht_history_src()
+    needle = "asyncio.run(asyncio.wait_for(_smoke(), timeout=5.0))"
+    assert needle in src
+    mutant = src.replace(needle, "asyncio.run(_smoke())", 1)
+    try:
+        check_smoke_wait_for(mutant)
+    except AssertionError:
+        return
+    raise AssertionError("unwrapped dht_history smoke mutant was not killed")
+
+
+def test_dht_history_timeout_500_mutant_is_killed():
+    src = _dht_history_src()
+    needle = "asyncio.wait_for(_smoke(), timeout=5.0)"
+    assert needle in src
+    mutant = src.replace(needle, "asyncio.wait_for(_smoke(), timeout=500.0)", 1)
+    try:
+        check_smoke_wait_for(mutant)
+    except AssertionError:
+        return
+    raise AssertionError("dht_history timeout=500.0 smoke mutant was not killed")
 
 
 def test_nested_lock_mutant_is_killed():

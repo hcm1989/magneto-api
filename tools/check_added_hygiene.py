@@ -61,10 +61,20 @@ def check_added_line(line: str) -> list[str]:
     return hits
 
 
+def split_lf(text: str) -> list[str]:
+    """Split only on LF so a CR left at a line end is kept and can be detected."""
+    if not text:
+        return []
+    lines = text.split("\n")
+    if text.endswith("\n"):
+        lines = lines[:-1]
+    return lines
+
+
 def added_lines_from_diff(diff: str) -> list[tuple[str, str]]:
     out = []
     path = ""
-    for raw in diff.splitlines():
+    for raw in split_lf(diff):
         if raw.startswith("+++ "):
             path = raw[4:]
             if path.startswith("b/"):
@@ -84,17 +94,17 @@ def check_diff(diff: str) -> list[str]:
     return findings
 
 
-def git_diff(base: str) -> str:
+def git_diff(base: str, repo: Path | None = None) -> str:
     proc = subprocess.run(
         ["git", "diff", "-U0", f"{base}...HEAD"],
-        cwd=ROOT,
+        cwd=repo or ROOT,
         capture_output=True,
-        text=True,
         check=False,
     )
     if proc.returncode != 0:
-        raise SystemExit(proc.stderr or f"git diff failed ({proc.returncode})")
-    return proc.stdout
+        err = proc.stderr.decode("utf-8", errors="replace") if proc.stderr else ""
+        raise SystemExit(err or f"git diff failed ({proc.returncode})")
+    return proc.stdout.decode("utf-8")
 
 
 def default_base() -> str:
@@ -111,11 +121,13 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--base", default=None)
     parser.add_argument("--diff-file", default=None)
+    parser.add_argument("--repo", default=None)
     args = parser.parse_args(argv)
     if args.diff_file:
-        diff = Path(args.diff_file).read_text(encoding="utf-8")
+        diff = Path(args.diff_file).read_bytes().decode("utf-8")
     else:
-        diff = git_diff(args.base or default_base())
+        repo = Path(args.repo) if args.repo else ROOT
+        diff = git_diff(args.base or default_base(), repo=repo)
     findings = check_diff(diff)
     if findings:
         print("added-line hygiene failed:")
