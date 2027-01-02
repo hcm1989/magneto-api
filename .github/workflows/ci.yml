@@ -47,6 +47,17 @@ jobs:
           if grep -rnE 'relay/00/set' app/; then
             echo "KB 00 set topic must not appear"; exit 1
           fi
+      - name: Added-line hygiene (v1.149 rule 6)
+        if: github.event_name == 'pull_request'
+        env:
+          GITHUB_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: python tools/check_added_hygiene.py
+      - name: Lock AST mutants (timeout 15, -x)
+        env:
+          MAGNETO_API_TOKEN: ci-dummy-token-not-a-secret
+          MQTT_HOST: 127.0.0.1
+          MQTT_PORT: "1"
+        run: timeout 15 pytest -x -q tests/test_v1149_lock_ast.py
       - name: Tests
         env:
           MAGNETO_API_TOKEN: ci-dummy-token-not-a-secret

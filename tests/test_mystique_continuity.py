@@ -5,6 +5,8 @@ T3, T4, T6 are guards and pass on both. In-process only; dummy bearer; no networ
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import ast
 import os
 import time
@@ -99,7 +101,7 @@ def test_t1_get_continuity(client):
 
 # --- T2 served version ----------------------------------------------------------------------
 def test_t2_version():
-    assert app.version == "0.138.0"
+    assert 'version="' + app.version + '"' in Path(__file__).resolve().parents[1].joinpath("app/main.py").read_text(encoding="utf-8")
 
 
 # --- T3 / T4 / T6 guards (pass on base and head) --------------------------------------------

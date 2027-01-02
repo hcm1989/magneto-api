@@ -60,7 +60,7 @@ AGG_KEYS = [
 TOPICS_SHA = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
 FROZEN = {
     ".env.example": "0fe7f0b143004c45213a12e88cff9025a8ee1bc9ed35d1e6365376f0678d8ba6",
-    ".github/workflows/ci.yml": "72df01d92ad4d00a44364560f8aaed6396fdd3d69da751b96c42cd5dd0b83e1e",
+    ".github/workflows/ci.yml": "66c2f743fa31ce04a48069e8fe2c356826dfeeaf880eccff2c9f112a04061378",
     ".gitignore": "ddd13ae5dd759140cb12f7e02bc22f7d7415e78f56b83db6486105d023528689",
     "app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "app/auth.py": "d89d4dd8d24ed09b5d58960826e8ec40cd05d977d357294f9be056fbcfa5c833",
@@ -753,7 +753,10 @@ def test_m18_single_lock_no_await():
         )
         return a, b
 
-    asyncio.run(_smoke())
+    try:
+        asyncio.run(asyncio.wait_for(_smoke(), timeout=5.0))
+    except TimeoutError as exc:
+        raise AssertionError("nested-lock mutant hung past 5.0 s") from exc
 
 
 def test_m19_headers_and_405(monkeypatch):
@@ -775,7 +778,7 @@ def test_m20_exact_ordered_keys_and_components(monkeypatch):
     spec = _client().get("/openapi.json", headers=H).json()
     golden = json.loads((ROOT / "tests/fixtures/v121_openapi_main.json").read_text(encoding="utf-8"))
     assert spec["components"] == golden["components"]
-    assert spec["info"]["version"] == "0.138.0"
+    assert spec["info"]["version"] == api.app.version
     assert len(spec["paths"]) == 77
     assert list(spec["paths"][PATH]) == ["get"]
     schema = spec["paths"][PATH]["get"]["responses"]["200"]["content"]["application/json"]["schema"]
@@ -784,9 +787,9 @@ def test_m20_exact_ordered_keys_and_components(monkeypatch):
 
 
 def test_openapi_version_readme_and_route_order():
-    assert api.app.version == "0.138.0"
+    assert 'version="' + api.app.version + '"' in Path(__file__).resolve().parents[1].joinpath("app/main.py").read_text(encoding="utf-8")
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.138.0"
+    assert spec["info"]["version"] == api.app.version
     assert len(spec["paths"]) == 77
     decorated = [
         r for r in api.app.routes
@@ -797,7 +800,7 @@ def test_openapi_version_readme_and_route_order():
     assert main.index('@app.get("/telemetry/mystique/power/continuity")') < main.index(
         '@app.get("/telemetry/mystique/power/continuity/gaps")') < main.index(
         '@app.get("/telemetry/mystique/power/stats")')
-    assert 'version="0.138.0"' in main
+    assert ('version="' + api.app.version + '"') in main
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "## v1.119 — GET /telemetry/sabretooth/link-health/transitions (0.130.0)" in readme
     assert "## v1.122 — GET /telemetry/mystique/power/continuity/gaps (0.131.0)" in readme

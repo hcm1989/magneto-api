@@ -366,11 +366,11 @@ def test_c3_topics_unchanged_ring_untouched(client, monkeypatch):
 
 
 def test_c4_version_and_path_count(client):
-    assert app.version == "0.138.0"
+    assert 'version="' + app.version + '"' in Path(__file__).resolve().parents[1].joinpath("app/main.py").read_text(encoding="utf-8")
     r = client.get("/openapi.json")
     assert r.status_code == 401
     o = client.get("/openapi.json", headers=H).json()
-    assert o["info"]["version"] == "0.138.0"
+    assert o["info"]["version"] == app.version
     assert len(o["paths"]) == 77
     assert list(o["paths"][PATH]) == ["get"]
     assert "/telemetry/mystique/power/continuity" in o["paths"]

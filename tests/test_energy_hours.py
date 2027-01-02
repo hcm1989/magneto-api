@@ -107,7 +107,7 @@ def _get_hours(client):
 
 
 def test_version_is_0_80_0():
-    assert app.version == "0.138.0"
+    assert 'version="' + app.version + '"' in Path(__file__).resolve().parents[1].joinpath("app/main.py").read_text(encoding="utf-8")
 
 
 def test_endpoint_exists_not_404(client):

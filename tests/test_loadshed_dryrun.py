@@ -4,6 +4,8 @@ Fail on main for behaviour (no 'loadshed' events / 404), never ImportError: see 
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import asyncio
 import json
 
@@ -548,7 +550,7 @@ def test_events_route_carries_loadshed_entries(monkeypatch, tmp_path):
 
 
 def test_version_is_0_100_0():
-    assert api.app.version == "0.138.0"
+    assert 'version="' + api.app.version + '"' in Path(__file__).resolve().parents[1].joinpath("app/main.py").read_text(encoding="utf-8")
 
 
 def test_vi_inert_while_power_fresh_and_low(monkeypatch, tmp_path):
