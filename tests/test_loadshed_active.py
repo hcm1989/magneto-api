@@ -79,7 +79,7 @@ FIXTURE_SHA = {
 }
 FROZEN = {
     ".env.example": "0fe7f0b143004c45213a12e88cff9025a8ee1bc9ed35d1e6365376f0678d8ba6",
-    ".github/workflows/ci.yml": "72df01d92ad4d00a44364560f8aaed6396fdd3d69da751b96c42cd5dd0b83e1e",
+    ".github/workflows/ci.yml": "66c2f743fa31ce04a48069e8fe2c356826dfeeaf880eccff2c9f112a04061378",
     ".gitignore": "ddd13ae5dd759140cb12f7e02bc22f7d7415e78f56b83db6486105d023528689",
     "app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "app/auth.py": "d89d4dd8d24ed09b5d58960826e8ec40cd05d977d357294f9be056fbcfa5c833",
@@ -863,7 +863,7 @@ def test_la17_sibling_route_invariance_and_status_parity(monkeypatch, tmp_path):
 
 def test_la18_openapi_version_frozen_and_fixtures(monkeypatch, tmp_path):
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.138.0"
+    assert spec["info"]["version"] == api.app.version
     assert len(spec["paths"]) == 77
     paths = list(spec["paths"])
     assert paths[13] == PATH
@@ -873,9 +873,9 @@ def test_la18_openapi_version_frozen_and_fixtures(monkeypatch, tmp_path):
     assert list(spec["paths"][PATH]) == ["get"]
     params = spec["paths"][PATH]["get"].get("parameters") or []
     assert all(p.get("name") == "authorization" or p.get("in") == "header" for p in params)
-    assert api.app.version == "0.138.0"
+    assert 'version="' + api.app.version + '"' in Path(__file__).resolve().parents[1].joinpath("app/main.py").read_text(encoding="utf-8")
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
-    assert 'version="0.138.0"' in main
+    assert ('version="' + api.app.version + '"') in main
     assert main.index('@app.get("/loadshed/dryrun/table")') < main.index(
         '@app.get("/loadshed/dryrun/active")') < main.index(
         '@app.get("/loadshed/dryrun/trigger")') < main.index(

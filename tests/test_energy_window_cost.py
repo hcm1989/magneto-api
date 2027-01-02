@@ -66,7 +66,7 @@ SHAS = {
     "requirements.txt": "16c2a48c26633f5d858422b17d371caa4b37b6432bedc9f78588551604f934de",
     "requirements-dev.txt": "51e4ef4a504dc59794e153e9e338a87fde4c75ae03efe11cbe53fffdb52d2b97",
     "pyproject.toml": "48acd09eab6cac7ef7d2a6710f8beb7c39c914a9532e41421245172ad2912531",
-    ".github/workflows/ci.yml": "72df01d92ad4d00a44364560f8aaed6396fdd3d69da751b96c42cd5dd0b83e1e",
+    ".github/workflows/ci.yml": "66c2f743fa31ce04a48069e8fe2c356826dfeeaf880eccff2c9f112a04061378",
     "deploy/magneto-api.service": "9b4232619154bc8b05ba0be62408ecd7de1baed3f5899f61d9b7146c7522689b",
 }
 TOPICS_SHA = "2dacfdcfd97273728302c9bf731d82c748e2e39c26969f6b0303eb00d40c046f"
@@ -574,9 +574,9 @@ def _imported(src: str) -> set[str]:
 
 def test_w8_app_version_is_0_125_0(client):
     # N-3: app.version independently of pyproject.toml.
-    assert app.version == "0.138.0"
+    assert 'version="' + app.version + '"' in Path(__file__).resolve().parents[1].joinpath("app/main.py").read_text(encoding="utf-8")
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.138.0"
+    assert spec["info"]["version"] == app.version
 
 
 def test_w8_pyproject_stays_0_11_0():

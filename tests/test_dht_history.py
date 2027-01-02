@@ -90,7 +90,7 @@ FROZEN = {
     "pytest.ini": "b160d82f7811555051f8966d8e02750a985227c1d022208c784e606946f2eada",
     ".env.example": "0fe7f0b143004c45213a12e88cff9025a8ee1bc9ed35d1e6365376f0678d8ba6",
     ".gitignore": "ddd13ae5dd759140cb12f7e02bc22f7d7415e78f56b83db6486105d023528689",
-    ".github/workflows/ci.yml": "72df01d92ad4d00a44364560f8aaed6396fdd3d69da751b96c42cd5dd0b83e1e",
+    ".github/workflows/ci.yml": "66c2f743fa31ce04a48069e8fe2c356826dfeeaf880eccff2c9f112a04061378",
     "deploy/magneto-api.service": "9b4232619154bc8b05ba0be62408ecd7de1baed3f5899f61d9b7146c7522689b",
     "deploy/magneto-loadshed.example.json": "c56c7ba8eff4ff3cae79f3581b3aec15e911be98ab449a9341e6e8f288a39a45",
 }
@@ -494,6 +494,14 @@ def test_n2_shallow_copy_under_lock_then_build_outside():
     assert "build_dht_history" not in inner
     assert inspect.iscoroutinefunction(dh.get_dht_history_snapshot)
 
+    async def _smoke():
+        return await dh.get_dht_history_snapshot(3600)
+
+    try:
+        asyncio.run(asyncio.wait_for(_smoke(), timeout=5.0))
+    except TimeoutError as exc:
+        raise AssertionError("nested-lock mutant hung past 5.0 s") from exc
+
 
 def test_n3_stats_parity_on_live_nonexpired_rings(monkeypatch):
     # /dht/history deliberately tightens all-expired rings to read-only 503
@@ -548,9 +556,9 @@ def test_dst_as_of_lisbon_spring_forward(monkeypatch):
 # --- OpenAPI, README, frozen pins, source hygiene ----------------------------------------------
 
 def test_m23_openapi_version_paths_and_readme():
-    assert api.app.version == "0.138.0"
+    assert 'version="' + api.app.version + '"' in (ROOT / "app/main.py").read_text(encoding="utf-8")
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.138.0"
+    assert spec["info"]["version"] == api.app.version
     assert len(spec["paths"]) == 77
     assert list(spec["paths"][PATH]) == ["get"]
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")

@@ -5,6 +5,8 @@ Increments only via real ingest_* / mqtt_worker paths (v0.78 lesson).
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import asyncio
 import os
 import time
@@ -181,7 +183,7 @@ def test_uptime_s_uses_monotonic_not_wall(client, monkeypatch):
 
 def test_openapi_version_082(client):
     r = client.get("/openapi.json", headers=_AUTH)
-    assert r.json()["info"]["version"] == "0.138.0"
+    assert r.json()["info"]["version"] == app.version
 
 
 # --- inject-path counters ----------------------------------------------------

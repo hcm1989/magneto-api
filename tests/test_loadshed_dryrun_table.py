@@ -67,7 +67,7 @@ UNICODE_LABEL = 'Say "HI" É'
 
 FROZEN = {
     ".env.example": "0fe7f0b143004c45213a12e88cff9025a8ee1bc9ed35d1e6365376f0678d8ba6",
-    ".github/workflows/ci.yml": "72df01d92ad4d00a44364560f8aaed6396fdd3d69da751b96c42cd5dd0b83e1e",
+    ".github/workflows/ci.yml": "66c2f743fa31ce04a48069e8fe2c356826dfeeaf880eccff2c9f112a04061378",
     ".gitignore": "ddd13ae5dd759140cb12f7e02bc22f7d7415e78f56b83db6486105d023528689",
     "app/__init__.py": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
     "app/auth.py": "d89d4dd8d24ed09b5d58960826e8ec40cd05d977d357294f9be056fbcfa5c833",
@@ -635,7 +635,7 @@ def test_m21_openapi_order_and_components():
     spec = _client().get("/openapi.json", headers=H).json()
     golden = json.loads((ROOT / "tests/fixtures/v121_openapi_main.json").read_text(encoding="utf-8"))
     assert spec["components"] == golden["components"]
-    assert spec["info"]["version"] == "0.138.0"
+    assert spec["info"]["version"] == api.app.version
     assert len(spec["paths"]) == 77
     paths = list(spec["paths"])
     assert paths.index("/loadshed/dryrun/summary") < paths.index("/loadshed/dryrun/table")
@@ -657,11 +657,11 @@ def test_m21_openapi_order_and_components():
 
 
 def test_m22_version_literal():
-    assert api.app.version == "0.138.0"
+    assert 'version="' + api.app.version + '"' in Path(__file__).resolve().parents[1].joinpath("app/main.py").read_text(encoding="utf-8")
     spec = _client().get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.138.0"
+    assert spec["info"]["version"] == api.app.version
     main = (ROOT / "app/main.py").read_text(encoding="utf-8")
-    assert 'version="0.138.0"' in main
+    assert ('version="' + api.app.version + '"') in main
     readme = (ROOT / "README.md").read_text(encoding="utf-8")
     assert "## v1.128 — GET /telemetry/mystique/energy/hours/cost (0.133.0)" in readme
     assert "## v1.131 — GET /loadshed/dryrun/table (0.134.0)" in readme

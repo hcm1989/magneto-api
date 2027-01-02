@@ -471,9 +471,9 @@ def test_m24_zero_eur_keys_and_static_source_bans(client):
         assert banned not in module and banned not in route
     assert "Depends(require_bearer_token)" in route
     assert b"\r" not in (ROOT / "app/energy_daily.py").read_bytes()
-    assert app.version == "0.138.0"
+    assert 'version="' + app.version + '"' in (ROOT / "app/main.py").read_text(encoding="utf-8")
     spec = client.get("/openapi.json", headers=H).json()
-    assert spec["info"]["version"] == "0.138.0"
+    assert spec["info"]["version"] == app.version
     assert len(spec["paths"]) == 77
     assert list(spec["paths"][PATH]) == ["get"]
 

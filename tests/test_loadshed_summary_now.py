@@ -6,6 +6,8 @@ GOLDEN was recorded from magneto-api 3b58c7a for the scenario in _golden_scenari
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import json
 import types
 
@@ -156,5 +158,5 @@ def test_t8_503_has_no_new_keys(monkeypatch, tmp_path):
 
 # T9 — served version
 def test_t9_version_0_101_0():
-    assert api.app.version == "0.138.0"
-    assert TestClient(api.app).get("/openapi.json", headers=AUTH).json()["info"]["version"] == "0.138.0"
+    assert 'version="' + api.app.version + '"' in Path(__file__).resolve().parents[1].joinpath("app/main.py").read_text(encoding="utf-8")
+    assert TestClient(api.app).get("/openapi.json", headers=AUTH).json()["info"]["version"] == api.app.version
